@@ -2,9 +2,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const injected=script.replace('  else boot();\n})();','  else boot();\n  window.test={state,tuning,preferences,records,AudioSys,getGrid:()=>grid,getArcs:()=>arcs,makeDrop,startStage,drawBoard,loop,hitCell,burstCell,onGameOver,openShop,buyOverdriveUpgrade,calcUpgradeCost,calcUpgradeStats,spawnDroplet,getDroplets:()=>droplets,triggerEscalationRefill,generateShopOffers,getOffers:()=>shopOffers,getMode:()=>mode};\n})();');
+const injected=script.replace('  else boot();\n})();','  else boot();\n  window.test={state,tuning,preferences,records,AudioSys,getGrid:()=>grid,getArcs:()=>arcs,drawBoard,loop,hitCell,burstCell,onGameOver,openShop,buyOverdriveUpgrade,calcUpgradeCost,calcUpgradeStats,spawnDroplet,getDroplets:()=>droplets,triggerEscalationRefill,generateShopOffers,getOffers:()=>shopOffers,getMode:()=>mode,getRoute:()=>tacticalRoute,selectTacticalCard,resolveTacticalEvent,chooseTacticalBlessing,onStageClear,finishTurn,makeDrop,createEmptyBoard,getBumpers:()=>bumpers,activateCell,applyTacticalAnomalies,saveRunState,startStage,stepChain,playbackTempo,rollOverdriveRelics,shopPrice,OVERDRIVE_RELICS,overdriveAssistRate,overdriveRefillInc,overdriveHazards,MAX_OVERDRIVE_REFILLS,upgradePrice,prob,onBeamReflection,splitOnHit};\n})();');
 assert.ok(injected!==script);
-function launch({search='',saved=new Map(),blocked=false,reduced=false}={}){
+function launch({search='',saved=new Map(),blocked=false,reduced=false,rng=()=>0.5}={}){
   const byId=new Map();let document,clip='';
   const ctx=new Proxy({},{get(t,k){if(k in t)return t[k];return k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{};}});
   function element(id=''){
@@ -12,13 +12,13 @@ function launch({search='',saved=new Map(),blocked=false,reduced=false}={}){
     return {id,value:'',textContent:'',style:{setProperty(){}},children:[],attributes:{},
       classList:{add(...x){x.forEach(v=>flags.add(v))},remove(...x){x.forEach(v=>flags.delete(v))},contains:x=>flags.has(x),toggle(x,v){if(v===undefined)v=!flags.has(x);v?flags.add(x):flags.delete(x);return v}},
       addEventListener(type,fn){(listeners[type]??=[]).push(fn)},emit(type,e={}){for(const fn of listeners[type]||[])fn({preventDefault(){},...e})},
-      setAttribute(k,v){this.attributes[k]=v},appendChild(c){this.children.push(c)},querySelector(){return element()},contains(x){return this===x||this.children.includes(x)},
+      setAttribute(k,v){this.attributes[k]=v},appendChild(c){this.children.push(c)},querySelector(){return this.button??=element()},contains(x){return this===x||this.children.includes(x)},
       focus(){document.activeElement=this;this.emit('focus')},click(){this.onclick?.({detail:0})},getContext(){return ctx},getBoundingClientRect(){return {left:0,top:0,width:340,height:340}},
       set innerHTML(v){this._html=v;this.children=[]},get innerHTML(){return this._html||''},clientWidth:360,clientHeight:450,offsetWidth:1};
   }
   for(const m of html.matchAll(/\bid="([^"]+)"/g))byId.set(m[1],element(m[1]));
   document={body:element('body'),activeElement:null,readyState:'complete',getElementById:id=>{assert.ok(byId.has(id),'Missing element: '+id);return byId.get(id)},createElement:()=>element(),querySelector:()=>null,addEventListener(){}};
-  const w={document,location:{pathname:'/Lectron/',search},innerWidth:390,innerHeight:800,devicePixelRatio:2,
+  const w={document,Math:Object.assign(Object.create(Math),{random:rng}),location:{pathname:'/Lectron/',search},innerWidth:390,innerHeight:800,devicePixelRatio:2,
     navigator:{clipboard:{writeText:txt=>{clip=txt;return {then:fn=>fn()};}}},
     URLSearchParams:globalThis.URLSearchParams||class{constructor(s){this.s=s}get(k){return this.s.slice(1).split('&').map(x=>x.split('=')).find(x=>x[0]===k)?.[1]??null}},
     matchMedia:()=>({matches:reduced,addEventListener(){}}),addEventListener(){},
@@ -28,10 +28,16 @@ function launch({search='',saved=new Map(),blocked=false,reduced=false}={}){
   return {w,t:w.test,el:id=>document.getElementById(id),saved,getClip:()=>clip};
 }
 function pick(g){for(let r=0;r<g.length;r++)for(let c=0;c<g.length;c++)if(g[r][c])return {r,c};throw Error('empty grid')}
+function selectNormal(run) {
+  const id = run.t.getRoute().open.find(id => id.startsWith('normal-'));
+  assert.ok(id);
+  run.t.selectTacticalCard(id);
+}
 const a=launch();
 assert.equal(a.t.getMode(),'tactical');assert.equal(a.t.state.taps,10);assert.equal(a.el('debugBench').hidden,true);
 a.w.debugAddCoins();a.w.debugUnlockAll();a.w.debugSkipStage();a.w.regenCurrentStage();
 assert.equal(a.t.state.coins,4);assert.equal(a.t.state.stage,1);assert.equal(a.t.state.inv.tactical.owned.length,0);
+selectNormal(a);
 const cell=pick(a.t.getGrid()),canvas=a.el('board');canvas.focus();
 for(let i=0;i<cell.r;i++)canvas.emit('keydown',{key:'ArrowDown'});
 for(let i=0;i<cell.c;i++)canvas.emit('keydown',{key:'ArrowRight'});
@@ -60,9 +66,9 @@ resumed.w.restartRun();
 const afterReset=launch({saved:resumed.saved});
 assert.equal(afterReset.t.state.stage,1);assert.equal(afterReset.t.state.coins,4);
 debug.w.switchMode('overdrive');
-for(const [wave,size,lv,mult] of [[2,6,5,2.5],[3,7,5,5],[4,7,6,10],[5,8,7,20],[6,8,8,40]]){debug.t.triggerEscalationRefill();assert.deepEqual([debug.t.state.wave,debug.t.state.gridSize,debug.t.state.burstLv,debug.t.state.waveMult],[wave,size,lv,mult]);}
+for(const [wave,size,lv,mult] of [[2,6,5,2.5],[3,7,5,5],[4,7,6,10],[5,8,8,20],[6,8,10,40]]){debug.t.triggerEscalationRefill();assert.deepEqual([debug.t.state.wave,debug.t.state.gridSize,debug.t.state.burstLv,debug.t.state.waveMult],[wave,size,lv,mult]);}
 assert.ok(debug.t.state.hitstop>=0.02&&debug.t.state.hitstop<=0.035);
-const redEnv=launch({reduced:true});redEnv.t.triggerEscalationRefill();assert.equal(redEnv.t.state.hitstop,0);
+const redEnv=launch({reduced:true});redEnv.w.switchMode('overdrive');redEnv.t.triggerEscalationRefill();assert.equal(redEnv.t.state.hitstop,0);
 for(let i=0;i<100;i++)debug.t.spawnDroplet(0,0,1,0);assert.equal(debug.t.getDroplets().length,80);
 debug.t.generateShopOffers();const offers=debug.t.getOffers().filter(o=>o.kind==='relic');assert.equal(offers.length,3);assert.equal(new Set(offers.map(o=>o.item.id)).size,3);
 // Verify Shop autosave, role tags, BEST records, NEW BEST badge & Share copy
@@ -81,12 +87,12 @@ for(const fn of ['excite','pop','reflect','shatter','armorBlock','fanfare','mech
 // OVERDRIVE Infinite Upgrades (Phase 1): shop purchase, cost escalation, 5 mechanics & legacy autosave safety
 const od=launch({search:'?debug=1'});
 od.t.state.stageCleared=true;od.t.openShop(3,0);
-assert.equal(od.el('shopUpgradesWrap').hidden,true); // hidden in TACTICAL
+assert.equal(od.el('shopUpgrades').hidden,true); // hidden in TACTICAL
 od.w.switchMode('overdrive');
 od.w.debugAddCoins();od.w.debugAddCoins();od.w.debugAddCoins(); // 154 coins
 od.t.state.stageCleared=true;od.t.openShop(4,2);
-assert.equal(od.el('shopUpgradesWrap').hidden,false);
-assert.equal(od.el('shopUpgrades').children.length,5);
+assert.equal(od.el('shopUpgrades').hidden,false);
+assert.equal(od.el('upgradeItems').children.length,5);
 for(const uid of ['pre_charge','over_excite','resonance_arc','refill_surge','pulse_recycle']){
   const c0=od.t.calcUpgradeCost(uid,0),c1=od.t.calcUpgradeCost(uid,1),c2=od.t.calcUpgradeCost(uid,2);
   assert.ok(c0>0&&c1>c0&&c2>c1);
@@ -96,7 +102,7 @@ for(const uid of ['pre_charge','over_excite','resonance_arc','refill_surge','pul
   assert.equal(od.t.state.inv.overdrive.upgrades[uid],2);
   assert.equal(od.t.state.coins,beforeCoins-c0-c1);
 }
-assert.ok(od.el('shopUpgrades').children[0].innerHTML.includes('Lv.2 → Lv.3'));
+assert.ok(od.el('upgradeItems').children[0].innerHTML.includes('Lv.2 → Lv.3'));
 // 1. Pre-charge: high Lv never breaks 0-tap UNLOCKED loadout or auto-bursts on stage start
 od.t.state.inv.overdrive.upgrades={pre_charge:50,over_excite:0,resonance_arc:0,refill_surge:0,pulse_recycle:0};
 od.t.startStage(false);
@@ -108,15 +114,13 @@ let critCount=0;
 for(const row of od.t.getGrid())for(const d of row){if(d){assert.ok(d.lv<=d.burstLv-1);if(d.lv===d.burstLv-1)critCount++;}}
 assert.ok(critCount>0);
 // 2. Over-excite: +2 excitation when triggered
-od.t.state.inv.overdrive.upgrades={pre_charge:0,over_excite:50,resonance_arc:0,refill_surge:0,pulse_recycle:0};
-const origRand=Math.random;
-try{
-  Math.random=()=>0.1;
-  const g=od.t.getGrid();
-  g[0][0]=od.t.makeDrop(1,5,{type:'normal'});
-  od.t.hitCell(0,0,0,0,false,true);
-  assert.equal(g[0][0].lv,3);
-}finally{Math.random=origRand;}
+const odEx=launch({search:'?debug=1',rng:()=>0.1});
+odEx.w.switchMode('overdrive');
+odEx.t.state.inv.overdrive.upgrades={pre_charge:0,over_excite:50,resonance_arc:0,refill_surge:0,pulse_recycle:0};
+const exG=odEx.t.getGrid();
+exG[0][0]=odEx.t.makeDrop(1,5,{type:'normal'});
+odEx.t.hitCell(0,0,0,0,false,true);
+assert.equal(exG[0][0].lv,3);
 // 3. Resonance Arc: triggers follow-ups and respects safety cap (no infinite loop even on all-critical board)
 od.t.state.inv.overdrive.upgrades={pre_charge:0,over_excite:0,resonance_arc:50,refill_surge:0,pulse_recycle:0};
 od.t.startStage(false);
@@ -146,10 +150,11 @@ od.t.burstCell(0,0,true);
 assert.equal(od.t.state.taps,3);assert.equal(od.t.state.recycleEarnedStage,1);
 for(let k=0;k<25;k++){rg[1][1]=od.t.makeDrop(3,4,{type:'normal'});od.t.burstCell(1,1,false);}
 assert.equal(od.t.state.taps,3);assert.equal(od.t.state.recycleEarnedStage,1);
-// 6. Legacy infinite upgrade IDs in autosave restore safely without error
+// 6. Legacy infinite upgrade IDs (both PR #7 obstacle/output/clock and arbitrary legacy IDs) restore safely
 const legacySave=JSON.stringify({
   version:1,mode:'overdrive',phase:'shop',stage:3,taps:4,maxTaps:15,coins:20,score:0,runScore:900,
   maxChainRun:8,maxChainStage:8,targetScore:420,wave:1,waveMult:1,gridSize:6,burstLv:4,snowballBonus:0,rerollCost:2,
+  odEconomy:{upgrades:{obstacle:5,output:3,clock:2},spent:40,pool:null,fundStage:0,fundPrincipal:0,fundReturn:0,compression:false},
   inv:{
     tactical:{owned:[],equipped:[],tools:['swap'],mutations:{cross:0,golden:0,prism:0}},
     overdrive:{owned:[],equipped:[],tools:['blast'],mutations:{cross:1,golden:0,prism:0},
@@ -161,9 +166,610 @@ const legacyBoot=launch({saved:new Map([['lectron.run.v1:/Lectron/',legacySave]]
 assert.equal(legacyBoot.t.getMode(),'overdrive');
 assert.deepEqual(legacyBoot.t.state.inv.overdrive.upgrades,{pre_charge:3,over_excite:0,resonance_arc:0,refill_surge:0,pulse_recycle:0});
 assert.equal('score_mult' in legacyBoot.t.state.inv.overdrive.upgrades,false);
-const touch=launch(),cv=touch.el('board'),tc=pick(touch.t.getGrid());
+assert.equal('obstacle' in legacyBoot.t.state.odEconomy.upgrades,false);
+const touch=launch();selectNormal(touch);
+const cv=touch.el('board'),tc=pick(touch.t.getGrid());
 const point={isPrimary:true,button:0,pointerId:1,clientX:(tc.c+.5)*340/6,clientY:(tc.r+.5)*340/6};
 cv.emit('pointerdown',point);cv.emit('pointercancel',point);cv.emit('pointerup',point);assert.equal(touch.t.state.taps,10);
 cv.emit('pointerdown',point);cv.emit('pointerdown',{...point,isPrimary:false,pointerId:2});cv.emit('pointerup',point);assert.equal(touch.t.state.taps,10);
 cv.emit('pointerdown',point);cv.emit('pointerup',point);assert.equal(touch.t.state.taps,9);
 console.log('PASS: mocked DOM boot, keyboard/pointer, preferences, debug, wave progression, beam cap, shop, infinite upgrades, legacy autosave, records, help and synth');
+
+const runKey = 'lectron.run.v1:/Lectron/';
+const routeRun = launch();
+assert.equal(routeRun.t.getRoute().open.length, 3);
+assert.equal(routeRun.t.getRoute().deck.length, 5);
+assert.match(routeRun.el('routeMeta').textContent, /AREA 1 · 残カード 8 · BOSS: 凍結要塞/);
+assert.equal(routeRun.el('routeActions').children.length, 3);
+assert.equal(routeRun.el('boardWrap').hidden, true);
+assert.equal(routeRun.el('loadoutSheet').inert, false);
+const startingCards = [...routeRun.t.getRoute().open, ...routeRun.t.getRoute().deck];
+assert.equal(new Set(startingCards).size, 8);
+assert.equal(startingCards.filter(id => id.startsWith('normal-')).length, 3);
+for (const id of ['shop', 'lab', 'supply']) assert.ok(startingCards.includes(id));
+const missing = startingCards.slice(3).find(id => id !== 'boss');
+routeRun.t.selectTacticalCard(missing);
+routeRun.t.selectTacticalCard('boss');
+assert.equal(routeRun.t.getRoute().phase, 'cards');
+const originalOpen = routeRun.t.getRoute().open.slice();
+const normal = originalOpen.find(id => id.startsWith('normal-'));
+routeRun.el('routeActions').children[originalOpen.indexOf(normal)].click();
+assert.equal(routeRun.t.getRoute().phase, 'stage');
+assert.equal(routeRun.el('boardWrap').hidden, false);
+assert.equal(routeRun.el('loadoutSheet').inert, true);
+assert.equal(routeRun.t.state.tappedThisStage, false);
+const stageRestored = launch({ saved: routeRun.saved });
+assert.deepEqual(stageRestored.t.getRoute().open, originalOpen);
+assert.equal(stageRestored.t.getRoute().active, normal);
+stageRestored.t.onStageClear();
+assert.equal(stageRestored.t.state.coins, 7);
+assert.equal(stageRestored.t.state.taps, 12);
+assert.equal(stageRestored.t.state.stage, 2);
+assert.deepEqual(stageRestored.t.getRoute().open, [...originalOpen.filter(id => id !== normal), startingCards[3]]);
+const routeRestored = launch({saved: stageRestored.saved});
+assert.deepEqual(routeRestored.t.getRoute(), stageRestored.t.getRoute());
+
+function scenario(id, opts = {}) {
+  const boot = launch(opts);
+  const route = boot.t.getRoute();
+  route.open = id === 'boss' ? [] : [id];
+  route.deck = [];
+  boot.t.selectTacticalCard(id);
+  return boot;
+}
+
+const supplier = scenario('supply');
+const supplierRestored = launch({saved:supplier.saved});
+assert.equal(supplierRestored.t.getRoute().phase, 'supply');
+supplierRestored.t.resolveTacticalEvent('capacity');
+assert.equal(supplierRestored.t.state.maxTaps, 17);
+assert.equal(launch({saved:supplierRestored.saved}).t.state.maxTaps, 17);
+const heal = scenario('supply');
+heal.t.state.taps = 13;
+heal.t.resolveTacticalEvent('heal');
+assert.equal(heal.t.state.taps, 15);
+
+const lab = scenario('lab');
+lab.t.resolveTacticalEvent('rare');
+assert.equal(lab.t.state.taps, 7);
+assert.equal(lab.t.state.inv.tactical.owned.length, 1);
+assert.equal(lab.t.state.inv.tactical.equipped.length, 1);
+const sale = scenario('lab');
+sale.t.state.inv.tactical.owned = ['thaw_wave'];
+sale.t.resolveTacticalEvent('sell');
+assert.equal(sale.t.state.coins, 10);
+assert.deepEqual(sale.t.state.inv.tactical.owned, []);
+const noSale = scenario('lab');
+noSale.t.state.inv.tactical.owned = ['thaw_wave'];
+noSale.t.state.inv.tactical.equipped = ['thaw_wave'];
+noSale.t.resolveTacticalEvent('sell');
+assert.equal(noSale.t.getRoute().phase, 'lab');
+noSale.t.resolveTacticalEvent('leave');
+assert.equal(noSale.t.getRoute().phase, 'cards');
+
+const tacShop = scenario('shop');
+assert.equal(tacShop.el('shopExit').textContent, '立ち去る');
+tacShop.w.rerollShop();
+const openedShop = launch({saved:tacShop.saved});
+assert.equal(openedShop.t.getRoute().phase, 'shop');
+assert.equal(openedShop.t.state.rerollCost, 3);
+assert.deepEqual(openedShop.t.getOffers(), tacShop.t.getOffers());
+openedShop.w.nextStageFromShop();
+assert.equal(openedShop.t.state.stage, 1);
+assert.equal(openedShop.t.getRoute().open.length, 0);
+assert.match(openedShop.el('routeActions').children[0].innerHTML, /凍結要塞/);
+
+const fx = scenario('freeze');
+const occupied = run => run.t.getGrid().flat().filter(Boolean);
+assert.ok(occupied(fx).filter(d => d.frozen).length >= Math.ceil(occupied(fx).length/2));
+assert.match(fx.el('tacBoardMeta').textContent, /絶対零度の静寂/);
+const fxSave = launch({saved:fx.saved});
+assert.equal(fxSave.t.getRoute().active, 'freeze');
+assert.deepEqual(occupied(fxSave).map(d=>d.frozen), occupied(fx).map(d=>d.frozen));
+const firstFree = occupied(fx).find(d=>!d.frozen);
+fx.t.state.spentPulseThisTurn = true;
+fx.t.finishTurn();
+assert.equal(firstFree.frozen, true);
+const thaw = scenario('freeze');
+thaw.t.state.inv.tactical.owned = ['thaw_wave'];
+thaw.w.toggleLoadoutSheet();
+thaw.el('benchList').children[0].querySelector('button').click();
+const frozenBefore = occupied(thaw).filter(d=>d.frozen).length;
+const targetThaw = thaw.t.getGrid()[5][5];
+targetThaw.frozen = false;
+targetThaw.lv = 1;
+const preTurnIce = occupied(thaw).filter(d=>d.frozen).length;
+thaw.t.activateCell(5,5);
+assert.ok(frozenBefore >= preTurnIce);
+assert.equal(occupied(thaw).filter(d=>d.frozen).length, preTurnIce - 1);
+
+const armor = scenario('armor');
+assert.ok(armor.t.getGrid()[3].every(d=>d.armor === 'UD'));
+const shield = armor.t.getGrid()[3][2];
+const shieldLv = shield.lv;
+armor.t.hitCell(3,2,0,1);
+assert.equal(shield.lv, shieldLv);
+const mirror = scenario('mirror');
+assert.ok(mirror.t.getBumpers().flat().filter(Boolean).length >= 5);
+assert.ok(occupied(mirror).every(d=>[5,6].includes(d.burstLv)));
+const mirrorCell = pick(mirror.t.getGrid());
+mirror.t.burstCell(mirrorCell.r,mirrorCell.c);
+assert.ok(mirror.t.getDroplets().every(d=>d.bouncesLeft === 2));
+const cooled = scenario('cooling');
+cooled.t.getGrid()[0][0] = cooled.t.makeDrop(3,4);
+cooled.t.finishTurn();
+assert.equal(cooled.t.getGrid()[0][0].lv,2);
+const gap = scenario('gap');
+assert.ok(gap.t.getGrid()[3].every(d=>d === null));
+assert.ok(gap.t.getGrid().every(row=>row[3] === null));
+assert.ok(gap.t.getBumpers()[3].every(d=>d === null));
+assert.ok(gap.t.getBumpers().every(row=>row[3] === null));
+const damp = scenario('damping', {reduced:true});
+damp.t.createEmptyBoard(6);
+damp.t.getGrid()[2][4] = damp.t.makeDrop(1, 4);
+damp.t.spawnDroplet(2,0,1,0,{pierce:true});
+damp.t.spawnDroplet(1,0,1,0,{pierce:true});
+assert.ok(damp.t.getDroplets()[0].rangeLeft < damp.t.getDroplets()[1].rangeLeft);
+for (let i = 1; i <= 60; i++) damp.t.loop(i * 16);
+assert.equal(damp.t.getDroplets().length,0);
+assert.equal(damp.t.getGrid()[2][4].lv,1);
+
+const boss = scenario('boss');
+assert.ok(boss.t.getGrid()[3].every(d=>d.armor === 'UD'));
+assert.ok(occupied(boss).filter(d => d.frozen).length >= Math.ceil(occupied(boss).length/2));
+boss.t.onStageClear();
+assert.equal(boss.t.state.coins,14);
+assert.equal(boss.t.getRoute().phase, 'blessing');
+assert.equal(new Set(boss.t.getRoute().choices).size, 3);
+const bossResume = launch({saved:boss.saved});
+assert.deepEqual(bossResume.t.getRoute().choices,boss.t.getRoute().choices);
+const chosen = bossResume.t.getRoute().choices[0];
+bossResume.t.chooseTacticalBlessing(chosen);
+assert.equal(bossResume.t.getRoute().area,2);
+assert.equal(bossResume.t.getRoute().blessings[chosen],1);
+assert.equal(bossResume.t.state.inv.tactical.equipped.length,0);
+assert.deepEqual(launch({saved:bossResume.saved}).t.getRoute().blessings,{[chosen]:1});
+
+const perks = launch();
+perks.t.getRoute().area = 7;
+perks.t.getRoute().blessings = {reserve:1,ice:1,walls:1,discount:1,chain:1,clear:1};
+perks.t.getRoute().open = ['freeze','shop'];
+perks.t.getRoute().deck = [];
+perks.t.selectTacticalCard('freeze');
+assert.equal(perks.t.state.taps,11);
+perks.t.getGrid()[0][0] = perks.t.makeDrop(2,4,{frozen:true});
+perks.t.hitCell(0,0,1,0);
+assert.equal(perks.t.getGrid()[0][0].lv,3);
+assert.equal(perks.t.getGrid()[0][0].frozen,false);
+perks.t.state.chainCount = 2;
+perks.t.burstCell(0,0);
+assert.equal(perks.t.state.taps,13);
+assert.ok(perks.t.getDroplets().every(d=>d.bouncesLeft === 1));
+perks.t.onStageClear();
+assert.equal(perks.t.state.coins,12);
+perks.t.selectTacticalCard('shop');
+const firstOffer = perks.t.getOffers()[0];
+perks.el('shopItems').children[0].querySelector('button').click();
+assert.equal(perks.t.state.coins,12 - Math.round(firstOffer.item.cost * .8));
+assert.ok(perks.t.state.inv.tactical.owned.includes(firstOffer.item.id));
+const boughtShop = launch({saved:perks.saved});
+assert.equal(boughtShop.t.getOffers()[0].bought,true);
+boughtShop.w.nextStageFromShop();
+assert.equal(boughtShop.t.getRoute().open.length,0);
+
+const deep = launch();
+for (let area = 1; area <= 8; area++) {
+  const route = deep.t.getRoute();
+  assert.equal(route.area,area);
+  for (let i = 0; i < 8; i++) {
+    const id = route.open[0];
+    assert.ok(id);
+    deep.t.selectTacticalCard(id);
+    if (id === 'shop') deep.w.nextStageFromShop();
+    else if (id === 'supply') deep.t.resolveTacticalEvent(deep.t.state.taps < 10 ? 'heal' : 'capacity');
+    else if (id === 'lab') deep.t.resolveTacticalEvent('leave');
+    else deep.t.onStageClear();
+    assert.equal(route.open.length, Math.min(3,7-i));
+  }
+  deep.t.selectTacticalCard('boss');
+  deep.t.onStageClear();
+  assert.equal(route.choices.length,3);
+  deep.t.chooseTacticalBlessing(route.choices[0]);
+}
+assert.match(deep.el('routeMeta').textContent,/深層 6/);
+assert.equal(launch({saved:deep.saved}).t.getRoute().area,9);
+
+const damaged = JSON.parse(deep.saved.get(runKey));
+damaged.tacticalRoute.open[1] = damaged.tacticalRoute.open[0];
+const reset = launch({saved:new Map([[runKey,JSON.stringify(damaged)]])});
+assert.equal(reset.t.getRoute().area,1);
+assert.equal(reset.t.getRoute().deck.length,5);
+const legacyStage = launch();
+selectNormal(legacyStage);
+const oldStage = JSON.parse(legacyStage.saved.get(runKey));
+delete oldStage.tacticalRoute;
+const migrated = launch({saved:new Map([[runKey,JSON.stringify(oldStage)]])});
+assert.equal(migrated.t.getRoute().active,'legacy');
+migrated.t.onStageClear();
+assert.equal(migrated.t.getRoute().open.length,3);
+assert.equal(migrated.t.getRoute().deck.length,5);
+
+console.log('PASS: TACTICAL card retention, events, six anomalies, combined boss, blessings, endless depth and save migration');
+function overdrive(relics = [], rng = () => 0.5) {
+  const run = launch({ rng });
+  run.w.switchMode('overdrive');
+  run.t.state.inv.overdrive.owned = relics.slice();
+  run.t.state.inv.overdrive.equipped = relics.slice();
+  return run;
+}
+
+// Interest uses the pre-clear balance. Normal clears pay no residual-pulse bonus.
+for (const [coins, interest] of [[4,0],[5,1],[24,4],[25,5],[60,5]]) {
+  const run = overdrive();
+  run.t.state.coins = coins;
+  run.t.onStageClear();
+  run.t.onStageClear();
+  assert.equal(run.t.state.coins, coins + 4 + interest);
+  assert.ok(run.el('cutin').textContent.includes(`利子 +${interest}🪙`));
+}
+const saving = overdrive(['saver_wallet', 'compound_interest', 'pulse_cashout']);
+saving.t.state.coins = 55;
+saving.t.onStageClear();
+assert.equal(saving.t.state.coins, 55 + 4 + 10 + 2 * 5);
+saving.t.openShop(4, 10, 10);
+const recovered = launch({ saved: saving.saved });
+assert.match(recovered.el('shopSummary').textContent, /利子 \+10.*換金 \+10/);
+assert.match(recovered.el('shopExit').textContent, /倹約 \+7/);
+recovered.w.nextStageFromShop();
+recovered.w.nextStageFromShop();
+assert.equal(recovered.t.state.coins, 86);
+for (const spend of ['purchase', 'reroll']) {
+  const run = overdrive();
+  run.t.state.coins = 50;
+  run.t.openShop();
+  if (spend === 'purchase') run.el('shopItems').children[0].querySelector('button').click();
+  else run.w.rerollShop();
+  assert.doesNotMatch(run.el('shopExit').textContent, /倹約/);
+  const next = launch({ saved: run.saved });
+  next.w.nextStageFromShop();
+  assert.equal(next.t.state.coins, run.t.state.coins);
+}
+const lowGold = overdrive();
+lowGold.t.state.coins = 0;
+lowGold.t.openShop();
+lowGold.w.rerollShop();
+lowGold.el('shopItems').children[0].querySelector('button').click();
+lowGold.w.nextStageFromShop();
+assert.equal(lowGold.t.state.coins, 3);
+
+const market = overdrive(['black_market'], () => 0.02);
+market.t.openShop();
+const marketCatalog = market.t.OVERDRIVE_RELICS;
+const marketOffers = market.t.getOffers();
+const mythic = marketOffers.find(o => o.item.rarity === 'mythic');
+assert.ok(mythic);
+assert.equal(marketOffers.filter(o => o.item.rarity === 'mythic').length, 1);
+assert.ok(market.el('shopItems').children[marketOffers.indexOf(mythic)].innerHTML.includes('MYTHIC'));
+assert.ok(market.el('shopItems').children[marketOffers.indexOf(mythic)].className.includes('rarity-mythic'));
+assert.equal(market.t.shopPrice(mythic), Math.ceil(mythic.item.cost * 1.25));
+assert.equal(market.t.shopPrice(marketOffers.at(-1)), 4);
+const marketRestored = launch({ saved: market.saved });
+assert.deepEqual(marketRestored.t.getOffers().map(marketRestored.t.shopPrice), marketOffers.map(market.t.shopPrice));
+const ordinaryCatalog = overdrive().t;
+assert.equal(marketCatalog.length, 36);
+for (const item of marketCatalog) {
+  const [min,max] = {common:[5,8],rare:[18,28],epic:[50,75],mythic:[120,200]}[item.rarity];
+  assert.ok(item.cost >= min && item.cost <= max && item.role);
+}
+for (const [roll, expected] of [[0.011,true],[0.012,false],[0.02,false]]) {
+  assert.equal(ordinaryCatalog.rollOverdriveRelics(marketCatalog, () => roll).some(r => r.rarity === 'mythic'), expected);
+}
+assert.equal(market.t.rollOverdriveRelics(marketCatalog, () => 0.024).some(r => r.rarity === 'mythic'), false);
+
+const waves = overdrive(['overload_reactor', 'wave_dividend', 'extreme_inflation']);
+const initialRefill = waves.t.state.coins;
+const count = (t, predicate) => t.getGrid().flat().filter(d => d && predicate(d)).length;
+waves.t.triggerEscalationRefill();
+assert.equal(count(waves.t, d => d.frozen), 4);
+assert.equal(count(waves.t, d => d.armor), 0);
+assert.equal(waves.t.state.waveMult, 3.25);
+waves.t.triggerEscalationRefill();
+assert.equal(waves.t.state.coins, initialRefill + 5);
+assert.equal(waves.t.state.reactorMult, 1.25 ** 2);
+assert.equal(waves.t.state.waveMult, 7);
+const wave3Ice = count(waves.t, d => d.frozen);
+const wave3Armor = count(waves.t, d => d.armor);
+waves.t.triggerEscalationRefill();
+assert.ok(count(waves.t, d => d.frozen) > wave3Ice);
+assert.ok(count(waves.t, d => d.armor) > wave3Armor);
+waves.t.triggerEscalationRefill();
+assert.ok(count(waves.t, () => true) < 64 && waves.t.getBumpers().flat().some(Boolean));
+assert.equal(waves.t.state.burstLv, 8);
+assert.equal(waves.t.state.coins, initialRefill + 5);
+waves.t.openShop();
+assert.equal(launch({ saved: waves.saved }).t.state.reactorMult, 1.25 ** 4);
+const range = overdrive([], () => 0.1);
+range.t.state.wave = 5;
+range.t.createEmptyBoard(6);
+range.t.spawnDroplet(2,0,1,0,{ pierce: true });
+assert.ok(Number.isFinite(range.t.getDroplets()[0].rangeLeft));
+range.t.stepChain(0.02, 0.01);
+assert.ok(range.t.getDroplets()[0].rangeLeft > 0);
+for (let i = 0; i < 40 && range.t.getDroplets().length; i++) range.t.stepChain(0.02, 0.02);
+assert.equal(range.t.getDroplets().length, 0);
+
+const tempo = overdrive();
+tempo.t.state.busy = true;
+for (const [refills, speed] of [[0,1],[2,1.6],[4,2.4],[6,3.2],[10,3.2]]) {
+  tempo.t.state.refillsThisTap = refills;
+  assert.equal(tempo.t.playbackTempo(), speed);
+}
+const tempoBoard = tempo.el('board');
+tempoBoard.emit('pointerdown', point);
+assert.equal(tempo.t.playbackTempo(), 3.2 * 3);
+tempoBoard.emit('pointercancel', point);
+assert.equal(tempo.t.playbackTempo(), 3.2);
+tempoBoard.emit('pointerdown', point);
+tempoBoard.emit('pointerup', point);
+assert.equal(tempo.t.playbackTempo(), 3.2);
+
+const fast = overdrive();
+fast.t.createEmptyBoard(6);
+fast.t.getGrid()[3][1] = fast.t.makeDrop(1, 7);
+fast.t.getGrid()[3][5] = fast.t.makeDrop(1, 7);
+fast.t.tuning.speedMult = 2.5;
+fast.t.state.refillsThisTap = 6;
+fast.t.state.chainCount = 60;
+fast.t.state.busy = true;
+fast.t.spawnDroplet(3, 0, 1, 0);
+fast.el('board').emit('pointerdown', point);
+fast.t.loop(40);
+assert.equal(fast.t.getGrid()[3][1].lv, 2);
+assert.equal(fast.t.getGrid()[3][5].lv, 1);
+
+const pulse = overdrive(['one_shot_pulse']);
+pulse.t.startStage();
+assert.equal(pulse.t.state.taps, 2);
+pulse.t.getGrid()[0][0] = pulse.t.makeDrop(1, 5);
+pulse.t.activateCell(0, 0);
+assert.equal(pulse.t.getGrid()[0][0], null);
+assert.equal(pulse.t.state.taps, 1);
+pulse.t.state.stage = 9;
+pulse.t.startStage();
+assert.equal(pulse.t.state.taps, 1);
+
+const mining = overdrive(['ion_mining']);
+for (let i = 0; i < 9; i++) {
+  mining.t.getGrid()[0][0] = mining.t.makeDrop(3, 4);
+  mining.t.burstCell(0,0);
+}
+mining.t.openShop();
+const mineRestored = launch({ saved: mining.saved });
+assert.equal(mineRestored.t.state.miningProgress, 9);
+mineRestored.t.getGrid()[0][0] = mineRestored.t.makeDrop(3, 4);
+mineRestored.t.burstCell(0,0);
+assert.equal(mineRestored.t.state.coins, 5);
+assert.equal(mineRestored.t.state.miningProgress, 0);
+
+const gambler = overdrive(['golden_excitation','quantum_gambler'], () => 0.15);
+gambler.t.state.coins = 20;
+gambler.t.tuning.probMult = 2;
+gambler.t.getGrid()[0][0] = gambler.t.makeDrop(3, 4);
+gambler.t.burstCell(0,0);
+assert.equal(gambler.t.state.score, 270);
+assert.equal(gambler.t.state.coins, 21);
+const echo = overdrive(['chain_echo'], () => 0);
+for (let i = 0; i < 12; i++) {
+  echo.t.getDroplets().length = 0;
+  echo.t.getGrid()[0][0] = echo.t.makeDrop(3, 4);
+  echo.t.burstCell(0, 0);
+  assert.equal(echo.t.getDroplets().length, i < 8 ? 8 : 4);
+}
+
+for (const reflector of ['wall', 'bumper']) {
+  const reflected = overdrive(['reflection_singularity']);
+  reflected.t.createEmptyBoard(6);
+  const target = reflector === 'wall' ? [1,1] : [2,1];
+  if (reflector === 'bumper') reflected.t.getBumpers()[1][1] = '\\';
+  reflected.t.getGrid()[target[0]][target[1]] = reflected.t.makeDrop(2, 4);
+  reflected.t.spawnDroplet(1,0,reflector === 'wall' ? -1 : 1,0,{ bouncesLeft: 1 });
+  for (let i = 0; i < 32 && reflected.t.state.score === 0; i++) reflected.t.stepChain(0.02, 0.02);
+  assert.equal(reflected.t.state.score, 18, reflector);
+}
+console.log('PASS: OVERDRIVE economy, saved shop, rarity and markup, relic effects, refill hazards and turbo');
+
+// Cooling must never refill an empty board or prevent a lone survivor from being cleared.
+const finalCooling = scenario('cooling', { reduced: true });
+finalCooling.t.createEmptyBoard(6);
+const loneGrid = finalCooling.t.getGrid();
+loneGrid[2][2] = finalCooling.t.makeDrop(1,4);
+finalCooling.t.state.taps = 3;
+finalCooling.t.activateCell(2,2);
+assert.equal(loneGrid[2][2].lv,2);
+finalCooling.t.activateCell(2,2);
+assert.equal(loneGrid[2][2].lv,2, 'a surviving critical cell cooled by exactly one');
+assert.equal(finalCooling.el('tacBoardMeta').classList.contains('anomaly-flash'),false);
+finalCooling.t.activateCell(2,2);
+for (let i = 1; i <= 80 && finalCooling.t.getRoute().phase === 'stage'; i++) finalCooling.t.loop(i * 16);
+assert.equal(finalCooling.t.getRoute().phase,'cards', 'the last pulse can clear the anomaly');
+assert.equal(finalCooling.t.state.stage,2);
+assert.equal(finalCooling.t.state.coins,10);
+assert.ok(loneGrid.flat().every(cell=>cell===null), 'all ionized cells stay empty');
+
+const mixed = scenario('cooling', { reduced: true });
+mixed.t.createEmptyBoard(6);
+const mixedGrid = mixed.t.getGrid();
+mixedGrid[1][1] = mixed.t.makeDrop(3,4);
+mixedGrid[2][2] = mixed.t.makeDrop(3,4);
+mixedGrid[4][4] = mixed.t.makeDrop(2,4);
+mixedGrid[5][5] = mixed.t.makeDrop(1,2);
+mixed.t.activateCell(1,1);
+for (let i = 1; i <= 80 && mixed.t.state.busy; i++) mixed.t.loop(i * 16);
+assert.equal(mixedGrid[1][1],null, 'the just-ionized cell is never resurrected');
+assert.equal(mixedGrid[2][2].lv,2, 'critical survivor cools by one');
+assert.equal(mixedGrid[4][4].lv,2, 'a survivor with two durability is unchanged');
+assert.equal(mixedGrid[5][5].lv,1, 'cooling cannot exceed the cell maximum');
+assert.match(mixed.el('anomalyFeedback').textContent,/冷却 1セル/);
+
+const inflation = overdrive(['overload_reactor']);
+const { overdriveAssistRate: assist, overdriveRefillInc: inc, overdriveHazards: hazards } = inflation.t;
+assert.equal(assist(1,5,2),65);
+assert.ok(assist(21,30,10) < assist(1,30,10));
+assert.ok(assist(1,30,10) < assist(1,30,3));
+assert.ok(assist(1,35,10) < 5);
+assert.equal(assist(1,38,3,100),0);
+assert.equal(assist(30,38,10,100),0);
+assert.deepEqual([inc(1,5,2),inc(1,6,5),inc(1,20,9),inc(1,35,12)],[1,2,3,5]);
+assert.equal(inc(24,5,2,2),4);
+for (const key of ['ice','armor','blank','short']) {
+  assert.ok(hazards(25,6)[key] > hazards(24,6)[key]);
+  assert.ok(hazards(38,6)[key] > hazards(30,6)[key]);
+  assert.ok(hazards(50,6)[key] > hazards(38,6)[key]);
+}
+const maxRefills = inflation.t.MAX_OVERDRIVE_REFILLS;
+for (let i = 0; i < maxRefills + 5; i++) inflation.t.triggerEscalationRefill();
+assert.equal(inflation.t.state.refillsThisTap,maxRefills);
+assert.ok(inflation.t.state.burstLv >= 100, 'Lv.100 remains reachable at the mechanical ceiling');
+assert.equal(inflation.t.state.reactorMult,1.25 ** 6);
+inflation.t.createEmptyBoard(8);
+inflation.t.getGrid()[0][0] = inflation.t.makeDrop(1,4);
+inflation.t.burstCell(0,0);
+assert.equal(inflation.t.state.pendingRefill,false,'a clear at the cap cannot enqueue another wave');
+console.log('PASS: cooling final-cell regression and OVERDRIVE scaling, hazard tiers and safety limits');
+
+const storeRun = overdrive(['wall_reflect','bounce_charge','chain_ripple','overload_reactor','saver_wallet','ion_mining']);
+storeRun.t.state.coins = 1000;
+storeRun.t.openShop();
+assert.equal(storeRun.el('upgradeItems').children.length,5);
+assert.equal(storeRun.t.state.odEconomy.pool.length,18);
+const rankBefore = storeRun.t.state.inv.overdrive.equipped.length;
+const upgrade = (run,i) => run.el('upgradeItems').children[i].querySelector('button').click();
+upgrade(storeRun,0); // pre_charge: 3
+upgrade(storeRun,1); // over_excite: 4
+upgrade(storeRun,2); // resonance_arc: 4
+assert.equal(storeRun.t.state.coins,989);
+assert.equal(storeRun.t.state.odEconomy.spent,11);
+assert.deepEqual(['pre_charge','over_excite','resonance_arc'].map(storeRun.t.upgradePrice),[4,6,6]);
+assert.equal(rankBefore,6);
+assert.equal(storeRun.t.state.inv.overdrive.equipped.length,rankBefore);
+assert.doesNotMatch(storeRun.el('shopExit').textContent,/倹約/);
+upgrade(storeRun,1); // over_excite lv1->2: 6
+assert.equal(storeRun.t.upgradePrice('over_excite'),9);
+const seen = new Set();
+for(let i=0;i<4;i++){
+  assert.equal(storeRun.t.state.rerollCost,2 ** (i+1));
+  for(const o of storeRun.t.getOffers()) if(o.kind==='relic') seen.add(o.item.id);
+  storeRun.w.rerollShop();
+}
+assert.equal(storeRun.t.state.rerollCost,32);
+assert.ok([...seen].every(id=>storeRun.t.state.odEconomy.pool.includes(id)));
+assert.equal(storeRun.t.state.odEconomy.spent,47);
+const updatedShop = launch({saved:storeRun.saved});
+assert.deepEqual(updatedShop.t.state.odEconomy,storeRun.t.state.odEconomy);
+assert.equal(updatedShop.t.upgradePrice('over_excite'),9);
+assert.equal(updatedShop.t.state.rerollCost,32);
+assert.match(updatedShop.el('upgradeItems').children[1].innerHTML,/9🪙/);
+updatedShop.w.nextStageFromShop();
+updatedShop.t.openShop();
+assert.equal(updatedShop.t.state.rerollCost,2);
+assert.equal(updatedShop.t.state.odEconomy.upgrades.over_excite,2);
+assert.equal(openedShop.el('shopUpgrades').hidden,true);
+
+const upgradeCap = overdrive();
+upgradeCap.t.state.coins = 1e12;
+upgradeCap.t.state.inv.overdrive.upgrades.pre_charge = 98;
+upgradeCap.t.openShop();
+upgrade(upgradeCap,0);
+assert.equal(upgradeCap.t.state.inv.overdrive.upgrades.pre_charge,99);
+assert.match(upgradeCap.el('upgradeItems').children[0].innerHTML,/MAX/);
+const cappedGold = upgradeCap.t.state.coins;
+upgrade(upgradeCap,0);
+assert.equal(upgradeCap.t.state.coins,cappedGold);
+
+const areaOdds = overdrive();
+assert.ok(!areaOdds.t.rollOverdriveRelics(areaOdds.t.OVERDRIVE_RELICS,()=>0.08).some(r=>r.rarity==='epic'));
+areaOdds.t.state.stage=7;
+assert.ok(areaOdds.t.rollOverdriveRelics(areaOdds.t.OVERDRIVE_RELICS,()=>0.08).some(r=>r.rarity==='epic'));
+
+const fund = overdrive(['risk_fund']);
+fund.t.state.coins=50;
+fund.t.startStage();
+assert.equal(fund.t.state.coins,40);
+assert.equal(fund.t.state.odEconomy.fundPrincipal,10);
+const fundResume = launch({saved:fund.saved});
+assert.equal(fundResume.t.state.odEconomy.fundPrincipal,10);
+assert.equal(fundResume.t.state.coins,40);
+fundResume.t.startStage();
+assert.equal(fundResume.t.state.coins,40);
+fundResume.t.onStageClear();
+assert.equal(fundResume.t.state.coins,64);
+assert.equal(fundResume.t.state.odEconomy.fundPrincipal,0);
+assert.equal(fundResume.t.state.odEconomy.fundReturn,15);
+
+const outputs = overdrive(['gold_compression','glass_accelerator','bankruptcy']);
+outputs.t.state.coins=0;
+outputs.t.state.odEconomy.spent=40;
+outputs.t.startStage();
+assert.equal(outputs.t.state.taps,3);
+outputs.t.getGrid()[0][0]=outputs.t.makeDrop(1,3,{type:'golden'});
+outputs.t.hitCell(0,0,1,0,false,false,0,0,{bridge:0});
+assert.equal(outputs.t.state.score,528);
+assert.equal(outputs.t.state.coins,1);
+
+const breakRun=overdrive(['zero_break'],()=>0);
+breakRun.t.getGrid()[2][2]=breakRun.t.makeDrop(1,4,{frozen:true});
+breakRun.t.getGrid()[3][3]=breakRun.t.makeDrop(1,4);
+breakRun.t.hitCell(2,2,1,0,false,false,0,0,{bridge:0});
+assert.equal(breakRun.t.getGrid()[2][2].frozen,false);
+assert.equal(breakRun.t.getGrid()[3][3].lv,2);
+
+const crusher=overdrive(['armor_crush'],()=>0);
+crusher.t.getGrid()[2][2]=crusher.t.makeDrop(1,4,{armor:'LR'});
+crusher.t.hitCell(2,2,1,0,false,false,0,0,{bridge:0});
+assert.equal(crusher.t.getGrid()[2][2].armor,null);
+assert.equal(crusher.t.getGrid()[2][2].lv,2);
+const jackpot=overdrive(['critical_jackpot'],()=>0);
+jackpot.t.getGrid()[0][0]=jackpot.t.makeDrop(1,5,{frozen:true});
+jackpot.t.activateCell(0,0);
+assert.equal(jackpot.t.getGrid()[0][0],null);
+const midas=overdrive(['midas_beam','electron_split'],()=>0);
+for(let i=0;i<12;i++){
+  midas.t.onBeamReflection();
+  midas.t.splitOnHit(2,2,{vx:1,vy:0,rangeLeft:100});
+}
+assert.equal(midas.t.state.coins,12);
+assert.equal(midas.t.getDroplets().length,16);
+assert.ok(midas.t.getDroplets().every(beam=>beam.rangeLeft<=100));
+
+const bridge=overdrive(['vacuum_bridge']);
+bridge.t.createEmptyBoard(6);
+bridge.t.getGrid()[1][3]=bridge.t.makeDrop(1,5);
+bridge.t.spawnDroplet(1,0,1,0);
+for(let i=0;i<80&&bridge.t.getDroplets().length;i++) bridge.t.stepChain(.016,.016);
+assert.equal(bridge.t.getGrid()[1][3].lv,4);
+
+const chaos=overdrive(['chaos_refill','refill_overdose'],()=>0.21);
+chaos.t.state.wave=3;
+chaos.t.triggerEscalationRefill();
+assert.equal(count(chaos.t,d=>d.frozen||d.armor),0);
+assert.ok(count(chaos.t,d=>d.burstLv-d.lv===1)>=3);
+const inertia=overdrive(['inertia_drive']);
+inertia.t.state.wave=5;
+inertia.t.finishTurn();
+inertia.t.getGrid()[0][0]=inertia.t.makeDrop(1,5);
+inertia.t.activateCell(0,0);
+assert.equal(inertia.t.getGrid()[0][0].lv,4);
+assert.equal(inertia.t.state.inertiaBoost,0);
+
+const coolingMany=scenario('cooling',{reduced:true});
+coolingMany.t.createEmptyBoard(6);
+const coolingGrid=coolingMany.t.getGrid();
+coolingGrid[0][0]=coolingMany.t.makeDrop(3,4);
+coolingGrid[5][5]=coolingMany.t.makeDrop(3,4);
+coolingGrid[4][2]=coolingMany.t.makeDrop(2,4);
+coolingMany.t.finishTurn();
+assert.equal(coolingGrid[0][0].lv,2);
+assert.equal(coolingGrid[5][5].lv,3);
+coolingMany.t.activateCell(0,0);
+assert.equal(coolingGrid[0][0],null,'the cooled cell can ionize while other cells remain');
+console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, autosave and multi-cell cooling');

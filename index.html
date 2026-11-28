@@ -1124,6 +1124,81 @@
   }
   body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
   body.reduce-motion .pulse-beat, body.reduce-motion .relic-slot.proc { transform:none; box-shadow:none; }
+  .route-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+    padding: 4px 3px 8px;
+  }
+  .route-meta, .tac-board-meta { font-size: 12px; color: var(--cyan); font-weight: 800; line-height: 1.4; }
+  .route-meta { position: sticky; top: 0; z-index: 1; background: var(--void); }
+  .tac-board-meta { padding: 3px 7px; background: var(--surface); }
+  .tac-board-meta.anomaly-flash { animation: anomaly-flash .9s ease-out; }
+  .tac-board-header { position: relative; flex: 0 0 auto; }
+  .anomaly-feedback {
+    position: absolute; inset-block-start: 100%; inset-inline-start: 6px; z-index: 3;
+    color: var(--amber); background: var(--void); border: 1px solid var(--hair-bright);
+    border-radius: 4px; font-size: 11px; padding: 2px 6px; pointer-events: none;
+  }
+  @keyframes anomaly-flash { from { background: #37425c; } to { background: var(--surface); } }
+  .board-chassis.mirror-boundary { box-shadow: inset 0 0 0 2px var(--cyan); }
+  .route-blessings { font-size: 11px; color: var(--amber); overflow-wrap: anywhere; }
+  .route-actions { display: grid; gap: 6px; }
+  .route-card {
+    display: grid;
+    grid-template-columns: 25px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px;
+    min-height: 52px;
+    padding: 6px 8px;
+    border: 1px solid var(--hair-bright);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+  .route-card:disabled { opacity: .55; cursor: default; }
+  .route-icon { color: var(--cyan); text-align: center; font-size: 19px; }
+  .route-copy { display: grid; gap: 2px; overflow-wrap: anywhere; font-size: 11px; color: var(--ink2); }
+  .route-copy strong { color: var(--ink); font-size: 13px; }
+  .route-reward { color: var(--amber); font-weight: 800; font-size: 10px; max-width: 96px; overflow-wrap: anywhere; }
+  #routeTray { margin-top: auto; }
+  #routeTray .half-sheet { position: static; transform: none; max-height: 30dvh; box-shadow: none; }
+  #routeTray .sheet-body { min-height: 0; }
+  @media (max-height: 560px) {
+    .route-panel { flex: 1 0 auto; }
+    #routeTray .half-sheet { max-height: 200px; }
+  }
+  .role-gold { color: #fbd982; }
+  .role-risk { color: #ff9d90; }
+  .role-tag.rarity-mythic { color: #efd5ff; border: 1px solid #bc81ff; background: #38204f; }
+  .role-tag.rarity-common { color: #d3deed; background: #293449; }
+  .card.rarity-common { border-color: #6d7990; }
+  .role-tag.rarity-rare { color: #bcddff; background: #16334a; }
+  .card.rarity-rare { border-color: #5eb2e1; }
+  .role-tag.rarity-epic { color: #ffd7a3; background: #56321b; }
+  .card.rarity-epic { border-color: #e5a15a; background: #271c16; }
+  #shopUpgrades { min-width: 0; border-top: 1px solid var(--hair); padding-top: 8px; }
+  #shopUpgrades .sec-lbl { margin-bottom: 5px; }
+  #shopOverlay .modal { min-width: 0; overscroll-behavior: contain; }
+  #shopOverlay .card { min-width: 0; }
+  #shopItems, #shopUpgrades { flex-shrink: 0; }
+  .shop-actions {
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    position: sticky; bottom: -12px; z-index: 1; padding: 6px 0;
+    background: var(--surface);
+  }
+  #shopOverlay .card-name, #shopOverlay .card-desc { overflow-wrap: anywhere; }
+  #shopOverlay .card button { flex-shrink: 0; }
+  .upgrade-card .card-info { padding-inline-start: 2px; }
+  .card.rarity-mythic { border-color: #bc81ff; background: #211730; }
+  .card-title-row { flex-wrap: wrap; }
+  .card-info { min-width: 0; }
 </style>
 </head>
 <body data-mode="tactical">
@@ -1197,6 +1272,17 @@
     </div>
   </div>
 
+  <section class="route-panel" id="routePanel" aria-labelledby="routeMeta" hidden>
+    <div class="route-meta" id="routeMeta" tabindex="-1"></div>
+    <div class="route-blessings" id="routeBlessings" hidden></div>
+    <div class="route-actions" id="routeActions"></div>
+    <div id="routeTray"></div>
+  </section>
+  <div class="tac-board-header" id="tacBoardHeader" hidden>
+    <div class="tac-board-meta" id="tacBoardMeta"></div>
+    <div id="anomalyFeedback" role="status" class="anomaly-feedback" hidden></div>
+  </div>
+
   <!-- Status Strip + Quantum Excitation Scale -->
   <div class="status-strip" id="statusStrip" role="button" tabindex="0" aria-label="選択中のツールを解除" onclick="cancelArmedTool()">
     <span id="bannerLeft">電子雲を励起させ臨界から電離連鎖させろ</span>
@@ -1206,7 +1292,7 @@
   <!-- Board Canvas with Accelerator Chamber Bezel -->
   <div class="board-stage" id="boardWrap">
     <div class="board-chassis" id="boardChassis">
-      <canvas id="board" tabindex="0" aria-label="ゲーム盤面" aria-describedby="boardHelp boardCell"></canvas>
+      <canvas id="board" tabindex="0" aria-label="ゲーム盤面" aria-describedby="boardHelp boardCell tacBoardMeta"></canvas>
       <span id="boardHelp" class="sr-only">矢印キーでセルを選択、Enter または Space で実行、Escape でツール解除。</span>
       <span id="boardCell" class="sr-only" role="status" aria-live="polite"></span>
     </div>
@@ -1214,7 +1300,7 @@
   </div>
 
   <!-- Thumb Deck (Dynamic Tools & Active Skills + Relic Breach Bar) -->
-  <div class="thumb-deck">
+  <div class="thumb-deck" id="thumbDeck">
     <div class="tool-row" id="toolBar"></div>
     <div class="relic-deck unlocked" id="relicDeck" role="button" tabindex="0" aria-controls="loadoutSheet" aria-expanded="false" onclick="toggleLoadoutSheet()">
       <div class="relic-deck-head">
@@ -1230,13 +1316,14 @@
 </div>
 
 <!-- Non-Occluding Half-Sheet Loadout Tray -->
+<div id="loadoutHome">
 <div class="half-sheet" id="loadoutSheet" inert>
   <div class="sheet-head">
     <div>
       <div class="sheet-title">LOADOUT TRAY (<span id="eqCount">0/4</span>)</div>
       <div class="sheet-sub" id="loadoutNote">盤面を見ながら装備⇔控えをワンタップ入替</div>
     </div>
-    <button class="btn-ghost" onclick="closeLoadoutSheet()">閉じる</button>
+    <button class="btn-ghost" id="btnCloseLoadout" onclick="closeLoadoutSheet()">閉じる</button>
   </div>
   <div class="sheet-body">
     <div class="mut-bar" id="loadoutMutBar" hidden></div>
@@ -1245,6 +1332,8 @@
     <div class="sec-lbl">控えライブラリ（クリックで装備）</div>
     <div class="card-grid" id="benchList"></div>
   </div>
+</div>
+
 </div>
 
 <!-- Shop Modal (Original 72KB Unified Offer Structure) -->
@@ -1257,13 +1346,13 @@
     <div id="shopSummary" style="font-size:12px;color:var(--emerald);font-weight:700;line-height:1.45;"></div>
     <div class="mut-bar" id="shopMutBar" hidden></div>
     <div class="card-grid" id="shopItems"></div>
-    <div class="upg-section" id="shopUpgradesWrap" hidden>
-      <div class="sec-lbl">⚡ 電離エンジン強化（枠不要・重複購入可）</div>
-      <div class="card-grid" id="shopUpgrades"></div>
-    </div>
-    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:4px;">
+    <section id="shopUpgrades" class="upg-section" aria-labelledby="upgradeTitle" hidden>
+      <div class="sec-lbl" id="upgradeTitle">⚡ 電離エンジン強化 · 装備枠不要（重複購入可）</div>
+      <div class="card-grid" id="upgradeItems"></div>
+    </section>
+    <div class="shop-actions">
       <button class="btn-ghost" id="btnReroll" onclick="rerollShop()">🎲 リロール (2🪙)</button>
-      <button class="btn-primary" onclick="nextStageFromShop()">次のステージへ ▶</button>
+      <button class="btn-primary" id="shopExit" onclick="nextStageFromShop()">次のステージへ ▶</button>
     </div>
   </div>
 </div>
@@ -1296,7 +1385,7 @@
           <input type="range" id="trOdSlots" min="2" max="12" step="1" oninput="applyTune()">
         </div>
         <div class="tune-row">
-          <div class="tune-head"><span>OVERDRIVE 難易度カーブ</span><span id="tvCurve">4.5x</span></div>
+          <div class="tune-head"><span>OVERDRIVE 基本難易度（中盤から加速）</span><span id="tvCurve">4.5x</span></div>
           <input type="range" id="trCurve" min="2.0" max="8.0" step="0.5" oninput="applyTune()">
         </div>
         <div class="tune-row">
@@ -1308,7 +1397,7 @@
           <input type="range" id="trSpeed" min="0.5" max="2.5" step="0.1" oninput="applyTune()">
         </div>
         <div class="tune-row">
-          <div class="tune-head"><span>リフィル進路アシスト率</span><span id="tvAssist">65%</span></div>
+          <div class="tune-head"><span>リフィル進路アシスト基準率</span><span id="tvAssist">65%</span></div>
           <input type="range" id="trAssist" min="0" max="100" step="5" oninput="applyTune()">
         </div>
         <div class="tune-row">
@@ -1373,11 +1462,11 @@
       <div class="help-modes">
         <div class="help-mode-card">
           <strong style="color:var(--cyan);">TACTICAL</strong>
-          6×6固定・確率要素なし。残弾を次面へ引継ぎ（3連鎖で+1弾）、全原子を電離すればクリア。
+          3枚から次のカードを選択。戦闘は6×6の全消しでクリアし、残弾を次へ引き継ぐ。異常盤面のルールは戦闘前に確認でき、初弾前まで装備を入替できる。
         </div>
         <div class="help-mode-card">
           <strong style="color:var(--pink);">OVERDRIVE</strong>
-          全消しで即リフィル＆最大8×8拡大・Wave倍率青天井。規定パルス内に目標スコアを突破。
+          利子と倹約ボーナスでGOLDを貯め、高額なミシックを狙う。パルス内に目標スコアを突破。連鎖中は盤面長押しで3倍速。
         </div>
       </div>
     </div>
@@ -1722,7 +1811,7 @@
   }
   function pulseCoin() {
     const el = document.getElementById('coinBadge');
-    if (!el) return;
+    if (!el || reducedMotion()) return;
     el.classList.remove('pulse');
     void el.offsetWidth;
     el.classList.add('pulse');
@@ -1768,24 +1857,318 @@
     { id: 'edge_reflect_2', name: 'エッジリフレクト', short: '壁反射2', role: '反射', roleCls: 'role-reflect', cost: 4, desc: '各タップにつき、最初に画面端へ当たった電子2発が跳ね返る。' },
     { id: 'phase_shift', name: 'フェーズシフト', short: '方向切替', role: '制御', roleCls: 'role-ctrl', cost: 5, desc: '各ステージ1回、対象マスの射出軌道を「十字↔斜め」に切替できる。' },
     { id: 'push_one', name: 'プッシュ1', short: '1マス移動', role: '制御', roleCls: 'role-ctrl', cost: 4, desc: '各ステージ1回、タップ消費なしで原子を隣接空きマスへ移動できる。' },
-    { id: 'overcharge_det', name: 'オーバーチャージ', short: '8方向電離', role: '連鎖', roleCls: 'role-chain', cost: 5, desc: '臨界原子を直接タップすると、十字＋斜めの8方向へ発射する。' },
-    { id: 'thaw_wave', name: '解凍波', short: '自動解凍2', role: '制御', roleCls: 'role-ctrl', cost: 4, desc: '各ステージ開始時、凍結マスの氷を最大2個自動で融解する。' },
+    { id: 'overcharge_det', rarity: 'rare', name: 'オーバーチャージ', short: '8方向電離', role: '連鎖', roleCls: 'role-chain', cost: 5, desc: '臨界原子を直接タップすると、十字＋斜めの8方向へ発射する。' },
+    { id: 'thaw_wave', rarity: 'rare', name: '解凍波', short: '自動解凍2', role: '制御', roleCls: 'role-ctrl', cost: 4, desc: '各最初の攻撃を始めるとき、凍結マスを最大2個自動で融解する。' },
     { id: 'chain_tax', name: '効率回収', short: '2連鎖+1弾', role: '連鎖', roleCls: 'role-chain', cost: 6, desc: '残弾回復の条件が「3連鎖ごと」から「2連鎖ごと」に短縮される。' },
-    { id: 'armor_breaker', name: '装甲ブレイク', short: '周囲装甲破', role: '貫通', roleCls: 'role-pierce', cost: 5, desc: '直接タップは方向装甲を破壊し、周囲4マスの装甲も剥がす。' }
+    { id: 'armor_breaker', rarity: 'rare', name: '装甲ブレイク', short: '周囲装甲破', role: '貫通', roleCls: 'role-pierce', cost: 5, desc: '直接タップは方向装甲を破壊し、周囲4マスの装甲も剥がす。' }
   ];
 
-  const OVERDRIVE_RELICS = [
-    { id: 'wall_reflect', name: 'リフレクト壁', short: '外周反射', role: '反射', roleCls: 'role-reflect', cost: 4, desc: '画面端に当たった電子ビームが1回だけ跳ね返る。' },
-    { id: 'bounce_charge', name: '跳弾チャージ', short: '反射+25', role: '反射', roleCls: 'role-reflect', cost: 4, desc: '壁で反射した電子が命中した原子の基礎点+25。' },
-    { id: 'cross_burst', name: 'クロスバースト', short: '交差3×3', role: '連鎖', roleCls: 'role-chain', cost: 5, desc: '電子同士が交差すると周囲3×3の原子が励起+1（1Wave最大4回）。' },
-    { id: 'crit_refill', name: '臨界リフィル', short: '35%臨界湧', role: '連鎖', roleCls: 'role-chain', cost: 5, desc: '全消しリフィル時、35%の確率で最初から臨界状態で湧く。' },
-    { id: 'chain_ripple', name: '連鎖の余波', short: '5連鎖追撃', role: '連鎖', roleCls: 'role-chain', cost: 4, desc: '5連鎖ごとに盤面上で最も耐久が高い原子に1ヒット。' },
-    { id: 'chain_lucky', name: 'チェーンラッキー', short: '25%追加波', role: '連鎖', roleCls: 'role-chain', cost: 5, desc: '電離時、25%の確率で追加の4方向電子をもう1波放つ。' },
-    { id: 'split_bounce', name: 'スプリットバウンス', short: '40%反射分裂', role: '反射', roleCls: 'role-reflect', cost: 6, desc: '壁反射時、40%の確率で電子が2発（斜め追加）に分裂する。' },
-    { id: 'crit_pop', name: 'クリティカルポップ', short: '20%×4.0', role: '倍率', roleCls: 'role-mult', cost: 5, desc: '電離時、20%の確率でその電離スコアが×4.0になる。' },
-    { id: 'last_stand', name: '背水の陣', short: '残1で×2.5', role: '倍率', roleCls: 'role-mult', cost: 5, desc: '残りタップが1以下のとき、すべての獲得スコアが×2.5。' },
-    { id: 'snowball', name: '雪だるま機関', short: '15連鎖+3', role: '倍率', roleCls: 'role-mult', cost: 5, desc: '1タップで15連鎖以上するたび、ラン終了まで基礎点+3。' }
+  const TACTICAL_ANOMALIES = {
+    freeze: { icon: '❄', name: '絶対零度の静寂', rule: '初期配置の半数以上が氷殻。タップ終了ごとに1セル再凍結。' },
+    armor: { icon: '⬢', name: '重装シェルター', rule: '中央または外周に、向きが揃った方向装甲の壁。' },
+    mirror: { icon: '◇', name: '鏡面迷宮', rule: '偏向板が増え、外周4辺で反射。初期耐久+1〜2。' },
+    cooling: { icon: '◈', name: '不安定炉心', rule: 'ターン終了時、臨界のまま残ったセルは残耐久2へ戻るのは毎ターン最大1体。そのセルは直タップで電離。' },
+    gap: { icon: '✚', name: '真空ギャップ', rule: '十字か斜めの空白帯が盤面を分断。ビームは通過する。' },
+    damping: { icon: '≋', name: '減衰フィールド', rule: '電離ビームは2〜3マス分の距離で消滅。' }
+  };
+  const TACTICAL_BOSSES = [
+    { name: '凍結要塞', traits: ['freeze', 'armor'] },
+    { name: '反射の炉心', traits: ['mirror', 'cooling'] },
+    { name: '真空断層', traits: ['gap', 'damping'] }
   ];
+  const TACTICAL_BLESSINGS = {
+    reserve: { name: '予備パルス', rule: '戦闘開始時に残弾+1。', repeat: true },
+    ice: { name: '氷殻貫通', rule: '命中したビームが氷殻を割り、その一撃で励起する。' },
+    walls: { name: '反射境界', rule: '各ビームが外周でさらに1回反射。', repeat: true },
+    discount: { name: '量子優待', rule: 'ショップの商品価格が20%引き（四捨五入・最低1）。', repeat: true },
+    chain: { name: '連鎖回収', rule: '戦闘中、各ターンの初回3連鎖で残弾+1。' },
+    clear: { name: '電離配当', rule: '戦闘クリア時にコイン+2。' }
+  };
+  const TACTICAL_CARD_IDS = ['normal-1', 'normal-2', 'normal-3', 'shop', 'supply', 'lab', ...Object.keys(TACTICAL_ANOMALIES)];
+  const MAX_TACTICAL_TAPS = 35;
+  let tacticalRoute = null;
+
+  function tacticalBoss(area = tacticalRoute.area) {
+    return TACTICAL_BOSSES[(area - 1) % TACTICAL_BOSSES.length];
+  }
+
+  function newTacticalArea(area = 1, blessings = {}) {
+    const deck = shuffle([...TACTICAL_CARD_IDS.slice(0, 6), ...shuffle(Object.keys(TACTICAL_ANOMALIES)).slice(0, 2)]);
+    return { area, deck, open: deck.splice(0, 3), blessings, phase: 'cards', active: null, choices: [] };
+  }
+
+  function restoreTacticalRoute(raw, savedPhase) {
+    if (raw == null && (savedPhase === 'stage' || savedPhase === 'shop')) {
+      return { ...newTacticalArea(), phase: savedPhase, active: 'legacy' };
+    }
+    if (!raw || !Number.isSafeInteger(raw.area) || raw.area < 1 ||
+        !Array.isArray(raw.deck) || !Array.isArray(raw.open) || raw.deck.length > 5 || raw.open.length > 3 ||
+        !Array.isArray(raw.choices) || !raw.blessings || typeof raw.blessings !== 'object' ||
+        Array.isArray(raw.blessings)) throw Error('Invalid tactical route');
+    const ids = [...raw.open, ...raw.deck];
+    const active = raw.active;
+    const isCombat = active === 'boss' || active === 'legacy' ||
+      (typeof active === 'string' && (active.startsWith('normal-') || Object.hasOwn(TACTICAL_ANOMALIES, active)));
+    const phaseMatches = (savedPhase === 'route' && ['cards', 'supply', 'lab', 'blessing'].includes(raw.phase)) ||
+      (savedPhase === raw.phase && ['stage', 'shop'].includes(raw.phase));
+    if (!phaseMatches || ids.length > 8 || !ids.every(id => TACTICAL_CARD_IDS.includes(id)) ||
+        new Set(ids).size !== ids.length || (raw.deck.length && raw.open.length !== 3) ||
+        (raw.phase === 'cards' && active !== null) ||
+        (raw.phase === 'stage' && !isCombat) ||
+        (raw.phase === 'stage' && !['boss', 'legacy'].includes(active) && !raw.open.includes(active)) ||
+        (['shop', 'supply', 'lab'].includes(raw.phase) && !(active === raw.phase && raw.open.includes(active)) &&
+          !(raw.phase === 'shop' && active === 'legacy')) ||
+        (active === 'boss' && ids.length !== 0) ||
+        (raw.phase === 'blessing' && (active !== 'boss' || raw.choices.length !== 3 ||
+          new Set(raw.choices).size !== 3 || !raw.choices.every(id => Object.hasOwn(TACTICAL_BLESSINGS, id))))) {
+      throw Error('Invalid tactical card state');
+    }
+    const blessings = {};
+    for (const [id, value] of Object.entries(raw.blessings)) {
+      if (!Object.hasOwn(TACTICAL_BLESSINGS, id) || !Number.isSafeInteger(value) || value < 1 ||
+          value > raw.area - 1 || (!TACTICAL_BLESSINGS[id].repeat && value !== 1)) throw Error('Invalid blessing');
+      blessings[id] = value;
+    }
+    return { area: raw.area, deck: raw.deck.slice(), open: raw.open.slice(), blessings,
+      phase: raw.phase, active, choices: raw.phase === 'blessing' ? raw.choices.slice() : [] };
+  }
+
+  function blessingRank(id) {
+    return mode === 'tactical' ? tacticalRoute?.blessings[id] || 0 : 0;
+  }
+
+  function tacticalTraits() {
+    if (mode !== 'tactical' || tacticalRoute?.phase !== 'stage') return [];
+    const id = tacticalRoute.active;
+    if (id === 'boss') return tacticalBoss().traits;
+    return Object.hasOwn(TACTICAL_ANOMALIES, id) ? [id] : [];
+  }
+
+  function tacticalCard(id) {
+    if (id === 'boss') {
+      const boss = tacticalBoss();
+      return { icon: '⚠', name: boss.name, rule: boss.traits.map(trait => TACTICAL_ANOMALIES[trait].name).join(' ＋ '),
+        reward: '+10 🪙・祝福' };
+    }
+    if (Object.hasOwn(TACTICAL_ANOMALIES, id)) return { ...TACTICAL_ANOMALIES[id], reward: '+6 🪙' };
+    if (id === 'shop') return { icon: '◈', name: '量子ショップ', rule: 'レリック・ツール・補給を購入。', reward: '購入・リロール' };
+    if (id === 'supply') return { icon: '⚡', name: 'パルス補給', rule: '残弾を回復するか、最大残弾を増やす。', reward: '残弾 +5 ／ 上限 +2' };
+    if (id === 'lab') return { icon: '⚗', name: '量子ラボ', rule: '残弾を使ってレアを得るか、控えを売却。', reward: 'レア ／ +6 🪙' };
+    return { icon: '▦', name: '通常盤面', rule: '標準6×6。すべての原子を電離させる。', reward: '+3 🪙・+2弾' };
+  }
+
+  function syncTacticalScreen() {
+    const route = mode === 'tactical' ? tacticalRoute : null;
+    const onRoute = !!route && route.phase !== 'stage';
+    document.getElementById('boardChassis').classList.toggle('mirror-boundary', tacticalTraits().includes('mirror'));
+    flashAnomaly('');
+    const panel = document.getElementById('routePanel');
+    panel.hidden = !onRoute;
+    panel.inert = route?.phase === 'shop';
+    for (const id of ['statusStrip', 'boardWrap', 'thumbDeck', 'tacBoardHeader']) {
+      document.getElementById(id).hidden = onRoute || (id === 'tacBoardHeader' && !route);
+    }
+    const sheet = document.getElementById('loadoutSheet');
+    document.getElementById(onRoute ? 'routeTray' : 'loadoutHome').appendChild(sheet);
+    sheet.classList.toggle('open', onRoute);
+    sheet.inert = !onRoute;
+    document.getElementById('btnCloseLoadout').hidden = onRoute;
+    document.getElementById('relicDeck').setAttribute('aria-expanded', String(onRoute));
+    if (onRoute) {
+      renderTacticalRoute();
+      renderLoadout();
+    } else {
+      const card = route ? tacticalCard(route.active) : null;
+      const rules = tacticalTraits().map(id => TACTICAL_ANOMALIES[id].rule);
+      if (card) document.getElementById('tacBoardMeta').textContent =
+        `${card.icon} ${card.name} · ${rules.length ? rules.join(' / ') : card.rule}`;
+      resizeCanvas();
+    }
+  }
+
+  function renderTacticalRoute() {
+    const { area, open, deck, phase, choices, blessings } = tacticalRoute;
+    const header = document.getElementById('routeMeta');
+    header.textContent = `${area <= 3 ? 'AREA ' + area : '深層 ' + (area - 3)} · 残カード ${open.length + deck.length} · BOSS: ${tacticalBoss().name}`;
+    const earned = Object.entries(blessings).map(([id, rank]) => TACTICAL_BLESSINGS[id].name + (rank > 1 ? ` ×${rank}` : ''));
+    document.getElementById('routeBlessings').textContent = earned.length ? '祝福 · ' + earned.join(' / ') : '';
+    document.getElementById('routeBlessings').hidden = !earned.length;
+    const list = document.getElementById('routeActions');
+    list.innerHTML = '';
+    function action(icon, name, rule, reward, run, disabled = false) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'route-card';
+      button.disabled = disabled;
+      button.innerHTML = `<span aria-hidden="true" class="route-icon">${icon}</span>
+        <span class="route-copy"><strong>${name}</strong><span>${rule}</span></span>
+        <span class="route-reward">${reward}</span>`;
+      button.onclick = run;
+      list.appendChild(button);
+    }
+    if (phase === 'cards') {
+      for (const id of open.length ? open : ['boss']) {
+        const { icon, name, rule, reward } = tacticalCard(id);
+        action(icon, name, rule, reward, () => selectTacticalCard(id));
+      }
+    } else if (phase === 'supply') {
+      action('⚡', 'パルス回復', '最大残弾まで回復する。', '+5弾', () => resolveTacticalEvent('heal'));
+      action('▥', 'マガジン拡張', 'このランの最大残弾を増やす。', '+2枠',
+        () => resolveTacticalEvent('capacity'), state.maxTaps >= MAX_TACTICAL_TAPS);
+    } else if (phase === 'lab') {
+      const rare = labRareAvailable().length;
+      const bench = labBenchRelic();
+      action('⚗', 'レアレリックを取得', rare ? '未取得のレアから1つ取得。' : '未取得のレアがありません。',
+        '−3弾', () => resolveTacticalEvent('rare'), !rare || state.taps < 3);
+      action('◈', '控えを売却', bench ? bench.name + 'を手放す。' : '控えに売却できるレリックがありません。',
+        '+6 🪙', () => resolveTacticalEvent('sell'), !bench);
+      action('↩', '立ち去る', 'このカードを消化して戻る。', '', () => resolveTacticalEvent('leave'));
+    } else if (phase === 'blessing') {
+      for (const id of choices) {
+        const { name, rule } = TACTICAL_BLESSINGS[id];
+        action('✦', name, rule, '祝福', () => chooseTacticalBlessing(id));
+      }
+    }
+  }
+
+  function enterTacticalRoute(focus = true) {
+    state.busy = false;
+    state.tappedThisStage = false;
+    state.stageCleared = false;
+    state.activeTool = null;
+    state.swapFirst = null;
+    syncTacticalScreen();
+    updateUI();
+    saveRunState('route');
+    if (focus) document.getElementById('routeMeta').focus();
+  }
+
+  function selectTacticalCard(id) {
+    if (mode !== 'tactical' || tacticalRoute.phase !== 'cards' || state.runOver) return;
+    const { open, deck } = tacticalRoute;
+    if (id === 'boss' ? open.length || deck.length : !open.includes(id)) return;
+    tacticalRoute.active = id;
+    if (id === 'shop') {
+      tacticalRoute.phase = 'shop';
+      syncTacticalScreen();
+      openShop();
+      document.getElementById('shopExit').focus();
+    } else if (id === 'supply' || id === 'lab') {
+      tacticalRoute.phase = id;
+      enterTacticalRoute();
+    } else {
+      tacticalRoute.phase = 'stage';
+      state.taps = Math.min(state.maxTaps, state.taps + blessingRank('reserve'));
+      startStage(false);
+      canvas.focus();
+      if (!state.taps) onGameOver();
+    }
+  }
+
+  function completeTacticalCard() {
+    const route = tacticalRoute;
+    const index = route.open.indexOf(route.active);
+    if (index !== -1) {
+      route.open.splice(index, 1);
+      if (route.deck.length) route.open.push(route.deck.shift());
+    }
+    route.active = null;
+    route.phase = 'cards';
+    enterTacticalRoute();
+  }
+
+  function labRareAvailable() {
+    return TACTICAL_RELICS.filter(relic => relic.rarity === 'rare' && !curInv().owned.includes(relic.id));
+  }
+
+  function labBenchRelic() {
+    const inv = curInv();
+    return TACTICAL_RELICS.find(relic => inv.owned.includes(relic.id) && !inv.equipped.includes(relic.id));
+  }
+
+  function resolveTacticalEvent(choice) {
+    if (mode !== 'tactical') return;
+    if (tacticalRoute.phase === 'supply') {
+      if (choice === 'heal') state.taps = Math.min(state.maxTaps, state.taps + 5);
+      else if (choice === 'capacity' && state.maxTaps < MAX_TACTICAL_TAPS) state.maxTaps = Math.min(MAX_TACTICAL_TAPS, state.maxTaps + 2);
+      else return;
+    } else if (tacticalRoute.phase === 'lab') {
+      if (choice === 'rare') {
+        const available = labRareAvailable();
+        if (state.taps < 3 || !available.length) return;
+        state.taps -= 3;
+        const relic = shuffle(available)[0];
+        acquireRelic(relic);
+      } else if (choice === 'sell') {
+        const relic = labBenchRelic();
+        if (!relic) return;
+        curInv().owned = curInv().owned.filter(id => id !== relic.id);
+        state.coins += 6;
+        showToast(`${relic.name} を売却 +6🪙`, '#ffb020');
+      } else if (choice !== 'leave') return;
+    } else return;
+    completeTacticalCard();
+  }
+
+  function offerTacticalBlessings() {
+    const current = tacticalRoute.blessings;
+    const entries = Object.entries(TACTICAL_BLESSINGS);
+    const newIds = shuffle(entries.filter(([id]) => !current[id]).map(([id]) => id));
+    const repeats = shuffle(entries.filter(([id, value]) => value.repeat && current[id]).map(([id]) => id));
+    tacticalRoute.phase = 'blessing';
+    tacticalRoute.choices = [...newIds, ...repeats].slice(0, 3);
+    enterTacticalRoute();
+  }
+
+  function chooseTacticalBlessing(id) {
+    const route = tacticalRoute;
+    if (mode !== 'tactical' || route.phase !== 'blessing' || !route.choices.includes(id)) return;
+    const blessings = { ...route.blessings, [id]: (route.blessings[id] || 0) + 1 };
+    tacticalRoute = newTacticalArea(route.area + 1, blessings);
+    enterTacticalRoute();
+  }
+
+  const OVERDRIVE_RELICS = [
+    { id: 'wall_reflect', name: 'リフレクト壁', short: '外周反射', role: '反射', roleCls: 'role-reflect', rarity: 'common', cost: 5, desc: '画面端に当たった電子ビームが1回だけ跳ね返る。' },
+    { id: 'bounce_charge', name: '跳弾チャージ', short: '反射+25', role: '反射', roleCls: 'role-reflect', rarity: 'common', cost: 6, desc: '壁で反射した電子が命中した原子の基礎点+25。' },
+    { id: 'cross_burst', name: 'クロスバースト', short: '交差3×3', role: '連鎖', roleCls: 'role-chain', rarity: 'rare', cost: 22, desc: '電子同士が交差すると周囲3×3の原子が励起+1（1Wave最大4回）。' },
+    { id: 'crit_refill', name: '臨界リフィル', short: '35%臨界湧', role: '連鎖', roleCls: 'role-chain', rarity: 'rare', cost: 24, desc: '全消しリフィル時、35%の確率で最初から臨界状態で湧く。' },
+    { id: 'chain_ripple', name: '連鎖の余波', short: '5連鎖追撃', role: '連鎖', roleCls: 'role-chain', rarity: 'common', cost: 7, desc: '5連鎖ごとに盤面上で最も耐久が高い原子に1ヒット。' },
+    { id: 'chain_lucky', name: 'チェーンラッキー', short: '25%追加波', role: '連鎖', roleCls: 'role-chain', rarity: 'rare', cost: 20, desc: '電離時、25%の確率で追加の4方向電子をもう1波放つ。' },
+    { id: 'split_bounce', name: 'スプリットバウンス', short: '40%反射分裂', role: '反射', roleCls: 'role-reflect', rarity: 'rare', cost: 18, desc: '壁反射時、40%の確率で電子が2発（斜め追加）に分裂する。' },
+    { id: 'crit_pop', name: 'クリティカルポップ', short: '20%×4.0', role: '倍率', roleCls: 'role-mult', rarity: 'epic', cost: 50, desc: '電離時、20%の確率でその電離スコアが×4.0になる。' },
+    { id: 'last_stand', name: '背水の陣', short: '残1で×2.5', role: '倍率', roleCls: 'role-mult', rarity: 'rare', cost: 20, desc: '残りタップが1以下のとき、すべての獲得スコアが×2.5。' },
+    { id: 'snowball', name: '雪だるま機関', short: '15連鎖+3', role: '倍率', roleCls: 'role-mult', rarity: 'epic', cost: 52, desc: '1タップで15連鎖以上するたび、ラン終了まで基礎点+3。' },
+    { id: 'pulse_cashout', name: '余剰パルス換金', short: '残弾×2G', role: '経済', roleCls: 'role-gold', rarity: 'common', cost: 8, desc: 'クリア時、残パルス1発につき+2 GOLD。' },
+    { id: 'wave_dividend', name: '高Wave配当', short: 'W3 +3G', role: '経済', roleCls: 'role-gold', rarity: 'common', cost: 7, desc: '各ターンでWave 3に到達すると+3 GOLD。' },
+    { id: 'compound_interest', name: '複利モジュール', short: '利子上限10', role: '経済', roleCls: 'role-gold', rarity: 'rare', cost: 24, desc: 'クリア時の利子上限を+5し、最大+10 GOLDにする。' },
+    { id: 'saver_wallet', name: '節約家の財布', short: '倹約+4G', role: '経済', roleCls: 'role-gold', rarity: 'rare', cost: 20, desc: '購入もリロールもせずにショップを出ると、倹約ボーナスが+4 GOLD。' },
+    { id: 'ion_mining', name: '電離マイニング', short: '10電離+1G', role: '経済', roleCls: 'role-gold', rarity: 'epic', cost: 55, desc: '装備中の電離10回ごとに+1 GOLD。進捗は持ち越す。' },
+    { id: 'golden_excitation', name: '黄金の励起', short: '10Gごと×1.5', role: '倍率', roleCls: 'role-mult', rarity: 'mythic', cost: 200, desc: '電離時の所持GOLD 10ごとにスコア倍率を×1.5。' },
+    { id: 'chain_echo', name: '連鎖の残響', short: '30%追加波', role: '連鎖', roleCls: 'role-chain', rarity: 'mythic', cost: 135, desc: '電離時に30%で同じ射出波を追加。1ターン最大8回。' },
+    { id: 'overload_reactor', name: '過負荷リアクター', short: '昇格×1.25', role: '倍率', roleCls: 'role-mult', rarity: 'mythic', cost: 175, desc: '装備中のWave昇格でラン中の基礎倍率×1.25（1ターン最大6回）。' },
+    { id: 'quantum_gambler', name: '量子ギャンブラー', short: '10%×10＋1G', role: '経済', roleCls: 'role-gold', rarity: 'epic', cost: 65, desc: '電離時に10%でその電離のスコア×10と+1 GOLD。' },
+    { id: 'reflection_singularity', name: '反射シンギュラリティ', short: '反射+1／+0.5', role: '反射', roleCls: 'role-reflect', rarity: 'mythic', cost: 150, desc: '同じビームが反射するたび、命中時の励起力+1、その電離の倍率+0.5。' },
+    { id: 'extreme_inflation', name: '極限インフレ', short: '倍率増分×1.5', role: '過負荷', roleCls: 'role-risk', rarity: 'epic', cost: 60, desc: 'Wave倍率の上昇幅が1.5倍になる代わり、リフィルごとに氷殻セルが4個増える。' },
+    { id: 'one_shot_pulse', name: '一撃必殺パルス', short: '初弾+3／弾−3', role: '過負荷', roleCls: 'role-risk', rarity: 'rare', cost: 22, desc: '初期パルスを3減らし（最低1発）、最初のパルスの励起力を+3。' },
+    { id: 'black_market', name: 'ブラックマーケット', short: '出現×2／価格↑', role: '過負荷', roleCls: 'role-risk', rarity: 'rare', cost: 28, desc: 'ミシック出現率が2倍になる代わり、ショップの全商品が25%値上げ（端数切り上げ）。' },
+    { id: 'risk_fund', name: 'リスクファンド', short: '投資×1.5', role: '経済', roleCls: 'role-gold', rarity: 'rare', cost: 24, desc: '開幕にGOLDの20%を投資。クリア時に1.5倍で返還。' },
+    { id: 'midas_beam', name: 'ミダスビーム', short: '反射15%+1G', role: '経済', roleCls: 'role-gold', rarity: 'epic', cost: 55, desc: '壁・偏向板で反射するたび15%で+1 GOLD。1ターン最大8 GOLD。' },
+    { id: 'gold_compression', name: '黄金の圧縮', short: '支出20G:+0.5×', role: '経済', roleCls: 'role-gold', rarity: 'epic', cost: 70, desc: '一度装備すると、ショップ累計支出20 GOLDごとに基礎倍率+0.5がラン中続く。' },
+    { id: 'critical_jackpot', name: '臨界ジャックポット', short: '20%即電離', role: '連鎖', roleCls: 'role-chain', rarity: 'rare', cost: 22, desc: '直接タップしたセルが20%で即電離。氷殻・残耐久を無視する。' },
+    { id: 'electron_split', name: '分裂電子', short: '命中15%で2発', role: '連鎖', roleCls: 'role-chain', rarity: 'epic', cost: 62, desc: 'ビーム命中時15%で進路から左右へ2発分裂。1ターン最大8回。' },
+    { id: 'chaos_refill', name: 'カオス・リフィル', short: '25%妨害解除', role: '制御', roleCls: 'role-ctrl', rarity: 'mythic', cost: 145, desc: 'リフィル時25%で盤面上の氷殻・方向装甲をすべて解除する。' },
+    { id: 'armor_crush', name: '装甲粉砕パルス', short: '装甲40%粉砕', role: '貫通', roleCls: 'role-pierce', rarity: 'rare', cost: 18, desc: '方向装甲で遮断されるビームが40%で装甲を壊し、そのまま励起する。' },
+    { id: 'vacuum_bridge', name: '真空ブリッジ', short: '空白ごと+1', role: '貫通', roleCls: 'role-pierce', rarity: 'epic', cost: 65, desc: '同じビームが空白セルへ進入するたび、そのビームの励起力+1。' },
+    { id: 'zero_break', name: '絶対零度ブレイク', short: '解凍で周囲+1', role: '連鎖', roleCls: 'role-chain', rarity: 'epic', cost: 68, desc: '氷殻を割ったとき、周囲8マスへ励起+1の衝撃波。' },
+    { id: 'inertia_drive', name: '慣性ドライブ', short: '前Waveで初手↑', role: '連鎖', roleCls: 'role-chain', rarity: 'rare', cost: 25, desc: '前ターンがWave 3以上なら次のパルスの励起+1、Wave 5以上なら+2。' },
+    { id: 'refill_overdose', name: 'リフィル・オーバードーズ', short: 'W4から臨界3', role: '連鎖', roleCls: 'role-chain', rarity: 'mythic', cost: 165, desc: 'Wave 4以降のリフィルで最大3セルを臨界にする。' },
+    { id: 'bankruptcy', name: '破産契約', short: '0Gで×4', role: '過負荷', roleCls: 'role-risk', rarity: 'epic', cost: 75, desc: '電離直前の所持GOLDが0の間だけ、そのスコア倍率×4。' },
+    { id: 'glass_accelerator', name: 'ガラスの加速器', short: '半弾・ビーム×2', role: '過負荷', roleCls: 'role-risk', rarity: 'mythic', cost: 185, desc: '開幕パルスが半分（切り上げ）。全ビームの励起力2倍、スコア倍率3倍。' },
+  ];
+
+  const OVERDRIVE_POOL_LIMIT = 18;
+  const MAX_GOLD_PRICE = 1e300;
 
   const MUTATIONS = [
     { id: 'cross', name: 'クロス変異', cost: 4, desc: '次ステージ以降、斜め4方向オービタル原子の出現率が+12%。' },
@@ -1855,6 +2238,34 @@
     return `Lv.${lv} → Lv.${lv + 1}`;
   }
 
+  function newOverdriveEconomy() {
+    return { upgrades: defaultUpgrades(), spent: 0, pool: null,
+      fundStage: 0, fundPrincipal: 0, fundReturn: 0, compression: false };
+  }
+
+  function upgradePrice(id) {
+    return calcUpgradeCost(id, state.inv.overdrive.upgrades[id] || 0);
+  }
+
+  function restoreOverdriveEconomy(raw) {
+    const economy = newOverdriveEconomy();
+    const validGold = value => Number.isFinite(value) ? Math.max(0, Math.min(MAX_GOLD_PRICE, Math.floor(value))) : 0;
+    for (const u of OVERDRIVE_UPGRADES) {
+      const rank = raw?.upgrades?.[u.id];
+      if (Number.isSafeInteger(rank) && rank > 0) economy.upgrades[u.id] = Math.min(OVERDRIVE_UPGRADE_MAX_LV, rank);
+    }
+    economy.spent = validGold(raw?.spent);
+    economy.fundStage = raw?.fundStage === state.stage ? state.stage : 0;
+    economy.fundPrincipal = economy.fundStage ? validGold(raw?.fundPrincipal) : 0;
+    economy.fundReturn = validGold(raw?.fundReturn);
+    economy.compression = raw?.compression === true;
+    if (Array.isArray(raw?.pool)) {
+      const valid = new Set(OVERDRIVE_RELICS.map(relic => relic.id));
+      economy.pool = [...new Set(raw.pool.filter(id => valid.has(id)))].slice(0, OVERDRIVE_POOL_LIMIT);
+    }
+    return economy;
+  }
+
   const TOOLS = [
     { id: 'swap', name: 'スワップ', icon: '⇄', cost: 3, desc: '任意の2マスの原子を入れ替える。' },
     { id: 'blast', name: 'ピンポイント爆破', icon: '✹', cost: 3, desc: '指定1マスを耐久無視で即座に電離させる。' },
@@ -1868,7 +2279,12 @@
   ];
 
   function roleBadgeHtml(kind, item) {
-    if ((kind === 'relic' || kind === 'upgrade') && item.role) return `<span class="role-tag ${item.roleCls || 'role-ctrl'}">${item.role}</span>`;
+    if (kind === 'relic' && item.role) {
+      const rarity = item.rarity?.toUpperCase();
+      return `<span class="role-tag ${item.roleCls || 'role-ctrl'}">${item.role}</span>` +
+        (rarity ? `<span class="role-tag rarity-${item.rarity}">${rarity}</span>` : '');
+    }
+    if (kind === 'upgrade' && item.role) return `<span class="role-tag ${item.roleCls || 'role-ctrl'}">${item.role}</span>`;
     if (kind === 'mutation') return '<span class="role-tag role-mut">変異</span>';
     if (kind === 'tool') return '<span class="role-tag role-tool">ツール</span>';
     if (kind === 'taps') return '<span class="role-tag role-taps">補給</span>';
@@ -1996,6 +2412,7 @@
     bossMod: null,
     tappedThisStage: false,
     busy: false,
+    spentPulseThisTurn: false,
     chainCount: 0,
     maxChainStage: 0,
     maxChainRun: 0,
@@ -2014,8 +2431,20 @@
     activeTool: null, // 'swap' | 'blast' | 'phase_shift' | 'push_one'
     swapFirst: null,
     rerollCost: 2,
+    odEconomy: newOverdriveEconomy(),
+    midasGold: 0,
+    beamSplits: 0,
+    inertiaBoost: 0,
     shopBaseReward: 0,
     shopTapBonus: 0,
+    shopInterest: 0,
+    shopSpent: false,
+    shopSavingBonus: 0,
+    shopMarkup: false,
+    miningProgress: 0,
+    reactorMult: 1,
+    echoCount: 0,
+    firstPulsePending: true,
     wave2Preview: null,
     wave2Done: false,
     shake: 0,
@@ -2062,6 +2491,7 @@
 
   function resizeCanvas() {
     const wrap = document.getElementById('boardWrap');
+    if (wrap?.hidden) return;
     const w = wrap ? wrap.clientWidth - 20 : window.innerWidth - 30;
     const h = wrap ? wrap.clientHeight - 30 : window.innerHeight - 290;
     let size = Math.floor(Math.min(w, h, 430));
@@ -2080,7 +2510,9 @@
   function relicCatalog() { return mode === 'tactical' ? TACTICAL_RELICS : OVERDRIVE_RELICS; }
   function maxSlots() { return mode === 'tactical' ? tuning.tacSlots : tuning.odSlots; }
   function hasRelic(id) { return curInv().equipped.includes(id); }
-  function prob(base) { return Math.min(0.95, base * tuning.probMult); }
+  function prob(base) {
+    return Math.min(0.95, base * tuning.probMult);
+  }
 
   function triggerHitstop(ms = 28) {
     if (reducedMotion() || state.hitstopCd > 0) return;
@@ -2194,6 +2626,7 @@
         version: 1,
         mode,
         phase,
+        tacticalRoute: mode === 'tactical' ? tacticalRoute : null,
         stage: state.stage,
         taps: state.taps,
         maxTaps: state.maxTaps,
@@ -2211,8 +2644,19 @@
         recycleProgress: state.recycleProgress,
         recycleEarnedStage: state.recycleEarnedStage,
         rerollCost: state.rerollCost,
+        odEconomy: mode === 'overdrive' ? {
+          ...state.odEconomy,
+          upgrades: { ...state.inv.overdrive.upgrades },
+          prices: Object.fromEntries(OVERDRIVE_UPGRADES.map(u => [u.id, upgradePrice(u.id)]))
+        } : null,
         shopBaseReward: state.shopBaseReward,
         shopTapBonus: state.shopTapBonus,
+        shopInterest: state.shopInterest,
+        shopSpent: state.shopSpent,
+        shopSavingBonus: state.shopSavingBonus,
+        shopMarkup: state.shopMarkup,
+        miningProgress: state.miningProgress,
+        reactorMult: state.reactorMult,
         phaseShiftUsed: state.phaseShiftUsed,
         pushUsed: state.pushUsed,
         mirrorShieldActive: state.mirrorShieldActive,
@@ -2278,16 +2722,18 @@
       const saved = JSON.parse(rawStr);
       if (!saved || saved.version !== 1) { clearRunSave(); return false; }
       if (saved.mode !== 'tactical' && saved.mode !== 'overdrive') { clearRunSave(); return false; }
-      if (saved.phase !== 'stage' && saved.phase !== 'shop') { clearRunSave(); return false; }
+      if (!['stage', 'shop'].includes(saved.phase) && !(saved.mode === 'tactical' && saved.phase === 'route')) { clearRunSave(); return false; }
       const stg = Number(saved.stage);
       const gSz = Number(saved.gridSize);
       const coins = Number(saved.coins);
       const taps = Number(saved.taps);
-      if (!Number.isInteger(stg) || stg < 1 || stg > 999) { clearRunSave(); return false; }
+      if (!Number.isInteger(stg) || stg < 1 || (saved.mode === 'tactical' ? !Number.isSafeInteger(stg) : stg > 999)) { clearRunSave(); return false; }
       if (!Number.isInteger(gSz) || gSz < 6 || gSz > 8) { clearRunSave(); return false; }
       if (!Number.isFinite(coins) || coins < 0 || !Number.isFinite(taps) || taps < 0) { clearRunSave(); return false; }
 
+      const savedRoute = saved.mode === 'tactical' ? restoreTacticalRoute(saved.tacticalRoute, saved.phase) : null;
       mode = saved.mode;
+      tacticalRoute = savedRoute;
       document.body.setAttribute('data-mode', mode);
       document.getElementById('btnTac').className = 'mode-btn ' + (mode === 'tactical' ? 'active-tac' : '');
       document.getElementById('btnOvd').className = 'mode-btn ' + (mode === 'overdrive' ? 'active-ovd' : '');
@@ -2295,7 +2741,8 @@
       state.inv.tactical = sanitizeSavedInv(saved.inv?.tactical, 'tactical');
       state.inv.overdrive = sanitizeSavedInv(saved.inv?.overdrive, 'overdrive');
       state.stage = stg;
-      state.maxTaps = 15;
+      state.maxTaps = mode === 'tactical' && Number.isInteger(saved.maxTaps)
+        ? Math.min(MAX_TACTICAL_TAPS, Math.max(15, saved.maxTaps)) : 15;
       state.taps = Math.min(mode === 'tactical' ? state.maxTaps : 15, Math.floor(taps));
       state.coins = Math.floor(coins);
       state.score = Math.max(0, Math.floor(Number(saved.score) || 0));
@@ -2303,15 +2750,34 @@
       state.maxChainStage = Math.max(0, Math.floor(Number(saved.maxChainStage) || 0));
       state.maxChainRun = Math.max(state.maxChainStage, Math.floor(Number(saved.maxChainRun) || 0));
       state.gridSize = gSz;
-      state.burstLv = Math.max(2, Math.min(20, Math.floor(Number(saved.burstLv) || tuning.initBurstLv)));
+      const savedLevelCap = mode === 'overdrive' ? MAX_OVERDRIVE_LEVEL : 25;
+      state.burstLv = Math.max(2, Math.min(savedLevelCap, Math.floor(Number(saved.burstLv) || tuning.initBurstLv)));
       state.wave = Math.max(1, Math.floor(Number(saved.wave) || 1));
       state.waveMult = Math.max(1, Number(saved.waveMult) || 1.0);
       state.snowballBonus = Math.max(0, Math.floor(Number(saved.snowballBonus) || 0));
       state.recycleProgress = Math.max(0, Math.floor(Number(saved.recycleProgress) || 0));
       state.recycleEarnedStage = Math.max(0, Math.floor(Number(saved.recycleEarnedStage) || 0));
-      state.rerollCost = Math.max(2, Math.floor(Number(saved.rerollCost) || 2));
+      state.rerollCost = Math.max(2, Math.min(MAX_GOLD_PRICE, Math.floor(Number(saved.rerollCost) || 2)));
+      state.odEconomy = restoreOverdriveEconomy(saved.odEconomy);
+      for (const u of OVERDRIVE_UPGRADES) {
+        const mergedLv = Math.max(state.inv.overdrive.upgrades[u.id] || 0, state.odEconomy.upgrades[u.id] || 0);
+        state.inv.overdrive.upgrades[u.id] = mergedLv;
+        state.odEconomy.upgrades[u.id] = mergedLv;
+      }
+      if (mode === 'overdrive' && saved.phase === 'shop' && !saved.odEconomy) {
+        state.rerollCost = 2 ** Math.min(996, state.rerollCost - 1);
+      }
+      state.inertiaBoost = 0;
       state.shopBaseReward = Math.max(0, Math.floor(Number(saved.shopBaseReward) || 0));
       state.shopTapBonus = Math.max(0, Math.floor(Number(saved.shopTapBonus) || 0));
+      state.shopInterest = Math.min(10, sanitizeRecordEntry({ score: saved.shopInterest }).score);
+      state.shopSpent = saved.shopSpent === true || state.rerollCost > 2 ||
+        (Array.isArray(saved.offers) && saved.offers.some(o => o?.bought));
+      state.shopSavingBonus = mode === 'overdrive' ? (saved.shopSavingBonus === 7 ? 7 : 3) : 0;
+      state.shopMarkup = saved.shopMarkup === true;
+      state.miningProgress = sanitizeRecordEntry({ score: saved.miningProgress }).score % 10;
+      state.reactorMult = Number.isFinite(saved.reactorMult) ? Math.max(1, saved.reactorMult) : 1;
+      state.firstPulsePending = true;
       state.phaseShiftUsed = !!saved.phaseShiftUsed;
       state.pushUsed = !!saved.pushUsed;
       state.mirrorShieldActive = !!saved.mirrorShieldActive;
@@ -2340,7 +2806,10 @@
       }
 
       const validTypes = new Set(['normal', 'cross', 'golden', 'prism']);
-      if (saved.phase === 'stage') {
+      if (saved.phase === 'route') {
+        createEmptyBoard(6);
+        state.stageCleared = false;
+      } else if (saved.phase === 'stage') {
         if (!Array.isArray(saved.grid) || saved.grid.length !== gSz) { clearRunSave(); return false; }
         createEmptyBoard(gSz);
         let atomCount = 0;
@@ -2351,7 +2820,7 @@
             if (b === '/' || b === '\\') bumpers[r][c] = b;
             const cell = saved.grid[r][c];
             if (cell && typeof cell === 'object') {
-              const bLv = Math.max(2, Math.min(25, Math.floor(Number(cell.burstLv) || state.burstLv)));
+              const bLv = Math.max(2, Math.min(savedLevelCap, Math.floor(Number(cell.burstLv) || state.burstLv)));
               const lv = Math.max(1, Math.min(bLv - 1, Math.floor(Number(cell.lv) || 1)));
               const tp = validTypes.has(cell.type) ? cell.type : 'normal';
               const arm = (cell.armor === 'UD' || cell.armor === 'LR') ? cell.armor : null;
@@ -2386,14 +2855,16 @@
             if (item) shopOffers.push({ kind: o.kind, item, bought: !!o.bought });
           });
         }
+        if (mode === 'overdrive' && !state.odEconomy.pool) {
+          initializeOverdrivePool(shopOffers.filter(offer => offer.kind === 'relic').map(offer => offer.item.id));
+        }
         if (shopOffers.length === 0) generateShopOffers();
-        document.getElementById('shopTitle').textContent = `STAGE ${String(state.stage).padStart(2, '0')} CLEAR · SHOP`;
-        document.getElementById('shopSummary').textContent =
-          `クリア報酬 +${state.shopBaseReward}🪙` + (state.shopTapBonus ? ` / 残タップボーナス +${state.shopTapBonus}🪙` : '') + ' · 獲得レリックは控えにも保存され次ステージ前に自由に付け替え可能';
+        updateShopHeading();
         renderShop();
         document.getElementById('shopOverlay').classList.add('open');
       }
 
+      syncTacticalScreen();
       clampKeyboardCell();
       updateUI();
       showToast('💾 前回のランを途中再開しました', '#00e5ff');
@@ -2424,12 +2895,44 @@
     };
   }
 
+  const MAX_OVERDRIVE_REFILLS = 32;
+  const MAX_OVERDRIVE_LEVEL = 512;
+  const MAX_REACTOR_PROCS_PER_TURN = 6;
+
   function calcOverdriveTarget(stage, curve = tuning.odCurve) {
     const area = Math.floor((stage - 1) / 3);
     const sub = (stage - 1) % 3;
-    const base = 420 * Math.pow(curve, area);
+    const mid = Math.max(0, stage - 9);
+    const late = Math.max(0, stage - 22);
+    const base = 420 * Math.pow(curve, area) * Math.pow(Math.max(1, 2.7 / curve), Math.max(0, area - 2)) *
+      Math.exp(0.007 * mid ** 2 + 0.004 * late ** 2);
     const subMult = sub === 0 ? 1.0 : sub === 1 ? 1.7 : 2.6;
-    return Math.round((base * subMult) / 10) * 10;
+    return Math.min(1e300, Math.round((base * subMult) / 10) * 10);
+  }
+
+  function overdriveOpeningLevel() {
+    return Math.min(MAX_OVERDRIVE_LEVEL, tuning.initBurstLv + Math.max(0, Math.floor((state.stage - 10) / 2)));
+  }
+
+  function overdriveAssistRate(stage, level, wave, base = tuning.assistRate) {
+    return base * Math.max(0, Math.min(1, (38 - level) / 30)) *
+      Math.max(0.2, 1 - (stage - 1) * 0.027) * Math.max(0.15, 1 - Math.max(0, wave - 2) * 0.07);
+  }
+
+  function overdriveRefillInc(stage, level, wave, base = tuning.refillLvInc) {
+    if (wave >= 14 || level >= 35 || stage >= 38) return base + 4;
+    if (wave >= 9 || level >= 25 || stage >= 24) return base + 2;
+    return base + Number(wave >= 5 || stage >= 12);
+  }
+
+  function overdriveHazards(level, wave) {
+    if (level >= 50) return { ice: 0.52, armor: 0.38, blank: 0.42, short: 0.95, range: 2 };
+    if (level >= 38) return { ice: 0.46, armor: 0.36, blank: 0.35, short: 0.85, range: 2 };
+    if (level >= 30) return { ice: 0.38, armor: 0.32, blank: 0.27, short: 0.68, range: 2.5 };
+    if (level >= 25) return { ice: 0.30, armor: 0.26, blank: 0.20, short: 0.50, range: 3 };
+    if (wave >= 5) return { ice: 0.24, armor: 0.20, blank: 0.12, short: 0.25, range: 3 };
+    return { ice: wave === 4 ? 0.18 : wave === 3 ? 0.10 : 0,
+      armor: wave === 4 ? 0.14 : wave === 3 ? 0.08 : 0, blank: 0, short: 0, range: 3 };
   }
 
   function populateGrid(isRefill = false) {
@@ -2481,15 +2984,6 @@
           criticals++;
         }
       }
-      if (hasRelic('thaw_wave')) {
-        let thawed = 0;
-        for (let r = 0; r < size && thawed < 2; r++) {
-          for (let c = 0; c < size && thawed < 2; c++) {
-            if (grid[r][c] && grid[r][c].frozen) { grid[r][c].frozen = false; thawed++; }
-          }
-        }
-        if (thawed > 0) triggerRelicProc('thaw_wave');
-      }
       state.wave2Preview = null;
       state.wave2Done = false;
       if (st >= 11) {
@@ -2502,9 +2996,11 @@
           }
         }
       }
+      applyTacticalAnomalies();
     } else {
       const bLv = state.burstLv;
       const isOneTapBoss = !isRefill && state.bossMod && state.bossMod.id === 'onetap';
+      const pressure = Math.min(3, Math.max(0, Math.floor((bLv - 19) / 6)));
       const density = isRefill ? 0.68 : (isOneTapBoss ? 0.78 : Math.min(0.82, 0.60 + state.stage * 0.015));
 
       for (let r = 0; r < size; r++) {
@@ -2513,23 +3009,26 @@
             let lv;
             if (isOneTapBoss && Math.random() < 0.70) {
               lv = bLv - 1;
-            } else if (isRefill && hasRelic('crit_refill') && Math.random() < prob(0.35)) {
+            } else if (isRefill && hasRelic('crit_refill') && Math.random() < prob(0.35 / (1 + pressure))) {
               lv = bLv - 1;
               triggerRelicProc('crit_refill');
             } else {
               const roll = Math.random();
-              lv = roll < 0.36 ? bLv - 1 : roll < 0.75 ? Math.max(1, bLv - 2) : Math.max(1, bLv - 3);
+              const remaining = roll < 0.36 ? 1 : roll < 0.75 ? 2 : 3;
+              lv = Math.max(1, bLv - remaining - pressure);
             }
             let type = 'normal';
             const rMut = Math.random();
-            if (rMut < muts.prism * 0.08) type = 'prism';
-            else if (rMut < muts.prism * 0.08 + muts.golden * 0.10) type = 'golden';
-            else if (rMut < muts.prism * 0.08 + muts.golden * 0.10 + muts.cross * 0.12) type = 'cross';
+            const prismRate = pressure ? Math.min(muts.prism * 0.08, 0.20 / pressure) : muts.prism * 0.08;
+            if (rMut < prismRate) type = 'prism';
+            else if (rMut < prismRate + muts.golden * 0.10) type = 'golden';
+            else if (rMut < prismRate + muts.golden * 0.10 + muts.cross * 0.12) type = 'cross';
             grid[r][c] = makeDrop(lv, bLv, { type });
           }
         }
       }
-      if (isRefill && droplets.length > 0 && Math.random() * 100 < tuning.assistRate) {
+      if (isRefill && droplets.length > 0 && Math.random() * 100 <
+          overdriveAssistRate(state.stage, bLv, state.wave)) {
         const cellSz = boardPx / size;
         let assisted = 0;
         for (const d of droplets) {
@@ -2540,6 +3039,22 @@
             grid[tr][tc] = makeDrop(bLv - 1, bLv, { type: 'normal' });
             assisted++;
           }
+        }
+      }
+      if (!countRemainingDrops()) grid[Math.floor(size / 2)][Math.floor(size / 2)] = makeDrop(bLv - 1, bLv);
+      if (isRefill) {
+        applyRefillObstacles();
+        const drops = grid.flat().filter(Boolean);
+        if (hasRelic('chaos_refill') && Math.random() < prob(0.25)) {
+          for (const drop of drops) {
+            drop.frozen = false;
+            drop.armor = null;
+          }
+          triggerRelicProc('chaos_refill');
+        }
+        if (state.wave >= 4 && hasRelic('refill_overdose')) {
+          for (const drop of shuffle(drops).slice(0, 3)) drop.lv = drop.burstLv - 1;
+          triggerRelicProc('refill_overdose');
         }
       }
       if (!isRefill && state.bossMod && state.bossMod.id === 'freeze') {
@@ -2637,15 +3152,162 @@
     }
   }
 
+  function tacticalGap(r, c, size) {
+    if (state.stage % 2 === 0) return r === c || r + c === size - 1;
+    const band = Math.floor(size / 2);
+    return r === band || c === band;
+  }
+
+  function applyTacticalAnomalies() {
+    const traits = tacticalTraits();
+    if (!traits.length) return;
+    const size = state.gridSize;
+
+    if (traits.includes('gap')) {
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (!tacticalGap(r, c, size)) continue;
+          grid[r][c] = null;
+          bumpers[r][c] = null;
+        }
+      }
+      state.wave2Preview = state.wave2Preview?.filter(({ r, c }) => !tacticalGap(r, c, size)) || null;
+      if (!countRemainingDrops()) grid[0][1] = makeDrop(state.burstLv - 1, state.burstLv);
+    }
+
+    if (traits.includes('mirror')) {
+      const cells = shuffle(grid.flatMap((row, r) => row.flatMap((drop, c) => drop ? [{ r, c }] : [])));
+      const count = Math.min(6, Math.max(0, cells.length - 4));
+      for (const { r, c } of cells.slice(0, count)) {
+        grid[r][c] = null;
+        bumpers[r][c] = (r + c) % 2 === 0 ? '/' : '\\';
+      }
+      for (const { r, c } of cells.slice(count)) grid[r][c].burstLv += 1 + (r + c) % 2;
+    }
+
+    if (traits.includes('armor')) {
+      const row = state.stage % 2 === 0 ? 0 : Math.floor(size / 2);
+      const alignment = row === 0 ? 'LR' : 'UD';
+      for (let c = 0; c < size; c++) {
+        bumpers[row][c] = null;
+        grid[row][c] ??= makeDrop(state.burstLv - 2, state.burstLv);
+        grid[row][c].armor = alignment;
+      }
+    }
+
+    if (traits.includes('freeze')) {
+      const drops = grid.flat().filter(Boolean);
+      const unfrozen = shuffle(drops.filter(drop => !drop.frozen));
+      const toFreeze = Math.max(0, Math.ceil(drops.length / 2) - (drops.length - unfrozen.length));
+      for (const drop of unfrozen.slice(0, toFreeze)) drop.frozen = true;
+    }
+  }
+
+  let anomalyFeedbackTimer = null;
+  function flashAnomaly(message) {
+    const badge = document.getElementById('tacBoardMeta');
+    const feedback = document.getElementById('anomalyFeedback');
+    clearTimeout(anomalyFeedbackTimer);
+    feedback.textContent = message;
+    feedback.hidden = !message;
+    badge.classList.toggle('anomaly-flash', !!message && !reducedMotion());
+    if (!message) return;
+    anomalyFeedbackTimer = setTimeout(() => {
+      badge.classList.remove('anomaly-flash');
+      feedback.hidden = true;
+    }, reducedMotion() ? 650 : 900);
+  }
+
+  function settleTacticalAnomalies() {
+    const traits = tacticalTraits();
+    if (traits.includes('cooling')) {
+      const drop = grid.flat().find(cell => cell && cell.lv > 1 && cell.burstLv - cell.lv === 1);
+      if (drop) {
+        drop.lv--;
+        drop.cooled = true;
+        flashAnomaly('冷却 1セル · 残1→2');
+      }
+    }
+    if (state.spentPulseThisTurn && traits.includes('freeze')) {
+      const drop = grid.flat().find(cell => cell && !cell.frozen);
+      if (drop) {
+        drop.frozen = true;
+        flashAnomaly('再凍結 1セル');
+      }
+    }
+  }
+
+  function thawOpeningCells() {
+    if (mode !== 'tactical' || !hasRelic('thaw_wave')) return;
+    const frozen = grid.flat().filter(drop => drop?.frozen).slice(0, 2);
+    for (const drop of frozen) drop.frozen = false;
+    if (frozen.length) triggerRelicProc('thaw_wave');
+  }
+
+  function applyRefillObstacles() {
+    const extraIce = hasRelic('extreme_inflation') ? 4 : 0;
+    const hazards = overdriveHazards(state.burstLv, state.wave);
+    if (!hazards.ice && !extraIce) return;
+
+    const occupied = shuffle(grid.flatMap((row, r) => row.flatMap((drop, c) => drop ? [{ r, c }] : [])));
+    if (hazards.blank) {
+      const blanks = Math.min(Math.floor(occupied.length * hazards.blank), Math.max(0, occupied.length - extraIce - 2));
+      for (const { r, c } of occupied.splice(0, blanks)) grid[r][c] = null;
+      const deflector = occupied.length > extraIce + 1 ? occupied.pop() : null;
+      if (deflector) {
+        const { r, c } = deflector;
+        grid[r][c] = null;
+        bumpers[r][c] = Math.random() < 0.5 ? '/' : '\\';
+      }
+    }
+
+    const iceCount = Math.min(occupied.length, Math.floor(occupied.length * hazards.ice) + extraIce);
+    const armorCount = Math.floor(occupied.length * hazards.armor);
+    occupied.forEach(({ r, c }, i) => {
+      if (i < iceCount) grid[r][c].frozen = true;
+      else if (i < iceCount + armorCount) grid[r][c].armor = Math.random() < 0.5 ? 'UD' : 'LR';
+    });
+  }
+
+  function overdriveStartingTaps() {
+    const base = state.bossMod?.id === 'onetap' ? 2 : state.stage >= 10 ? 4 : 5;
+    const taps = Math.max(1, base - (hasRelic('one_shot_pulse') ? 3 : 0));
+    return hasRelic('glass_accelerator') ? Math.ceil(taps / 2) : taps;
+  }
+
+  function syncOpeningEconomy() {
+    if (mode !== 'overdrive') return;
+    const economy = state.odEconomy;
+    if (economy.fundStage !== state.stage) {
+      economy.fundStage = state.stage;
+      economy.fundPrincipal = 0;
+      economy.fundReturn = 0;
+    }
+    if (hasRelic('risk_fund') && !economy.fundPrincipal) {
+      economy.fundPrincipal = Math.floor(state.coins / 5);
+      state.coins -= economy.fundPrincipal;
+      if (economy.fundPrincipal) showToast(`リスクファンド 投資 −${economy.fundPrincipal}🪙`, '#ffb020');
+    } else if (!hasRelic('risk_fund') && economy.fundPrincipal) {
+      state.coins += economy.fundPrincipal;
+      economy.fundPrincipal = 0;
+    }
+    if (hasRelic('gold_compression')) economy.compression = true;
+  }
+
   let shopTimer = null;
   function startStage(newRun = false) {
     clearTimeout(shopTimer);
     if (newRun) {
       state.stage = 1;
+      state.maxTaps = 15;
+      tacticalRoute = mode === 'tactical' ? newTacticalArea() : null;
       state.coins = 4;
       state.runScore = 0;
       state.maxChainRun = 0;
       state.snowballBonus = 0;
+      state.miningProgress = 0;
+      state.reactorMult = 1;
+      state.odEconomy = newOverdriveEconomy();
       state.runOver = false;
       state.taps = mode === 'tactical' ? 10 : 5;
       state.startBest = { ...records[mode] };
@@ -2656,9 +3318,13 @@
       curInv().upgrades = defaultUpgrades();
     }
     state.score = 0;
+    state.firstPulsePending = true;
+    state.inertiaBoost = 0;
+    turboHold = null;
+    pointerTap = null;
     state.wave = 1;
     state.gridSize = 6;
-    state.burstLv = tuning.initBurstLv;
+    state.burstLv = mode === 'overdrive' ? overdriveOpeningLevel() : tuning.initBurstLv;
     state.waveMult = 1.0;
     state.tappedThisStage = false;
     state.busy = false;
@@ -2688,21 +3354,25 @@
     if (mode === 'overdrive') {
       state.bossMod = (state.stage % 3 === 0) ? BOSS_MODS[(Math.floor(state.stage / 3) - 1) % BOSS_MODS.length] : null;
       state.targetScore = calcOverdriveTarget(state.stage);
-      if (state.bossMod && state.bossMod.id === 'onetap') {
-        state.taps = 2;
-        state.waveMult = 2.0;
-      } else {
-        state.taps = state.stage >= 10 ? 4 : 5;
-      }
+      state.taps = overdriveStartingTaps();
+      syncOpeningEconomy();
+      if (state.bossMod?.id === 'onetap') state.waveMult = 2.0;
     } else {
       state.bossMod = null;
       if (newRun) state.taps = 10;
     }
 
+    if (newRun && mode === 'tactical') {
+      createEmptyBoard(6);
+      enterTacticalRoute(false);
+      return;
+    }
     populateGrid(false);
+    syncTacticalScreen();
+    if (tacticalTraits().length) flashAnomaly('異常ルール適用');
     clampKeyboardCell();
     updateUI();
-    if (!newRun && shouldAutosaveStage()) saveRunState('stage');
+    if (!newRun && (mode === 'tactical' || shouldAutosaveStage())) saveRunState('stage');
   }
 
   window.restartRun = function() {
@@ -2740,6 +3410,12 @@
     return n;
   }
 
+  function beamRange() {
+    if (mode !== 'overdrive') return Infinity;
+    const { short, range } = overdriveHazards(state.burstLv, state.wave);
+    return short && Math.random() < short ? range * boardPx / state.gridSize : Infinity;
+  }
+
   function spawnDroplet(r, c, dx, dy, opts = {}) {
     if (droplets.length >= 80) return;
     const cellSz = boardPx / state.gridSize;
@@ -2751,6 +3427,9 @@
       vx: (dx / mag) * speedBase,
       vy: (dy / mag) * speedBase,
       pierce: !!opts.pierce,
+      rangeLeft: tacticalTraits().includes('damping') ? cellSz * (2 + (r + c) % 2) : beamRange(),
+      reflections: 0,
+      bridge: 0,
       bouncesLeft: opts.bouncesLeft || 0,
       bounced: false,
       lastCell: r + ',' + c,
@@ -2758,7 +3437,7 @@
     });
   }
 
-  function burstCell(r, c, directTap = false) {
+  function burstCell(r, c, directTap = false, reflections = 0) {
     const drop = grid[r][c];
     if (!drop) return;
     const cellSz = boardPx / state.gridSize;
@@ -2792,11 +3471,13 @@
           addFloater(cx, cy - 10, '+1 🪙', '#ffb020', 13);
         }
       }
+      if (state.chainCount === 3 && blessingRank('chain')) state.taps = Math.min(state.maxTaps, state.taps + 1);
       const tacPts = 10 * state.chainCount;
       state.score += tacPts;
       state.runScore += tacPts;
       AudioSys.pop(state.chainCount, directTap, false);
     } else {
+      const bankrupt = state.coins === 0 && hasRelic('bankruptcy');
       let base = 10 + state.snowballBonus + (drop.bonusBase || 0);
       if (drop.type === 'golden') {
         base *= 2;
@@ -2804,7 +3485,25 @@
         pulseCoin();
         addFloater(cx, cy - 16, '+1 🪙', '#ffb020', 13);
       }
-      let mult = state.waveMult;
+      const economy = state.odEconomy;
+      const compression = economy.compression ? Math.floor(economy.spent / 20) * 0.5 : 0;
+      let mult = (state.waveMult + reflections * 0.5) * state.reactorMult *
+        (1 + compression);
+      if (bankrupt) mult *= 4;
+      if (hasRelic('glass_accelerator')) mult *= 3;
+      if (hasRelic('golden_excitation')) {
+        mult *= 1.5 ** Math.floor(state.coins / 10);
+        if (state.coins >= 10) triggerRelicProc('golden_excitation');
+      }
+      if (hasRelic('ion_mining') && ++state.miningProgress === 10) {
+        state.miningProgress = 0;
+        awardGold('ion_mining', 1);
+      }
+      if (hasRelic('quantum_gambler') && Math.random() < prob(0.10)) {
+        mult *= 10;
+        crit = true;
+        awardGold('quantum_gambler', 1);
+      }
       if (hasRelic('last_stand') && state.taps <= 1) {
         mult *= 2.5;
         triggerRelicProc('last_stand');
@@ -2815,9 +3514,9 @@
         triggerRelicProc('crit_pop');
         triggerHitstop(26);
       }
-      const pts = Math.round((base + state.chainCount * 2) * mult);
-      state.score += pts;
-      state.runScore += pts;
+      const pts = Math.min(1e300, Math.round((base + state.chainCount * 2) * mult));
+      state.score = Math.min(1e300, state.score + pts);
+      state.runScore = Math.min(1e300, state.runScore + pts);
       if (prevScore < state.targetScore && state.score >= state.targetScore) triggerHitstop(30);
       AudioSys.pop(state.chainCount, directTap, crit);
       addFloater(cx, cy, (crit ? 'CRIT! +' : '+') + pts, crit ? '#fde047' : '#ffffff', crit ? 15 : 12);
@@ -2890,7 +3589,8 @@
 
     let bounces = 0;
     if (mode === 'overdrive' && hasRelic('wall_reflect')) bounces += 1;
-    if (state.mirrorShieldActive) bounces = Math.max(bounces, 2);
+    if (state.mirrorShieldActive || tacticalTraits().includes('mirror')) bounces = Math.max(bounces, 2);
+    bounces += blessingRank('walls');
 
     const fireWave = (colorOverride) => {
       for (const [dx, dy] of dirs) {
@@ -2905,13 +3605,22 @@
       addFloater(cx, cy + 12, 'LUCKY!', '#ff70ab', 11);
     }
 
+    if (mode === 'overdrive' && hasRelic('chain_echo') && state.echoCount < 8 &&
+        droplets.length < 80 && Math.random() < prob(0.30)) {
+      state.echoCount++;
+      triggerRelicProc('chain_echo');
+      fireWave('#c084fc');
+    }
+
     updateLiveHUD();
 
     if (countRemainingDrops() === 0) {
       if (mode === 'overdrive') {
-        state.pendingRefill = true;
-        state.refillTimer = 0.15;
-      } else if (mode === 'tactical' && state.wave2Preview && !state.wave2Done) {
+        if (state.refillsThisTap < MAX_OVERDRIVE_REFILLS) {
+          state.pendingRefill = true;
+          state.refillTimer = 0.15;
+        }
+      } else if (mode === 'tactical' && state.wave2Preview?.length && !state.wave2Done) {
         state.wave2Done = true;
         state.wave = 2;
         showCutin('⚡ WAVE 2 出現！', '#00e5ff', 950);
@@ -2919,7 +3628,8 @@
         triggerHitstop(28);
         for (const p of state.wave2Preview) {
           if (!bumpers[p.r][p.c]) {
-            grid[p.r][p.c] = makeDrop(p.lv, state.burstLv, { type: p.type });
+            const boost = tacticalTraits().includes('mirror') ? 1 + (p.r + p.c) % 2 : 0;
+            grid[p.r][p.c] = makeDrop(p.lv, state.burstLv + boost, { type: p.type });
           }
         }
         state.wave2Preview = null;
@@ -2929,16 +3639,27 @@
     }
   }
 
-  function hitCell(r, c, vx, vy, bounced = false, directTap = false) {
+  function hitCell(r, c, vx, vy, bounced = false, directTap = false, reflections = 0, pulseBoost = 0, beam = null) {
     const drop = grid[r][c];
     if (!drop) return false;
     const cellSz = boardPx / state.gridSize;
     const cx = (c + 0.5) * cellSz;
     const cy = (r + 0.5) * cellSz;
 
-    if (drop.armor && !directTap) {
-      const horiz = Math.abs(vx) >= Math.abs(vy);
-      if ((drop.armor === 'LR' && horiz) || (drop.armor === 'UD' && !horiz)) {
+    const horiz = Math.abs(vx) >= Math.abs(vy);
+    const armorBlocks = !directTap && ((drop.armor === 'LR' && horiz) || (drop.armor === 'UD' && !horiz));
+    if (mode === 'overdrive' && directTap && hasRelic('critical_jackpot') && Math.random() < prob(0.20)) {
+      triggerRelicProc('critical_jackpot');
+      if (drop.frozen) sendThawShock(r, c);
+      burstCell(r, c, true);
+      return true;
+    }
+    if (armorBlocks) {
+      if (mode === 'overdrive' && beam && hasRelic('armor_crush') && Math.random() < prob(0.40)) {
+        drop.armor = null;
+        triggerRelicProc('armor_crush');
+        AudioSys.armorBlock(true);
+      } else {
         AudioSys.armorBlock(false);
         spawnParticles(cx, cy, '#b4c6e0', 6);
         addFloater(cx, cy, '🛡', '#cbd5e1', 12);
@@ -2967,7 +3688,8 @@
       spawnParticles(cx, cy, '#bae6fd', 10);
       addFloater(cx, cy, '解凍!', '#00e5ff', 12);
       AudioSys.shatter();
-      return true;
+      if (mode === 'overdrive') sendThawShock(r, c);
+      if (directTap || !blessingRank('ice')) return true;
     }
 
     if (bounced && mode === 'overdrive' && hasRelic('bounce_charge')) {
@@ -2975,16 +3697,20 @@
       triggerRelicProc('bounce_charge');
     }
 
+    if (grid[r][c] !== drop) return true;
     if (drop.type === 'prism') {
-      burstCell(r, c, directTap);
+      burstCell(r, c, directTap, reflections);
       return true;
     }
 
-    let lvGain = 1;
+    const cooledBonus = directTap && drop.cooled === true && tacticalTraits().includes('cooling');
+    let damage = beam
+      ? (1 + reflections + beam.bridge) * (hasRelic('glass_accelerator') ? 2 : 1)
+      : 1 + reflections + pulseBoost + Number(cooledBonus);
     if (mode === 'overdrive') {
       const oeLv = state.inv.overdrive.upgrades.over_excite || 0;
       if (oeLv > 0 && Math.random() < calcUpgradeStats('over_excite', oeLv, tuning.probMult).prob) {
-        lvGain = 2;
+        damage += 1;
         if (!reducedMotion()) {
           spawnRing(cx, cy, '#ffffff', cellSz * 0.72);
           spawnRing(cx, cy, '#00e5ff', cellSz * 0.96);
@@ -2993,47 +3719,116 @@
         addFloater(cx, cy - 10, '+2⚡', '#7df3ff', 11);
       }
     }
-
-    drop.lv += lvGain;
-    drop.pulse = 1.0;
-    drop.qJump = 1.0;
-    if (drop.lv >= drop.burstLv) {
-      burstCell(r, c, directTap);
-    } else {
-      AudioSys.excite(Math.max(1, drop.burstLv - drop.lv), directTap);
-      spawnRing(cx, cy, '#ffffff', cellSz * 0.55);
-    }
+    exciteCell(r, c, damage, directTap, reflections);
     return true;
   }
 
+  function exciteCell(r, c, damage, directTap = false, reflections = 0) {
+    const drop = grid[r][c];
+    drop.cooled = false;
+    drop.lv += damage;
+    drop.pulse = 1.0;
+    drop.qJump = 1.0;
+    if (drop.lv >= drop.burstLv) {
+      burstCell(r, c, directTap, reflections);
+    } else {
+      const cellSize = boardPx / state.gridSize;
+      AudioSys.excite(drop.burstLv - drop.lv, directTap);
+      spawnRing((c + 0.5) * cellSize, (r + 0.5) * cellSize, '#ffffff', cellSize * 0.55);
+    }
+  }
+
+  function sendThawShock(r, c) {
+    if (!hasRelic('zero_break')) return;
+    triggerRelicProc('zero_break');
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if ((dr || dc) && grid[r + dr]?.[c + dc]) exciteCell(r + dr, c + dc, 1);
+      }
+    }
+  }
+
+  function onBeamReflection() {
+    if (mode === 'overdrive' && hasRelic('midas_beam') && state.midasGold < 8 && Math.random() < prob(0.15)) {
+      state.midasGold++;
+      awardGold('midas_beam', 1);
+    }
+  }
+
+  function splitOnHit(r, c, beam) {
+    if (mode !== 'overdrive' || !hasRelic('electron_split') || state.beamSplits >= 8 ||
+        droplets.length > 78 || beam.rangeLeft <= 0 || Math.random() >= prob(0.15)) return;
+    state.beamSplits++;
+    triggerRelicProc('electron_split');
+    for (const side of [-1, 1]) {
+      spawnDroplet(r, c, beam.vx - side * beam.vy, beam.vy + side * beam.vx, { color: '#ffd7a3' });
+      const child = droplets.at(-1);
+      child.rangeLeft = Math.min(child.rangeLeft, beam.rangeLeft);
+    }
+  }
+
+  function awardGold(relic, amount) {
+    state.coins += amount;
+    triggerRelicProc(relic);
+    pulseCoin();
+  }
+
+  function waveTempo(wave) {
+    return [1, 1.3, 1.6, 2, 2.4, 2.8, 3.2][Math.min(wave, 7) - 1];
+  }
+
   function triggerEscalationRefill() {
+    if (state.refillsThisTap >= MAX_OVERDRIVE_REFILLS) {
+      state.pendingRefill = false;
+      return;
+    }
+    const previousMult = state.waveMult;
+    const previousNormal = state.wave === 1 ? (state.bossMod?.id === 'onetap' ? 2 : 1)
+      : 2.5 * 2 ** (state.wave - 2);
     state.pendingRefill = false;
     state.wave++;
     state.refillsThisTap++;
     state.crossBurstCount = 0;
 
-    const inc = tuning.refillLvInc;
+    const inc = overdriveRefillInc(state.stage, state.burstLv, state.wave);
+    const opening = overdriveOpeningLevel();
     if (state.wave === 2) {
-      state.gridSize = 6; state.burstLv = tuning.initBurstLv + inc; state.waveMult = 2.5;
+      state.gridSize = 6; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, opening + inc); state.waveMult = 2.5;
     } else if (state.wave === 3) {
-      state.gridSize = 7; state.burstLv = tuning.initBurstLv + inc; state.waveMult = 5.0;
+      state.gridSize = 7; state.burstLv = Math.max(state.burstLv, Math.min(MAX_OVERDRIVE_LEVEL, opening + inc)); state.waveMult = 5.0;
     } else if (state.wave === 4) {
-      state.gridSize = 7; state.burstLv = tuning.initBurstLv + inc * 2; state.waveMult = 10.0;
+      state.gridSize = 7; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, state.burstLv + inc); state.waveMult = 10.0;
     } else if (state.wave === 5) {
-      state.gridSize = 8; state.burstLv = tuning.initBurstLv + inc * 3; state.waveMult = 20.0;
+      state.gridSize = 8; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, state.burstLv + inc); state.waveMult = 20.0;
     } else {
-      state.gridSize = 8; state.burstLv += inc; state.waveMult *= 2.0;
+      state.gridSize = 8; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, state.burstLv + inc); state.waveMult = previousNormal * 2;
+    }
+
+    if (hasRelic('extreme_inflation')) {
+      state.waveMult = previousMult + (state.waveMult - previousNormal) * 1.5;
+      triggerRelicProc('extreme_inflation');
+    }
+    if (hasRelic('overload_reactor') && state.refillsThisTap <= MAX_REACTOR_PROCS_PER_TURN) {
+      state.reactorMult = Math.min(1e300, state.reactorMult * 1.25);
+      triggerRelicProc('overload_reactor');
+    }
+    if (state.wave === 3 && hasRelic('wave_dividend')) {
+      awardGold('wave_dividend', 3);
     }
 
     if (state.refillsThisTap === 2) {
       state.coins += 2;
       pulseCoin();
     }
-    showCutin(`⚡ WAVE ${state.wave} (${state.gridSize}×${state.gridSize} / Lv.${state.burstLv} / ×${state.waveMult})`, waveColor(state.wave), 1100);
+    if (overdriveHazards(state.burstLv, state.wave).short) {
+      for (const beam of droplets) beam.rangeLeft = Math.min(beam.rangeLeft, beamRange());
+    }
+    showCutin(`⚡ WAVE ${state.wave} (${state.gridSize}×${state.gridSize} / Lv.${state.burstLv} / ×${state.waveMult})`, waveColor(state.wave), 1100 / waveTempo(state.wave));
     bumpMultCore();
     triggerHitstop(32);
     AudioSys.fanfare('wave', state.wave);
     populateGrid(true);
+    for (const beam of droplets) beam.lastCell = '';
     if (mode === 'overdrive') {
       const surgeLv = state.inv.overdrive.upgrades.refill_surge || 0;
       if (surgeLv > 0) fireRefillSurge(calcUpgradeStats('refill_surge', surgeLv).pulses);
@@ -3043,6 +3838,7 @@
 
   function finishTurn() {
     state.busy = false;
+    turboHold = null;
     state.mirrorShieldActive = false;
 
     if (mode === 'overdrive') {
@@ -3051,40 +3847,62 @@
         triggerRelicProc('snowball');
         showCutin('⛄ 雪だるま機関 +3基礎点!', '#00e5ff', 900);
       }
+      state.inertiaBoost = hasRelic('inertia_drive') ? state.wave >= 5 ? 2 : state.wave >= 3 ? 1 : 0 : 0;
       if (state.score >= state.targetScore) { onStageClear(); return; }
       if (state.taps <= 0) { onGameOver(); return; }
       if (state.wave > 1) {
         state.wave = 1;
         state.gridSize = 6;
-        state.burstLv = tuning.initBurstLv;
+        state.burstLv = overdriveOpeningLevel();
         state.waveMult = (state.bossMod && state.bossMod.id === 'onetap') ? 2.0 : 1.0;
         populateGrid(false);
       } else if (countRemainingDrops() === 0) {
         populateGrid(false);
       }
     } else {
+      // A cleared board must never run the surviving-cell rules.
       if (countRemainingDrops() === 0) { onStageClear(); return; }
+      settleTacticalAnomalies();
       if (state.taps <= 0) { onGameOver(); return; }
     }
     updateUI();
   }
 
   function onStageClear() {
+    if (state.stageCleared || (mode === 'tactical' && tacticalRoute.phase !== 'stage')) return;
     state.stageCleared = true;
-    const baseReward = mode === 'tactical'
-      ? (3 + Math.min(4, Math.floor(state.stage / 3)))
-      : (4 + Math.min(5, Math.floor(state.stage / 3)));
-    const tapBonus = mode === 'overdrive' ? state.taps * 2 : 0;
-    state.coins += baseReward + tapBonus;
+    if (mode === 'tactical') {
+      const boss = tacticalRoute.active === 'boss';
+      const normal = !boss && !tacticalTraits().length;
+      const reward = (boss ? 10 : normal ? 3 : 6) + 2 * blessingRank('clear');
+      state.coins += reward;
+      if (normal) state.taps = Math.min(state.maxTaps, state.taps + 2);
+      commitBestRecords();
+      pulseCoin();
+      AudioSys.chime(true);
+      showToast(`ステージクリア +${reward}🪙${normal ? ' · 残弾+2（上限まで）' : ''}`, '#00e58b');
+      state.stage++;
+      if (boss) offerTacticalBlessings();
+      else completeTacticalCard();
+      return;
+    }
+    const baseReward = 4 + Math.min(2, Math.floor(state.stage / 3));
+    const tapBonus = hasRelic('pulse_cashout') ? state.taps * 2 : 0;
+    const interest = Math.min(hasRelic('compound_interest') ? 10 : 5, Math.floor(state.coins / 5));
+    const economy = state.odEconomy;
+    economy.fundReturn = Math.floor(economy.fundPrincipal * 1.5);
+    economy.fundPrincipal = 0;
+    state.coins += baseReward + tapBonus + interest + economy.fundReturn;
     state.shopBaseReward = baseReward;
     state.shopTapBonus = tapBonus;
     commitBestRecords();
     pulseCoin();
     AudioSys.chime(true);
-    showCutin(`STAGE ${state.stage} CLEAR! +${baseReward + tapBonus}🪙`, '#00e58b', 1200);
+    showCutin(`STAGE ${state.stage} CLEAR! +${baseReward + tapBonus + interest}🪙` +
+      (mode === 'overdrive' ? ` · 利子 +${interest}🪙` : ''), '#00e58b', 1200);
     updateUI();
     clearTimeout(shopTimer);
-    shopTimer = setTimeout(() => { if (state.stageCleared && !state.runOver) openShop(baseReward, tapBonus); }, 650);
+    shopTimer = setTimeout(() => { if (state.stageCleared && !state.runOver) openShop(baseReward, tapBonus, interest); }, 650);
   }
 
   function onGameOver() {
@@ -3188,16 +4006,37 @@
   });
   // Commit taps on release; multi-touch, dragging or browser pinch cancels.
   let pointerTap = null;
+  let turboHold = null;
+  function playbackTempo() {
+    if (mode !== 'overdrive' || !state.busy) return 1;
+    const manual = turboHold && performance.now() >= turboHold.readyAt ? 3 : 1;
+    return waveTempo(1 + state.refillsThisTap) * manual;
+  }
+  window.addEventListener('blur', () => { pointerTap = null; turboHold = null; });
+  canvas.addEventListener('contextmenu', e => {
+    if (turboHold) e.preventDefault();
+  });
   canvas.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) { pointerTap = null; return; }
+    if (!e.isPrimary || e.button !== 0) { pointerTap = null; turboHold = null; return; }
+    if (mode === 'overdrive' && state.busy) {
+      turboHold = { id: e.pointerId, readyAt: performance.now() + (e.pointerType === 'touch' ? 180 : 0) };
+      canvas.setPointerCapture?.(e.pointerId);
+      return;
+    }
     pointerTap = { id:e.pointerId, x:e.clientX, y:e.clientY };
   });
   canvas.addEventListener('pointermove', e => {
     if (pointerTap?.id === e.pointerId && Math.hypot(e.clientX-pointerTap.x,e.clientY-pointerTap.y)>12) pointerTap=null;
   });
-  canvas.addEventListener('pointercancel', () => { pointerTap=null; });
-  canvas.addEventListener('pointerleave', () => { pointerTap=null; });
+  const cancelPointer = () => { pointerTap = null; turboHold = null; };
+  canvas.addEventListener('pointercancel', cancelPointer);
+  canvas.addEventListener('pointerleave', cancelPointer);
+  canvas.addEventListener('lostpointercapture', cancelPointer);
   canvas.addEventListener('pointerup', e => {
+    if (turboHold?.id === e.pointerId) {
+      turboHold = null;
+      return;
+    }
     if (!pointerTap || pointerTap.id !== e.pointerId) return;
     pointerTap=null;
     const rect = canvas.getBoundingClientRect();
@@ -3207,7 +4046,8 @@
   });
   function activateCell(r, c) {
     AudioSys.init();
-    if (state.busy || state.stageCleared || state.runOver) return;
+    if (state.busy || state.stageCleared || state.runOver ||
+        (mode === 'tactical' && tacticalRoute.phase !== 'stage')) return;
     if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) return;
 
     if (state.activeTool === 'swap') {
@@ -3287,7 +4127,12 @@
     if (!grid[r][c] || state.taps <= 0) return;
     closeLoadoutSheet();
     beginTapSequence(true);
-    hitCell(r, c, 0, 0, false, true);
+    const boosted = mode === 'overdrive' && state.firstPulsePending && hasRelic('one_shot_pulse');
+    state.firstPulsePending = false;
+    if (boosted) triggerRelicProc('one_shot_pulse');
+    const boost = (boosted ? 3 : 0) + state.inertiaBoost;
+    state.inertiaBoost = 0;
+    hitCell(r, c, 0, 0, false, true, 0, boost);
     if (droplets.length === 0 && !state.pendingRefill) {
       finishTurn();
     }
@@ -3297,7 +4142,14 @@
   function beginTapSequence(spendTap) {
     const wasUnlocked = !state.tappedThisStage;
     state.tappedThisStage = true;
-    if (wasUnlocked) AudioSys.mechClick('lock');
+    state.echoCount = 0;
+    state.midasGold = 0;
+    state.beamSplits = 0;
+    if (wasUnlocked) {
+      AudioSys.mechClick('lock');
+      thawOpeningCells();
+    }
+    state.spentPulseThisTurn = spendTap;
     state.busy = true;
     if (spendTap) state.taps--;
     state.chainCount = 0;
@@ -3333,11 +4185,54 @@
     }
     return result;
   }
+  function shopPrice(offer) {
+    if (mode === 'tactical') return Math.max(1, Math.round(offer.item.cost * 0.8 ** blessingRank('discount')));
+    return state.shopMarkup ? Math.ceil(offer.item.cost * 1.25) : offer.item.cost;
+  }
+
+  function initializeOverdrivePool(visible = []) {
+    const economy = state.odEconomy;
+    if (economy.pool) return;
+    const selected = new Set([...curInv().owned, ...visible]);
+    const quotas = { common: 5, rare: 6, epic: 4, mythic: 3 };
+    for (const [tier, quota] of Object.entries(quotas)) {
+      const group = OVERDRIVE_RELICS.filter(relic => relic.rarity === tier);
+      let count = group.filter(relic => selected.has(relic.id)).length;
+      for (const relic of shuffle(group.filter(relic => !selected.has(relic.id)))) {
+        if (count >= quota || selected.size >= OVERDRIVE_POOL_LIMIT) break;
+        selected.add(relic.id);
+        count++;
+      }
+    }
+    economy.pool = [...selected].slice(0, OVERDRIVE_POOL_LIMIT);
+  }
+
+  function rollOverdriveRelics(catalog, rng = Math.random) {
+    const result = [];
+    const buckets = Object.fromEntries(['common', 'rare', 'epic', 'mythic'].map(tier =>
+      [tier, shuffle(catalog.filter(relic => relic.rarity === tier), rng)]));
+    const area = Math.floor((state.stage - 1) / 3) + 1;
+    const mythic = state.shopMarkup ? 0.024 : 0.012;
+    const epic = area >= 3 ? 0.12 : 0.045;
+    for (let i = 0; i < 3; i++) {
+      const roll = rng();
+      const tier = i === 0 && buckets.common.length ? 'common' :
+        roll < mythic && !result.some(relic => relic.rarity === 'mythic') ? 'mythic' : roll < mythic + epic ? 'epic' :
+          roll < mythic + epic + 0.30 ? 'rare' : 'common';
+      const item = buckets[tier].pop() || buckets.common.pop() || buckets.rare.pop();
+      if (item) result.push(item);
+    }
+    return result;
+  }
+
   function generateShopOffers() {
     shopOffers = [];
     const cat = relicCatalog().filter(r => !curInv().owned.includes(r.id));
-    const shuffled = shuffle(cat);
-    shuffled.slice(0, 3).forEach(r => shopOffers.push({ kind: 'relic', item: r, bought: false }));
+    state.shopMarkup = mode === 'overdrive' && hasRelic('black_market');
+    if (mode === 'overdrive') initializeOverdrivePool();
+    const relics = mode === 'overdrive' ? rollOverdriveRelics(cat.filter(relic => state.odEconomy.pool.includes(relic.id)))
+      : shuffle(cat).slice(0, 3);
+    relics.forEach(r => shopOffers.push({ kind: 'relic', item: r, bought: false }));
 
     if (mode === 'overdrive') {
       const m = MUTATIONS[Math.floor(Math.random() * MUTATIONS.length)];
@@ -3349,52 +4244,140 @@
     shopOffers.push({ kind: 'tool', item: t, bought: false });
   }
 
-  function openShop(baseReward = 0, tapBonus = 0) {
+  function acquireRelic(relic) {
+    const inv = curInv();
+    inv.owned.push(relic.id);
+    if (inv.equipped.length < maxSlots()) {
+      inv.equipped.push(relic.id);
+      showToast(`${relic.name} を即装備しました`, '#00e58b');
+    } else {
+      showToast(`${relic.name} を控えライブラリへ格納`, '#00e5ff');
+    }
+  }
+
+  function updateShopHeading() {
+    const tactical = mode === 'tactical';
+    document.getElementById('shopExit').textContent = tactical ? '立ち去る' : '次のステージへ ▶';
+    document.getElementById('shopTitle').textContent = tactical
+      ? '◈ 量子ショップ' : `STAGE ${String(state.stage).padStart(2, '0')} CLEAR · SHOP`;
+    document.getElementById('shopSummary').textContent = tactical
+      ? (blessingRank('discount') ? `量子優待 ×${blessingRank('discount')} 適用中` : '購入・リロール後も「立ち去る」で進行に戻れます。')
+      : `クリア報酬 +${state.shopBaseReward}🪙` + (state.shopTapBonus ? ` / 残タップボーナス +${state.shopTapBonus}🪙` : '') +
+        ' · 獲得レリックは控えにも保存され次ステージ前に自由に付け替え可能';
+  }
+
+  function openShop(baseReward = 0, tapBonus = 0, interest = 0) {
     state.rerollCost = 2;
     state.shopBaseReward = baseReward;
     state.shopTapBonus = tapBonus;
+    state.shopInterest = interest;
+    state.shopSpent = false;
+    state.shopSavingBonus = mode === 'overdrive' ? 3 + (hasRelic('saver_wallet') ? 4 : 0) : 0;
     generateShopOffers();
-    document.getElementById('shopTitle').textContent = `STAGE ${String(state.stage).padStart(2, '0')} CLEAR · SHOP`;
-    document.getElementById('shopSummary').textContent =
-      `クリア報酬 +${baseReward}🪙` + (tapBonus ? ` / 残タップボーナス +${tapBonus}🪙` : '') + ' · 獲得レリックは控えにも保存され次ステージ前に自由に付け替え可能';
+    updateShopHeading();
     renderShop();
     document.getElementById('shopOverlay').classList.add('open');
     saveRunState('shop');
   }
 
+  function spendShopGold(price) {
+    state.coins -= price;
+    state.shopSpent = true;
+    if (mode === 'overdrive') state.odEconomy.spent = Math.min(MAX_GOLD_PRICE, state.odEconomy.spent + price);
+  }
+
+  function buyOverdriveUpgrade(id) {
+    if (mode !== 'overdrive') return false;
+    const u = OVERDRIVE_UPGRADE_MAP[id];
+    if (!u) return false;
+    const upgs = state.inv.overdrive.upgrades;
+    const lv = upgs[id] || 0;
+    if (lv >= OVERDRIVE_UPGRADE_MAX_LV) return false;
+    const price = shopPrice({ item: { cost: calcUpgradeCost(id, lv) } });
+    if (state.coins < price) return false;
+    spendShopGold(price);
+    upgs[id] = lv + 1;
+    state.odEconomy.upgrades[id] = lv + 1;
+    AudioSys.mechClick('buy');
+    renderShop();
+    updateUI();
+    saveRunState('shop');
+    return true;
+  }
+
+  function renderUpgrades() {
+    const section = document.getElementById('shopUpgrades');
+    section.hidden = mode !== 'overdrive';
+    const list = document.getElementById('upgradeItems');
+    list.innerHTML = '';
+    if (section.hidden) return;
+    const upgs = state.inv.overdrive.upgrades;
+    OVERDRIVE_UPGRADES.forEach((u, idx) => {
+      const lv = upgs[u.id] || 0;
+      const maxed = lv >= OVERDRIVE_UPGRADE_MAX_LV;
+      const price = shopPrice({ item: { cost: calcUpgradeCost(u.id, lv) } });
+      const card = document.createElement('div');
+      card.className = 'card kind-upgrade upgrade-card';
+      const deltaText = maxed ? `Lv.${lv} (MAX)` : formatUpgradeDelta(u.id, lv, tuning.probMult);
+      card.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;color:var(--cyan);">${u.icon}</div>
+        <div class="card-info">
+          <div class="card-title-row"><span class="card-name">${u.name}</span>${roleBadgeHtml('upgrade', u)}</div>
+          <div class="upg-delta">${deltaText}</div>
+          <div class="card-desc">${u.desc}</div>
+        </div>
+        <button class="btn-amber" data-upg-id="${u.id}" aria-label="${u.name} ${maxed ? '上限' : formatGold(price) + ' GOLD'}" ${maxed || state.coins < price ? 'disabled' : ''}>${maxed ? 'MAX' : formatGold(price) + '🪙'}</button>`;
+      card.querySelector('button').onclick = () => {
+        if (!document.getElementById('shopOverlay').classList.contains('open')) return;
+        if (buyOverdriveUpgrade(u.id)) {
+          document.getElementById('upgradeItems').children[idx]?.querySelector('button')?.focus();
+        }
+      };
+      list.appendChild(card);
+    });
+  }
+
+  function formatGold(value) {
+    return value >= 1e7 ? value.toExponential(2) : String(value);
+  }
+
   function renderShop() {
-    document.getElementById('shopCoins').textContent = state.coins;
+    document.getElementById('shopCoins').textContent = formatGold(state.coins);
+    if (mode === 'overdrive') {
+      const rewards = [`クリア報酬 +${state.shopBaseReward}🪙`, `累計支出 ${formatGold(state.odEconomy.spent)}🪙`];
+      rewards.push(`利子 +${state.shopInterest}🪙`);
+      if (state.shopTapBonus) rewards.push(`残パルス換金 +${state.shopTapBonus}🪙`);
+      if (state.odEconomy.fundReturn) rewards.push(`投資返還 +${formatGold(state.odEconomy.fundReturn)}🪙`);
+      if (state.shopMarkup) rewards.push('ブラックマーケット 価格+25%');
+      document.getElementById('shopSummary').textContent = rewards.join(' / ');
+      const saving = !state.shopSpent ? `（倹約 +${state.shopSavingBonus}🪙）` : '';
+      document.getElementById('shopExit').textContent = `次のステージへ${saving} ▶`;
+    }
     renderMutationStatus();
     const rrBtn = document.getElementById('btnReroll');
-    rrBtn.textContent = `🎲 リロール (${state.rerollCost}🪙)`;
+    rrBtn.textContent = `🎲 リロール (${formatGold(state.rerollCost)}🪙)`;
     rrBtn.disabled = state.coins < state.rerollCost;
     const list = document.getElementById('shopItems');
     list.innerHTML = '';
     shopOffers.forEach((o) => {
       const div = document.createElement('div');
-      div.className = `card kind-${o.kind}`;
+      div.className = `card kind-${o.kind}` + (mode === 'overdrive' && o.item.rarity ? ' rarity-' + o.item.rarity : '');
+      const price = shopPrice(o);
       const iconHtml = o.kind === 'relic'
         ? relicIcon(o.item.id)
         : (o.kind === 'tool' ? o.item.icon : (o.kind === 'mutation' ? '✦' : '+3'));
       div.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;">${iconHtml}</div>
         <div class="card-info"><div class="card-title-row"><span class="card-name">${o.item.name}</span>${roleBadgeHtml(o.kind, o.item)}</div><div class="card-desc">${o.item.desc}</div></div>
-        <button class="btn-amber" ${o.bought || state.coins < o.item.cost ? 'disabled' : ''}>${o.bought ? '済' : o.item.cost + '🪙'}</button>`;
+        <button class="btn-amber" ${o.bought || state.coins < price ? 'disabled' : ''}>${o.bought ? '済' : price + '🪙'}</button>`;
       div.querySelector('button').onclick = () => {
-        if (o.bought || state.coins < o.item.cost) return;
+        if (o.bought || state.coins < price) return;
         if (o.kind === 'tool' && curInv().tools.length >= 3) {
           showToast('ツール枠（最大3枠）がいっぱいです', '#ff2e7e');
           return;
         }
-        state.coins -= o.item.cost;
+        spendShopGold(price);
         o.bought = true;
         if (o.kind === 'relic') {
-          curInv().owned.push(o.item.id);
-          if (curInv().equipped.length < maxSlots()) {
-            curInv().equipped.push(o.item.id);
-            showToast(`${o.item.name} を即装備しました`, '#00e58b');
-          } else {
-            showToast(`${o.item.name} を控えライブラリへ格納`, '#00e5ff');
-          }
+          acquireRelic(o.item);
         } else if (o.kind === 'mutation') {
           curInv().mutations[o.item.id]++;
         } else if (o.kind === 'tool') {
@@ -3409,58 +4392,13 @@
       };
       list.appendChild(div);
     });
-    renderShopUpgrades();
-  }
-
-  function buyOverdriveUpgrade(id) {
-    if (mode !== 'overdrive') return false;
-    const u = OVERDRIVE_UPGRADE_MAP[id];
-    if (!u) return false;
-    const upgs = state.inv.overdrive.upgrades;
-    const lv = upgs[id] || 0;
-    if (lv >= OVERDRIVE_UPGRADE_MAX_LV) return false;
-    const cost = calcUpgradeCost(id, lv);
-    if (state.coins < cost) return false;
-    state.coins -= cost;
-    upgs[id] = lv + 1;
-    AudioSys.mechClick('buy');
-    renderShop();
-    updateUI();
-    saveRunState('shop');
-    return true;
-  }
-
-  function renderShopUpgrades() {
-    const wrap = document.getElementById('shopUpgradesWrap');
-    const list = document.getElementById('shopUpgrades');
-    const isOvd = mode === 'overdrive';
-    wrap.hidden = !isOvd;
-    list.innerHTML = '';
-    if (!isOvd) return;
-    const upgs = state.inv.overdrive.upgrades;
-    OVERDRIVE_UPGRADES.forEach((u) => {
-      const lv = upgs[u.id] || 0;
-      const maxed = lv >= OVERDRIVE_UPGRADE_MAX_LV;
-      const cost = calcUpgradeCost(u.id, lv);
-      const div = document.createElement('div');
-      div.className = 'card kind-upgrade';
-      const deltaText = maxed ? `Lv.${lv} (MAX)` : formatUpgradeDelta(u.id, lv, tuning.probMult);
-      div.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;color:var(--cyan);">${u.icon}</div>
-        <div class="card-info">
-          <div class="card-title-row"><span class="card-name">${u.name}</span>${roleBadgeHtml('upgrade', u)}</div>
-          <div class="upg-delta">${deltaText}</div>
-          <div class="card-desc">${u.desc}</div>
-        </div>
-        <button class="btn-amber" data-upg-id="${u.id}" ${maxed || state.coins < cost ? 'disabled' : ''}>${maxed ? 'MAX' : cost + '🪙'}</button>`;
-      div.querySelector('button').onclick = () => buyOverdriveUpgrade(u.id);
-      list.appendChild(div);
-    });
+    renderUpgrades();
   }
 
   window.rerollShop = function() {
-    if (state.coins < state.rerollCost) return;
-    state.coins -= state.rerollCost;
-    state.rerollCost++;
+    if (!document.getElementById('shopOverlay').classList.contains('open') || state.coins < state.rerollCost) return;
+    spendShopGold(state.rerollCost);
+    state.rerollCost = mode === 'overdrive' ? Math.min(MAX_GOLD_PRICE, state.rerollCost * 2) : state.rerollCost + 1;
     AudioSys.mechClick('buy');
     generateShopOffers();
     renderShop();
@@ -3469,10 +4407,21 @@
   };
 
   window.nextStageFromShop = function() {
+    if (!document.getElementById('shopOverlay').classList.contains('open')) return;
+    if (mode === 'overdrive' && !state.shopSpent) {
+      state.coins += state.shopSavingBonus;
+      showToast(`倹約ボーナス +${state.shopSavingBonus}🪙`, '#ffb020');
+      pulseCoin();
+    }
     AudioSys.mechClick('equip');
     closeModal('shopOverlay');
-    state.stage++;
-    startStage(false);
+    if (mode === 'tactical') {
+      if (tacticalRoute.active === 'legacy') state.stage++;
+      completeTacticalCard();
+    } else {
+      state.stage++;
+      startStage(false);
+    }
   };
 
   /* ===== Non-Occluding Half-Sheet Loadout ===== */
@@ -3489,6 +4438,7 @@
     }
   };
   window.closeLoadoutSheet = function() {
+    if (mode === 'tactical' && tacticalRoute && tacticalRoute.phase !== 'stage') return;
     const sheet = document.getElementById('loadoutSheet');
     if (sheet.contains(document.activeElement)) document.getElementById('relicDeck').focus();
     sheet.classList.remove('open');
@@ -3497,7 +4447,7 @@
   };
 
   function renderLoadout() {
-    const canEdit = !state.tappedThisStage && !state.busy;
+    const canEdit = !state.tappedThisStage && !state.busy && !state.runOver && !state.stageCleared;
     const inv = curInv();
     const cat = relicCatalog();
     const sheet = document.getElementById('loadoutSheet');
@@ -3517,16 +4467,21 @@
       const r = cat.find(x => x.id === id);
       if (!r) return;
       const div = document.createElement('div');
-      div.className = 'card equipped';
+      div.className = 'card equipped' + (mode === 'overdrive' && r.rarity ? ' rarity-' + r.rarity : '');
       div.innerHTML = `<div class="card-icon">${relicIcon(r.id)}</div>
         <div class="card-info"><div class="card-title-row"><span class="card-name">${r.name}</span>${roleBadgeHtml('relic', r)}</div><div class="card-desc">${r.desc}</div></div>
         <button class="btn-ghost" ${!canEdit ? 'disabled' : ''}>外す</button>`;
       div.querySelector('button').onclick = () => {
         if (!canEdit) return;
         inv.equipped = inv.equipped.filter(x => x !== id);
+        if (id === 'one_shot_pulse' || id === 'glass_accelerator') state.taps = overdriveStartingTaps();
+        if (id === 'risk_fund' || id === 'gold_compression') syncOpeningEconomy();
         AudioSys.mechClick('equip');
         renderLoadout(); updateUI();
-        if (shouldAutosaveStage()) saveRunState('stage');
+        if (mode === 'tactical' && tacticalRoute.phase !== 'stage') {
+          if (tacticalRoute.phase === 'lab') renderTacticalRoute();
+          saveRunState('route');
+        } else if (shouldAutosaveStage()) saveRunState('stage');
       };
       eqBox.appendChild(div);
     });
@@ -3537,16 +4492,21 @@
       const r = cat.find(x => x.id === id);
       if (!r) return;
       const div = document.createElement('div');
-      div.className = 'card';
+      div.className = 'card' + (mode === 'overdrive' && r.rarity ? ' rarity-' + r.rarity : '');
       div.innerHTML = `<div class="card-icon">${relicIcon(r.id)}</div>
         <div class="card-info"><div class="card-title-row"><span class="card-name">${r.name}</span>${roleBadgeHtml('relic', r)}</div><div class="card-desc">${r.desc}</div></div>
         <button class="btn-primary" ${(!canEdit || inv.equipped.length >= maxSlots()) ? 'disabled' : ''}>装備</button>`;
       div.querySelector('button').onclick = () => {
         if (!canEdit || inv.equipped.length >= maxSlots()) return;
         inv.equipped.push(id);
+        if (id === 'one_shot_pulse' || id === 'glass_accelerator') state.taps = overdriveStartingTaps();
+        if (id === 'risk_fund' || id === 'gold_compression') syncOpeningEconomy();
         AudioSys.mechClick('equip');
         renderLoadout(); updateUI();
-        if (shouldAutosaveStage()) saveRunState('stage');
+        if (mode === 'tactical' && tacticalRoute.phase !== 'stage') {
+          if (tacticalRoute.phase === 'lab') renderTacticalRoute();
+          saveRunState('route');
+        } else if (shouldAutosaveStage()) saveRunState('stage');
       };
       bnBox.appendChild(div);
     });
@@ -3611,7 +4571,7 @@
     document.getElementById('tvAssist').textContent = tuning.assistRate + '%';
     document.getElementById('trInitLv').value = tuning.initBurstLv;
     document.getElementById('trLvInc').value = tuning.refillLvInc;
-    document.getElementById('tvLv').textContent = `Lv.${tuning.initBurstLv} / +${tuning.refillLvInc}`;
+    document.getElementById('tvLv').textContent = `初期Lv.${tuning.initBurstLv} / 基準+${tuning.refillLvInc}`;
     document.getElementById('jsonBox').value = JSON.stringify(tuning, null, 2);
   }
 
@@ -3641,13 +4601,16 @@
 
   window.debugSkipStage = function() {
     if (!debugEnabled) return;
+    if (mode === 'tactical' && ['shop', 'blessing'].includes(tacticalRoute.phase)) return;
     closeModal('tuneOverlay');
     state.stage++;
-    startStage(false);
+    if (mode === 'tactical' && tacticalRoute.phase !== 'stage') enterTacticalRoute();
+    else startStage(false);
   };
 
   window.regenCurrentStage = function() {
     if (!debugEnabled) return;
+    if (mode === 'tactical' && tacticalRoute.phase !== 'stage') return;
     closeModal('tuneOverlay');
     startStage(false);
   };
@@ -3672,7 +4635,7 @@
 
   /* ===== Live HUD Sync ===== */
   function updateLiveHUD() {
-    document.getElementById('valCoins').textContent = state.coins;
+    document.getElementById('valCoins').textContent = mode === 'overdrive' ? formatGold(state.coins) : state.coins;
     if (mode === 'tactical') {
       document.getElementById('valRemCells').textContent = countRemainingDrops();
       const valTaps = document.getElementById('valTapsTac');
@@ -3684,6 +4647,7 @@
         const filled = i < state.taps;
         magHtml += `<div class="mag-cell${filled ? ' filled' : ''}${filled && state.taps <= 2 ? ' low' : ''}"></div>`;
       }
+      magEl.style.gridTemplateColumns = `repeat(${state.maxTaps}, minmax(0, 1fr))`;
       magEl.innerHTML = magHtml;
 
       const reqChain = hasRelic('chain_tax') ? 2 : 3;
@@ -3717,7 +4681,7 @@
 
   function renderOvdTapStatus() {
     if (mode !== 'overdrive') return;
-    const baseMax = (state.bossMod && state.bossMod.id === 'onetap') ? 2 : (state.stage >= 10 ? 4 : 5);
+    const baseMax = overdriveStartingTaps();
     const pipCount = Math.max(baseMax, state.taps);
     const ovdRow = document.getElementById('ovdTapsRow');
     ovdRow.classList.toggle('onetry-cover', !!(state.bossMod && state.bossMod.id === 'onetap'));
@@ -3900,7 +4864,7 @@
     const cat = relicCatalog();
     const maxS = maxSlots();
     const benchCount = inv.owned.filter(id => !inv.equipped.includes(id)).length;
-    const canSwap = !state.tappedThisStage && !state.busy;
+    const canSwap = !state.tappedThisStage && !state.busy && !state.stageCleared;
     const deck = document.getElementById('relicDeck');
     deck.classList.toggle('unlocked', canSwap);
     document.getElementById('lockLabel').textContent = canSwap
@@ -3925,22 +4889,7 @@
 
   /* ===== Main Update & Render Loop (72KB Physics + Quantum Visuals) ===== */
   let lastTs = 0;
-  function loop(ts) {
-    const dt = Math.min(0.04, (ts - lastTs) / 1000 || 0.016);
-    lastTs = ts;
-
-    if (reducedMotion()) state.hitstop = 0;
-    if (state.hitstopCd > 0) state.hitstopCd = Math.max(0, state.hitstopCd - dt);
-    if (state.hitstop > 0) {
-      state.hitstop = Math.max(0, state.hitstop - dt);
-      drawBoard(ts);
-      requestAnimationFrame(loop);
-      return;
-    }
-
-    const chainSpeed = state.chainCount >= 60 ? 2.0 : state.chainCount >= 30 ? 1.5 : state.chainCount >= 15 ? 1.25 : 1.0;
-    const simDt = dt * chainSpeed;
-
+  function stepChain(dt, simDt) {
     if (state.pendingRefill) {
       state.refillTimer -= dt;
       if (state.refillTimer <= 0) triggerEscalationRefill();
@@ -3949,8 +4898,12 @@
     const cellSz = boardPx / state.gridSize;
     for (let i = droplets.length - 1; i >= 0; i--) {
       const d = droplets[i];
-      d.x += d.vx * simDt;
-      d.y += d.vy * simDt;
+      const travel = Number.isFinite(d.rangeLeft) ? Math.hypot(d.vx, d.vy) * simDt : 0;
+      const fraction = travel > d.rangeLeft ? d.rangeLeft / travel : 1;
+      d.x += d.vx * simDt * fraction;
+      d.y += d.vy * simDt * fraction;
+      d.rangeLeft -= travel * fraction;
+      const expired = d.rangeLeft <= 0;
 
       let hitEdge = false;
       if (d.x < 4 || d.x > boardPx - 4) {
@@ -3965,6 +4918,8 @@
           d.vx = -d.vx;
           d.x = Math.max(5, Math.min(boardPx - 5, d.x));
           d.bounced = true;
+          onBeamReflection();
+          if (hasRelic('reflection_singularity')) d.reflections++;
           d.lastCell = '';
           hitEdge = true;
           spawnParticles(d.x, d.y, '#ffb020', 5);
@@ -3982,6 +4937,8 @@
           d.vy = -d.vy;
           d.y = Math.max(5, Math.min(boardPx - 5, d.y));
           d.bounced = true;
+          onBeamReflection();
+          if (hasRelic('reflection_singularity')) d.reflections++;
           d.lastCell = '';
           hitEdge = true;
           spawnParticles(d.x, d.y, '#ffb020', 5);
@@ -3989,13 +4946,14 @@
       }
       if (hitEdge) {
         AudioSys.reflect(false);
-        if (mode === 'overdrive' && hasRelic('split_bounce') && Math.random() < prob(0.40) && droplets.length < 80) {
+        if (!expired && mode === 'overdrive' && hasRelic('split_bounce') && Math.random() < prob(0.40) && droplets.length < 80) {
           triggerRelicProc('split_bounce');
           droplets.push({
             x: d.x, y: d.y,
             vx: d.vx * 0.85 - d.vy * 0.4,
             vy: d.vy * 0.85 + d.vx * 0.4,
-            pierce: d.pierce, bouncesLeft: 0, bounced: true, lastCell: '', color: '#ff70ab'
+            pierce: d.pierce, rangeLeft: d.rangeLeft, reflections: d.reflections, bridge: d.bridge,
+            bouncesLeft: 0, bounced: true, lastCell: '', color: '#ff70ab'
           });
         }
       }
@@ -4004,7 +4962,10 @@
       const r = Math.floor(d.y / cellSz);
       if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) continue;
       const key = r + ',' + c;
-      if (key === d.lastCell) continue;
+      if (key === d.lastCell) {
+        if (expired) droplets.splice(i, 1);
+        continue;
+      }
 
       if (bumpers[r][c]) {
         d.lastCell = key;
@@ -4014,15 +4975,26 @@
         else { d.vx = ovy; d.vy = ovx; }
         const bx = (c + 0.5) * cellSz, by = (r + 0.5) * cellSz;
         AudioSys.reflect(true);
+        onBeamReflection();
+        if (hasRelic('reflection_singularity')) d.reflections++;
         spawnRing(bx, by, '#00e5ff', cellSz * 0.6);
         spawnParticles(bx, by, '#00e5ff', 6);
+        if (expired) droplets.splice(i, 1);
         continue;
       }
 
       if (grid[r][c]) {
         d.lastCell = key;
-        hitCell(r, c, d.vx, d.vy, d.bounced, false);
-        if (!d.pierce) droplets.splice(i, 1);
+        if (d.reflections) triggerRelicProc('reflection_singularity');
+        d.passedObstacle = false;
+        splitOnHit(r, c, d);
+        hitCell(r, c, d.vx, d.vy, d.bounced, false, d.reflections, 0, d);
+        if ((!d.pierce && !d.passedObstacle) || expired) droplets.splice(i, 1);
+      } else if (expired) {
+        droplets.splice(i, 1);
+      } else if (hasRelic('vacuum_bridge')) {
+        d.lastCell = key;
+        d.bridge++;
       }
     }
 
@@ -4055,6 +5027,37 @@
 
     if (state.busy && droplets.length === 0 && !state.pendingRefill) {
       finishTurn();
+    }
+
+  }
+
+  function loop(ts) {
+    const dt = Math.min(0.04, (ts - lastTs) / 1000 || 0.016) * playbackTempo();
+    lastTs = ts;
+    if (mode === 'tactical' && tacticalRoute.phase !== 'stage') {
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    if (reducedMotion()) state.hitstop = 0;
+    if (state.hitstopCd > 0) state.hitstopCd = Math.max(0, state.hitstopCd - dt);
+    if (state.hitstop > 0) {
+      state.hitstop = Math.max(0, state.hitstop - dt);
+      drawBoard(ts);
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    const chainSpeed = state.chainCount >= 60 ? 2.0 : state.chainCount >= 30 ? 1.5 : state.chainCount >= 15 ? 1.25 : 1.0;
+    const simDt = dt * chainSpeed;
+    const cellSize = boardPx / state.gridSize;
+    const maxSpeed = mode === 'overdrive' ? droplets.reduce(
+      (speed, d) => Math.max(speed, Math.hypot(d.vx, d.vy)), boardPx * 0.92 * tuning.speedMult
+    ) : 0;
+    const steps = Math.max(1, Math.ceil(simDt * maxSpeed / (cellSize * 0.4)));
+    for (let i = 0; i < steps; i++) {
+      stepChain(dt / steps, simDt / steps);
+      if (!state.busy && !droplets.length && !state.pendingRefill) break;
     }
 
     // Animate atoms, orbital electrons, rings, particles, floaters
@@ -4610,7 +5613,8 @@
         e.preventDefault(); closeModal('helpOverlay');
       } else if (document.getElementById('tuneOverlay').classList.contains('open')) {
         e.preventDefault(); closeModal('tuneOverlay');
-      } else if (document.getElementById('loadoutSheet').classList.contains('open')) {
+      } else if (document.getElementById('loadoutSheet').classList.contains('open') &&
+          (mode !== 'tactical' || tacticalRoute.phase === 'stage')) {
         e.preventDefault(); closeLoadoutSheet();
       }
     });
