@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const injected=script.replace('  else boot();\n})();','  else boot();\n  window.test={state,tuning,preferences,records,AudioSys,getGrid:()=>grid,drawBoard,loop,hitCell,burstCell,onGameOver,openShop,spawnDroplet,getDroplets:()=>droplets,triggerEscalationRefill,generateShopOffers,getOffers:()=>shopOffers,getMode:()=>mode};\n})();');
+const injected=script.replace('  else boot();\n})();','  else boot();\n  window.test={state,tuning,preferences,records,AudioSys,getGrid:()=>grid,getArcs:()=>arcs,makeDrop,startStage,drawBoard,loop,hitCell,burstCell,onGameOver,openShop,buyOverdriveUpgrade,calcUpgradeCost,calcUpgradeStats,spawnDroplet,getDroplets:()=>droplets,triggerEscalationRefill,generateShopOffers,getOffers:()=>shopOffers,getMode:()=>mode};\n})();');
 assert.ok(injected!==script);
 function launch({search='',saved=new Map(),blocked=false,reduced=false}={}){
   const byId=new Map();let document,clip='';
@@ -77,10 +77,93 @@ shopResumed.w.copyRunShare();assert.ok(shopResumed.getClip().includes('Lectron [
 // Help modal + Escape close + Synth API presence
 shopResumed.w.openHelp();assert.ok(shopResumed.el('helpOverlay').classList.contains('open'));
 shopResumed.el('helpOverlay').emit('keydown',{key:'Escape'});assert.ok(!shopResumed.el('helpOverlay').classList.contains('open'));
-for(const fn of ['excite','pop','reflect','shatter','armorBlock','fanfare','mechClick'])assert.equal(typeof shopResumed.t.AudioSys[fn],'function');
+for(const fn of ['excite','pop','reflect','shatter','armorBlock','fanfare','mechClick','arc'])assert.equal(typeof shopResumed.t.AudioSys[fn],'function');
+// OVERDRIVE Infinite Upgrades (Phase 1): shop purchase, cost escalation, 5 mechanics & legacy autosave safety
+const od=launch({search:'?debug=1'});
+od.t.state.stageCleared=true;od.t.openShop(3,0);
+assert.equal(od.el('shopUpgradesWrap').hidden,true); // hidden in TACTICAL
+od.w.switchMode('overdrive');
+od.w.debugAddCoins();od.w.debugAddCoins();od.w.debugAddCoins(); // 154 coins
+od.t.state.stageCleared=true;od.t.openShop(4,2);
+assert.equal(od.el('shopUpgradesWrap').hidden,false);
+assert.equal(od.el('shopUpgrades').children.length,5);
+for(const uid of ['pre_charge','over_excite','resonance_arc','refill_surge','pulse_recycle']){
+  const c0=od.t.calcUpgradeCost(uid,0),c1=od.t.calcUpgradeCost(uid,1),c2=od.t.calcUpgradeCost(uid,2);
+  assert.ok(c0>0&&c1>c0&&c2>c1);
+  const beforeCoins=od.t.state.coins;
+  assert.equal(od.t.buyOverdriveUpgrade(uid),true);
+  assert.equal(od.t.buyOverdriveUpgrade(uid),true);
+  assert.equal(od.t.state.inv.overdrive.upgrades[uid],2);
+  assert.equal(od.t.state.coins,beforeCoins-c0-c1);
+}
+assert.ok(od.el('shopUpgrades').children[0].innerHTML.includes('Lv.2 → Lv.3'));
+// 1. Pre-charge: high Lv never breaks 0-tap UNLOCKED loadout or auto-bursts on stage start
+od.t.state.inv.overdrive.upgrades={pre_charge:50,over_excite:0,resonance_arc:0,refill_surge:0,pulse_recycle:0};
+od.t.startStage(false);
+assert.equal(od.t.state.tappedThisStage,false);
+assert.equal(od.el('relicDeck').classList.contains('unlocked'),true);
+assert.equal(od.t.state.chainCount,0);
+assert.equal(od.t.getDroplets().length,0);
+let critCount=0;
+for(const row of od.t.getGrid())for(const d of row){if(d){assert.ok(d.lv<=d.burstLv-1);if(d.lv===d.burstLv-1)critCount++;}}
+assert.ok(critCount>0);
+// 2. Over-excite: +2 excitation when triggered
+od.t.state.inv.overdrive.upgrades={pre_charge:0,over_excite:50,resonance_arc:0,refill_surge:0,pulse_recycle:0};
+const origRand=Math.random;
+try{
+  Math.random=()=>0.1;
+  const g=od.t.getGrid();
+  g[0][0]=od.t.makeDrop(1,5,{type:'normal'});
+  od.t.hitCell(0,0,0,0,false,true);
+  assert.equal(g[0][0].lv,3);
+}finally{Math.random=origRand;}
+// 3. Resonance Arc: triggers follow-ups and respects safety cap (no infinite loop even on all-critical board)
+od.t.state.inv.overdrive.upgrades={pre_charge:0,over_excite:0,resonance_arc:50,refill_surge:0,pulse_recycle:0};
+od.t.startStage(false);
+const ag=od.t.getGrid();
+for(let r=0;r<6;r++)for(let c=0;c<6;c++)ag[r][c]=od.t.makeDrop(3,4,{type:'normal'});
+od.t.state.chainCount=1;od.t.burstCell(0,0,true);
+assert.ok(od.t.state.resonanceArcCount>=1&&od.t.state.resonanceArcCount<=16);
+assert.equal(od.t.state.inResonanceArc,false);
+assert.ok(od.t.getArcs().length>0);
+od.t.drawBoard(3000);
+// 4. Refill Surge: does NOT fire on stage start, DOES fire right after triggerEscalationRefill
+od.t.state.inv.overdrive.upgrades={pre_charge:0,over_excite:0,resonance_arc:0,refill_surge:6,pulse_recycle:0};
+od.t.startStage(false);
+assert.equal(od.t.state.tappedThisStage,false);assert.equal(od.t.state.chainCount,0);assert.equal(od.t.getDroplets().length,0);
+od.t.state.chainCount=0;
+const preSurgeScore=od.t.state.score;
+od.t.triggerEscalationRefill();
+let surgeHitDetected=od.t.state.chainCount>0||od.t.state.score>preSurgeScore;
+if(!surgeHitDetected){for(const row of od.t.getGrid())for(const d of row)if(d&&d.pulse>0)surgeHitDetected=true;}
+assert.ok(surgeHitDetected);
+// 5. Pulse Recycle: recovers +1 tap at threshold and stops at stageCap
+od.t.state.inv.overdrive.upgrades={pre_charge:0,over_excite:0,resonance_arc:0,refill_surge:0,pulse_recycle:1};
+od.t.startStage(false);
+od.t.state.taps=2;od.t.state.recycleProgress=21;od.t.state.recycleEarnedStage=0;
+const rg=od.t.getGrid();rg[0][0]=od.t.makeDrop(3,4,{type:'normal'});
+od.t.burstCell(0,0,true);
+assert.equal(od.t.state.taps,3);assert.equal(od.t.state.recycleEarnedStage,1);
+for(let k=0;k<25;k++){rg[1][1]=od.t.makeDrop(3,4,{type:'normal'});od.t.burstCell(1,1,false);}
+assert.equal(od.t.state.taps,3);assert.equal(od.t.state.recycleEarnedStage,1);
+// 6. Legacy infinite upgrade IDs in autosave restore safely without error
+const legacySave=JSON.stringify({
+  version:1,mode:'overdrive',phase:'shop',stage:3,taps:4,maxTaps:15,coins:20,score:0,runScore:900,
+  maxChainRun:8,maxChainStage:8,targetScore:420,wave:1,waveMult:1,gridSize:6,burstLv:4,snowballBonus:0,rerollCost:2,
+  inv:{
+    tactical:{owned:[],equipped:[],tools:['swap'],mutations:{cross:0,golden:0,prism:0}},
+    overdrive:{owned:[],equipped:[],tools:['blast'],mutations:{cross:1,golden:0,prism:0},
+      upgrades:{score_mult:12,base_pts:'bad',legacy_foo:-5,pre_charge:3,over_excite:null}}
+  },
+  offers:[{kind:'upgrade',id:'score_mult',bought:false}]
+});
+const legacyBoot=launch({saved:new Map([['lectron.run.v1:/Lectron/',legacySave]])});
+assert.equal(legacyBoot.t.getMode(),'overdrive');
+assert.deepEqual(legacyBoot.t.state.inv.overdrive.upgrades,{pre_charge:3,over_excite:0,resonance_arc:0,refill_surge:0,pulse_recycle:0});
+assert.equal('score_mult' in legacyBoot.t.state.inv.overdrive.upgrades,false);
 const touch=launch(),cv=touch.el('board'),tc=pick(touch.t.getGrid());
 const point={isPrimary:true,button:0,pointerId:1,clientX:(tc.c+.5)*340/6,clientY:(tc.r+.5)*340/6};
 cv.emit('pointerdown',point);cv.emit('pointercancel',point);cv.emit('pointerup',point);assert.equal(touch.t.state.taps,10);
 cv.emit('pointerdown',point);cv.emit('pointerdown',{...point,isPrimary:false,pointerId:2});cv.emit('pointerup',point);assert.equal(touch.t.state.taps,10);
 cv.emit('pointerdown',point);cv.emit('pointerup',point);assert.equal(touch.t.state.taps,9);
-console.log('PASS: mocked DOM boot, keyboard/pointer, preferences, debug, wave progression, beam cap, shop, autosave, records, help and synth');
+console.log('PASS: mocked DOM boot, keyboard/pointer, preferences, debug, wave progression, beam cap, shop, infinite upgrades, legacy autosave, records, help and synth');

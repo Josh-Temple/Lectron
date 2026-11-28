@@ -800,6 +800,9 @@
   .card.kind-mutation { border-left-color: var(--purple); }
   .card.kind-tool { border-left-color: var(--amber); }
   .card.kind-taps { border-left-color: var(--emerald); }
+  .card.kind-upgrade { border-left-color: var(--cyan); background: linear-gradient(90deg, rgba(0, 229, 255, 0.08) 0%, var(--surface2) 48%); }
+  .upg-section { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+  .upg-delta { font-size: 10.5px; font-weight: 800; color: var(--cyan); margin-top: 2px; }
   .card-icon {
     width: 26px;
     height: 26px;
@@ -835,6 +838,8 @@
   .role-mut { color: var(--purple); background: rgba(167, 139, 250, 0.15); }
   .role-tool { color: var(--amber); background: rgba(255, 176, 32, 0.12); }
   .role-taps { color: var(--emerald); background: rgba(0, 229, 139, 0.12); }
+  .role-ion { color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+  .role-surge { color: #fb923c; background: rgba(251, 146, 60, 0.15); }
 
   .deck-right-meta {
     display: inline-flex;
@@ -1252,6 +1257,10 @@
     <div id="shopSummary" style="font-size:12px;color:var(--emerald);font-weight:700;line-height:1.45;"></div>
     <div class="mut-bar" id="shopMutBar" hidden></div>
     <div class="card-grid" id="shopItems"></div>
+    <div class="upg-section" id="shopUpgradesWrap" hidden>
+      <div class="sec-lbl">⚡ 電離エンジン強化（枠不要・重複購入可）</div>
+      <div class="card-grid" id="shopUpgrades"></div>
+    </div>
     <div style="display:flex;gap:8px;justify-content:space-between;margin-top:4px;">
       <button class="btn-ghost" id="btnReroll" onclick="rerollShop()">🎲 リロール (2🪙)</button>
       <button class="btn-primary" onclick="nextStageFromShop()">次のステージへ ▶</button>
@@ -1672,6 +1681,33 @@
       } else {
         click(now, 1180, 740, 0.075, 0.024);
       }
+    },
+    // 8. 共鳴放電アーク（軽量高域スパーク音・専用スロットル）
+    arc() {
+      const s = this.acquire('arc', 0.045, 2);
+      if (!s) return;
+      const { ctx, out, now } = s;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(1680, now);
+      o.frequency.exponentialRampToValueAtTime(520, now + 0.055);
+      g.gain.setValueAtTime(0.055, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      o.connect(g); g.connect(out);
+      o.start(now); o.stop(now + 0.065);
+      this.track(now + 0.065);
+
+      const hi = ctx.createOscillator();
+      const hg = ctx.createGain();
+      hi.type = 'sine';
+      hi.frequency.setValueAtTime(2960, now);
+      hi.frequency.exponentialRampToValueAtTime(1920, now + 0.04);
+      hg.gain.setValueAtTime(0.035, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      hi.connect(hg); hg.connect(out);
+      hi.start(now); hi.stop(now + 0.05);
+      this.track(now + 0.05);
     }
   };
 
@@ -1757,6 +1793,68 @@
     { id: 'prism', name: 'プリズム変異', cost: 5, desc: '1発命中で貫通ビームを放つプリズム出現率+8%。' }
   ];
 
+  const OVERDRIVE_UPGRADES = [
+    { id: 'pre_charge', name: '初期励起', icon: '⚡', role: '電離', roleCls: 'role-ion', baseCost: 3, costRate: 1.45, desc: '開始時・リフィル直後に未臨界セルへ事前励起（最大でも臨界止め）。' },
+    { id: 'over_excite', name: '過励起', icon: '✦', role: '貫通', roleCls: 'role-pierce', baseCost: 4, costRate: 1.50, desc: 'タップ・ビーム着弾時、確率で励起量が+1ではなく+2準位になる。' },
+    { id: 'resonance_arc', name: '共鳴放電', icon: '↯', role: '連鎖', roleCls: 'role-chain', baseCost: 4, costRate: 1.50, desc: '一定電離ごとに臨界優先の未消去セルへ自動で追撃パルスを放電。' },
+    { id: 'refill_surge', name: 'リフィル余波', icon: '✴', role: '誘爆', roleCls: 'role-surge', baseCost: 4, costRate: 1.48, desc: '全消しリフィル完了直後、新盤面へ自動で励起パルスを撃ち込む。' },
+    { id: 'pulse_recycle', name: 'パルス還流', icon: '↻', role: '補給', roleCls: 'role-taps', baseCost: 5, costRate: 1.55, desc: 'ステージ累計電離で残パルスを+1回復（同面回復ごとに必要数+4）。' }
+  ];
+  const OVERDRIVE_UPGRADE_MAP = Object.fromEntries(OVERDRIVE_UPGRADES.map(u => [u.id, u]));
+  const OVERDRIVE_UPGRADE_MAX_LV = 99;
+  function defaultUpgrades() {
+    return { pre_charge: 0, over_excite: 0, resonance_arc: 0, refill_surge: 0, pulse_recycle: 0 };
+  }
+  function calcUpgradeCost(id, lv) {
+    const u = OVERDRIVE_UPGRADE_MAP[id];
+    if (!u) return 0;
+    const k = Math.max(0, Math.min(60, Math.floor(Number(lv) || 0)));
+    return Math.round(u.baseCost * Math.pow(u.costRate, k));
+  }
+  function calcUpgradeStats(id, lv, probMult = 1) {
+    const k = Math.max(0, Math.min(OVERDRIVE_UPGRADE_MAX_LV, Math.floor(Number(lv) || 0)));
+    const pm = Number.isFinite(probMult) && probMult > 0 ? probMult : 1;
+    if (id === 'pre_charge') return { charges: Math.min(48, k * 2) };
+    if (id === 'over_excite') {
+      const baseP = k <= 0 ? 0 : 0.75 * (1 - Math.exp(-0.26 * k));
+      return { prob: Math.min(0.75, Math.max(0, baseP * pm)) };
+    }
+    if (id === 'resonance_arc') {
+      return {
+        threshold: k <= 0 ? 0 : Math.max(2, 6 - Math.floor((k - 1) / 2)),
+        bolts: k <= 0 ? 0 : Math.min(4, 1 + Math.floor(k / 2)),
+        maxProcsPerTurn: 16
+      };
+    }
+    if (id === 'refill_surge') return { pulses: Math.min(12, k * 2) };
+    if (id === 'pulse_recycle') {
+      return {
+        req: k <= 0 ? 0 : Math.max(8, 22 - (k - 1) * 2),
+        stageCap: k <= 0 ? 0 : Math.min(4, 1 + Math.floor((k - 1) / 2)),
+        stepInc: 4,
+        maxTaps: 10
+      };
+    }
+    return {};
+  }
+  function formatUpgradeDelta(id, lv, probMult = 1) {
+    const cur = calcUpgradeStats(id, lv, probMult);
+    const nxt = calcUpgradeStats(id, lv + 1, probMult);
+    const pct = v => `${Math.round(v * 100)}%`;
+    if (id === 'pre_charge') return `Lv.${lv} → Lv.${lv + 1} / 事前励起 ${cur.charges}回 → ${nxt.charges}回`;
+    if (id === 'over_excite') return `Lv.${lv} → Lv.${lv + 1} / 発動率 ${pct(cur.prob)} → ${pct(nxt.prob)}`;
+    if (id === 'resonance_arc') {
+      const curStr = lv <= 0 ? '未解放' : `${cur.threshold}電離ごと${cur.bolts}発`;
+      return `Lv.${lv} → Lv.${lv + 1} / ${curStr} → ${nxt.threshold}電離ごと${nxt.bolts}発`;
+    }
+    if (id === 'refill_surge') return `Lv.${lv} → Lv.${lv + 1} / 誘爆 ${cur.pulses}発 → ${nxt.pulses}発`;
+    if (id === 'pulse_recycle') {
+      const curStr = lv <= 0 ? '未解放' : `${cur.req}電離(上限+${cur.stageCap})`;
+      return `Lv.${lv} → Lv.${lv + 1} / ${curStr} → ${nxt.req}電離(上限+${nxt.stageCap})`;
+    }
+    return `Lv.${lv} → Lv.${lv + 1}`;
+  }
+
   const TOOLS = [
     { id: 'swap', name: 'スワップ', icon: '⇄', cost: 3, desc: '任意の2マスの原子を入れ替える。' },
     { id: 'blast', name: 'ピンポイント爆破', icon: '✹', cost: 3, desc: '指定1マスを耐久無視で即座に電離させる。' },
@@ -1770,7 +1868,7 @@
   ];
 
   function roleBadgeHtml(kind, item) {
-    if (kind === 'relic' && item.role) return `<span class="role-tag ${item.roleCls || 'role-ctrl'}">${item.role}</span>`;
+    if ((kind === 'relic' || kind === 'upgrade') && item.role) return `<span class="role-tag ${item.roleCls || 'role-ctrl'}">${item.role}</span>`;
     if (kind === 'mutation') return '<span class="role-tag role-mut">変異</span>';
     if (kind === 'tool') return '<span class="role-tag role-tool">ツール</span>';
     if (kind === 'taps') return '<span class="role-tag role-taps">補給</span>';
@@ -1904,6 +2002,10 @@
     refillsThisTap: 0,
     snowballBonus: 0,
     crossBurstCount: 0,
+    resonanceArcCount: 0,
+    inResonanceArc: false,
+    recycleProgress: 0,
+    recycleEarnedStage: 0,
     firstBurstDone: false,
     edgeReflectLeft: 0,
     mirrorShieldActive: false,
@@ -1927,8 +2029,8 @@
     lastShareText: '',
     startBest: { stage: 0, score: 0, chain: 0 },
     inv: {
-      tactical: { owned: [], equipped: [], tools: ['swap'], mutations: { cross: 0, golden: 0, prism: 0 } },
-      overdrive: { owned: [], equipped: [], tools: ['blast'], mutations: { cross: 0, golden: 0, prism: 0 } }
+      tactical: { owned: [], equipped: [], tools: ['swap'], mutations: { cross: 0, golden: 0, prism: 0 }, upgrades: defaultUpgrades() },
+      overdrive: { owned: [], equipped: [], tools: ['blast'], mutations: { cross: 0, golden: 0, prism: 0 }, upgrades: defaultUpgrades() }
     }
   };
 
@@ -1937,6 +2039,7 @@
   let droplets = [];  // flying electrons
   let particles = [];
   let rings = [];
+  let arcs = [];      // resonance arc lightning lines
   let floaters = [];
 
   /* ===== Relic Proc Flash Feedback ===== */
@@ -2074,7 +2177,8 @@
     if (state.runOver) return false;
     const inv = curInv();
     const mut = inv.mutations;
-    return state.stage > 1 || inv.owned.length > 0 || state.coins !== 4 || mut.cross > 0 || mut.golden > 0 || mut.prism > 0;
+    const hasUpg = mode === 'overdrive' && Object.values(inv.upgrades || {}).some(v => v > 0);
+    return state.stage > 1 || inv.owned.length > 0 || state.coins !== 4 || mut.cross > 0 || mut.golden > 0 || mut.prism > 0 || hasUpg;
   }
 
   function serializeGrid() {
@@ -2104,6 +2208,8 @@
         gridSize: state.gridSize,
         burstLv: state.burstLv,
         snowballBonus: state.snowballBonus,
+        recycleProgress: state.recycleProgress,
+        recycleEarnedStage: state.recycleEarnedStage,
         rerollCost: state.rerollCost,
         shopBaseReward: state.shopBaseReward,
         shopTapBonus: state.shopTapBonus,
@@ -2123,7 +2229,8 @@
             owned: state.inv.overdrive.owned.slice(),
             equipped: state.inv.overdrive.equipped.slice(),
             tools: state.inv.overdrive.tools.slice(),
-            mutations: { ...state.inv.overdrive.mutations }
+            mutations: { ...state.inv.overdrive.mutations },
+            upgrades: { ...state.inv.overdrive.upgrades }
           }
         },
         grid: phase === 'stage' ? serializeGrid() : null,
@@ -2148,13 +2255,19 @@
     const tools = Array.isArray(rawInv?.tools)
       ? rawInv.tools.filter(id => toolIds.has(id)).slice(0, 3)
       : (m === 'tactical' ? ['swap'] : ['blast']);
-    const clampMut = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? Math.min(99, Math.floor(v)) : 0;
+    const clampMut = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? Math.min(OVERDRIVE_UPGRADE_MAX_LV, Math.floor(v)) : 0;
     const mutations = {
       cross: clampMut(rawInv?.mutations?.cross),
       golden: clampMut(rawInv?.mutations?.golden),
       prism: clampMut(rawInv?.mutations?.prism)
     };
-    return { owned, equipped, tools, mutations };
+    const upgrades = defaultUpgrades();
+    if (m === 'overdrive' && rawInv?.upgrades && typeof rawInv.upgrades === 'object' && !Array.isArray(rawInv.upgrades)) {
+      for (const u of OVERDRIVE_UPGRADES) {
+        upgrades[u.id] = clampMut(rawInv.upgrades[u.id]);
+      }
+    }
+    return { owned, equipped, tools, mutations, upgrades };
   }
 
   function restoreRunState() {
@@ -2194,6 +2307,8 @@
       state.wave = Math.max(1, Math.floor(Number(saved.wave) || 1));
       state.waveMult = Math.max(1, Number(saved.waveMult) || 1.0);
       state.snowballBonus = Math.max(0, Math.floor(Number(saved.snowballBonus) || 0));
+      state.recycleProgress = Math.max(0, Math.floor(Number(saved.recycleProgress) || 0));
+      state.recycleEarnedStage = Math.max(0, Math.floor(Number(saved.recycleEarnedStage) || 0));
       state.rerollCost = Math.max(2, Math.floor(Number(saved.rerollCost) || 2));
       state.shopBaseReward = Math.max(0, Math.floor(Number(saved.shopBaseReward) || 0));
       state.shopTapBonus = Math.max(0, Math.floor(Number(saved.shopTapBonus) || 0));
@@ -2207,13 +2322,15 @@
       state.chainCount = 0;
       state.refillsThisTap = 0;
       state.crossBurstCount = 0;
+      state.resonanceArcCount = 0;
+      state.inResonanceArc = false;
       state.activeTool = null;
       state.swapFirst = null;
       state.pendingRefill = false;
       state.runOver = false;
       state.hitstop = 0;
       state.hitstopCd = 0;
-      droplets = []; particles = []; rings = []; floaters = [];
+      droplets = []; particles = []; rings = []; arcs = []; floaters = [];
 
       if (mode === 'overdrive') {
         state.bossMod = (state.stage % 3 === 0) ? BOSS_MODS[(Math.floor(state.stage / 3) - 1) % BOSS_MODS.length] : null;
@@ -2432,6 +2549,91 @@
           if (grid[r][c] && !grid[r][c].frozen) { grid[r][c].frozen = true; f++; }
         }
       }
+      applyPreCharge();
+    }
+  }
+
+  function applyPreCharge() {
+    if (mode !== 'overdrive') return;
+    const preLv = state.inv.overdrive.upgrades.pre_charge || 0;
+    if (preLv <= 0) return;
+    let remaining = calcUpgradeStats('pre_charge', preLv).charges;
+    const size = state.gridSize;
+    while (remaining > 0) {
+      const cands = [];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const d = grid[r][c];
+          if (d && !d.frozen && d.type !== 'prism' && d.lv < d.burstLv - 1) cands.push(d);
+        }
+      }
+      if (cands.length === 0) break;
+      const picked = cands[Math.floor(Math.random() * cands.length)];
+      picked.lv = Math.min(picked.burstLv - 1, picked.lv + 1);
+      remaining--;
+    }
+  }
+
+  function fireResonanceArc(srcR, srcC, bolts) {
+    if (mode !== 'overdrive' || bolts <= 0 || state.inResonanceArc) return;
+    state.inResonanceArc = true;
+    state.resonanceArcCount++;
+    try {
+      const cellSz = boardPx / state.gridSize;
+      const sx = (srcC + 0.5) * cellSz;
+      const sy = (srcR + 0.5) * cellSz;
+      let fired = false;
+      for (let b = 0; b < bolts; b++) {
+        let minRem = Infinity;
+        const all = [];
+        for (let rr = 0; rr < state.gridSize; rr++) {
+          for (let cc = 0; cc < state.gridSize; cc++) {
+            const d = grid[rr][cc];
+            if (!d) continue;
+            const rem = Math.max(1, d.burstLv - d.lv);
+            all.push({ r: rr, c: cc, rem });
+            if (rem < minRem) minRem = rem;
+          }
+        }
+        if (all.length === 0) break;
+        const best = all.filter(x => x.rem === minRem);
+        const target = best[Math.floor(Math.random() * best.length)];
+        const tx = (target.c + 0.5) * cellSz;
+        const ty = (target.r + 0.5) * cellSz;
+        if (!fired) {
+          AudioSys.arc();
+          fired = true;
+        }
+        if (!reducedMotion()) {
+          arcs.push({ x1: sx, y1: sy, x2: tx, y2: ty, life: 1.0 });
+          spawnParticles(tx, ty, '#7df3ff', 5);
+        }
+        hitCell(target.r, target.c, 0, 0, false, false);
+      }
+    } finally {
+      state.inResonanceArc = false;
+    }
+  }
+
+  function fireRefillSurge(pulses) {
+    if (mode !== 'overdrive' || pulses <= 0) return;
+    const cellSz = boardPx / state.gridSize;
+    for (let i = 0; i < pulses; i++) {
+      const cands = [];
+      for (let r = 0; r < state.gridSize; r++) {
+        for (let c = 0; c < state.gridSize; c++) {
+          if (grid[r][c]) cands.push({ r, c });
+        }
+      }
+      if (cands.length === 0) break;
+      const target = cands[Math.floor(Math.random() * cands.length)];
+      const tx = (target.c + 0.5) * cellSz;
+      const ty = (target.r + 0.5) * cellSz;
+      if (!reducedMotion()) {
+        spawnRing(tx, ty, '#fb923c', cellSz * 0.9);
+        spawnParticles(tx, ty, '#ffb020', 6);
+      }
+      hitCell(target.r, target.c, 0, 0, false, false);
     }
   }
 
@@ -2451,6 +2653,7 @@
       curInv().equipped = [];
       curInv().tools = mode === 'tactical' ? ['swap'] : ['blast'];
       curInv().mutations = { cross: 0, golden: 0, prism: 0 };
+      curInv().upgrades = defaultUpgrades();
     }
     state.score = 0;
     state.wave = 1;
@@ -2463,6 +2666,10 @@
     state.maxChainStage = 0;
     state.refillsThisTap = 0;
     state.crossBurstCount = 0;
+    state.resonanceArcCount = 0;
+    state.inResonanceArc = false;
+    state.recycleProgress = 0;
+    state.recycleEarnedStage = 0;
     state.mirrorShieldActive = false;
     state.phaseShiftUsed = false;
     state.pushUsed = false;
@@ -2475,6 +2682,7 @@
     droplets = [];
     particles = [];
     rings = [];
+    arcs = [];
     floaters = [];
 
     if (mode === 'overdrive') {
@@ -2627,6 +2835,31 @@
           hitCell(best.rr, best.cc, 0, 0, false, false);
         }
       }
+
+      const recLv = state.inv.overdrive.upgrades.pulse_recycle || 0;
+      if (recLv > 0) {
+        const recSt = calcUpgradeStats('pulse_recycle', recLv);
+        if (state.recycleEarnedStage < recSt.stageCap) {
+          state.recycleProgress++;
+          const need = recSt.req + state.recycleEarnedStage * recSt.stepInc;
+          if (state.recycleProgress >= need) {
+            state.recycleProgress = 0;
+            state.recycleEarnedStage++;
+            if (state.taps < recSt.maxTaps) {
+              state.taps++;
+              addFloater(cx, cy - 18, '+1 PULSE!', '#00e58b', 13);
+            }
+          }
+        }
+      }
+
+      const arcLv = state.inv.overdrive.upgrades.resonance_arc || 0;
+      if (arcLv > 0 && !state.inResonanceArc) {
+        const arcSt = calcUpgradeStats('resonance_arc', arcLv);
+        if (arcSt.threshold > 0 && state.resonanceArcCount < arcSt.maxProcsPerTurn && state.chainCount % arcSt.threshold === 0) {
+          fireResonanceArc(r, c, arcSt.bolts);
+        }
+      }
     }
 
     let dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
@@ -2747,7 +2980,21 @@
       return true;
     }
 
-    drop.lv++;
+    let lvGain = 1;
+    if (mode === 'overdrive') {
+      const oeLv = state.inv.overdrive.upgrades.over_excite || 0;
+      if (oeLv > 0 && Math.random() < calcUpgradeStats('over_excite', oeLv, tuning.probMult).prob) {
+        lvGain = 2;
+        if (!reducedMotion()) {
+          spawnRing(cx, cy, '#ffffff', cellSz * 0.72);
+          spawnRing(cx, cy, '#00e5ff', cellSz * 0.96);
+          spawnParticles(cx, cy, '#e0fbff', 6);
+        }
+        addFloater(cx, cy - 10, '+2⚡', '#7df3ff', 11);
+      }
+    }
+
+    drop.lv += lvGain;
     drop.pulse = 1.0;
     drop.qJump = 1.0;
     if (drop.lv >= drop.burstLv) {
@@ -2787,6 +3034,10 @@
     triggerHitstop(32);
     AudioSys.fanfare('wave', state.wave);
     populateGrid(true);
+    if (mode === 'overdrive') {
+      const surgeLv = state.inv.overdrive.upgrades.refill_surge || 0;
+      if (surgeLv > 0) fireRefillSurge(calcUpgradeStats('refill_surge', surgeLv).pulses);
+    }
     updateUI();
   }
 
@@ -3054,6 +3305,8 @@
     state.firstBurstDone = false;
     state.edgeReflectLeft = (mode === 'tactical' && hasRelic('edge_reflect_2')) ? 2 : 0;
     state.crossBurstCount = 0;
+    state.resonanceArcCount = 0;
+    state.inResonanceArc = false;
   }
 
   function consumeTool(id) {
@@ -3154,6 +3407,52 @@
         updateUI();
         saveRunState('shop');
       };
+      list.appendChild(div);
+    });
+    renderShopUpgrades();
+  }
+
+  function buyOverdriveUpgrade(id) {
+    if (mode !== 'overdrive') return false;
+    const u = OVERDRIVE_UPGRADE_MAP[id];
+    if (!u) return false;
+    const upgs = state.inv.overdrive.upgrades;
+    const lv = upgs[id] || 0;
+    if (lv >= OVERDRIVE_UPGRADE_MAX_LV) return false;
+    const cost = calcUpgradeCost(id, lv);
+    if (state.coins < cost) return false;
+    state.coins -= cost;
+    upgs[id] = lv + 1;
+    AudioSys.mechClick('buy');
+    renderShop();
+    updateUI();
+    saveRunState('shop');
+    return true;
+  }
+
+  function renderShopUpgrades() {
+    const wrap = document.getElementById('shopUpgradesWrap');
+    const list = document.getElementById('shopUpgrades');
+    const isOvd = mode === 'overdrive';
+    wrap.hidden = !isOvd;
+    list.innerHTML = '';
+    if (!isOvd) return;
+    const upgs = state.inv.overdrive.upgrades;
+    OVERDRIVE_UPGRADES.forEach((u) => {
+      const lv = upgs[u.id] || 0;
+      const maxed = lv >= OVERDRIVE_UPGRADE_MAX_LV;
+      const cost = calcUpgradeCost(u.id, lv);
+      const div = document.createElement('div');
+      div.className = 'card kind-upgrade';
+      const deltaText = maxed ? `Lv.${lv} (MAX)` : formatUpgradeDelta(u.id, lv, tuning.probMult);
+      div.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;color:var(--cyan);">${u.icon}</div>
+        <div class="card-info">
+          <div class="card-title-row"><span class="card-name">${u.name}</span>${roleBadgeHtml('upgrade', u)}</div>
+          <div class="upg-delta">${deltaText}</div>
+          <div class="card-desc">${u.desc}</div>
+        </div>
+        <button class="btn-amber" data-upg-id="${u.id}" ${maxed || state.coins < cost ? 'disabled' : ''}>${maxed ? 'MAX' : cost + '🪙'}</button>`;
+      div.querySelector('button').onclick = () => buyOverdriveUpgrade(u.id);
       list.appendChild(div);
     });
   }
@@ -3336,6 +3635,7 @@
     state.coins += 50;
     pulseCoin();
     showToast('+50🪙 付与しました', '#ffb020');
+    if (document.getElementById('shopOverlay').classList.contains('open')) renderShop();
     updateUI();
   };
 
@@ -3411,7 +3711,38 @@
       document.getElementById('valMult').style.color = wc;
       document.getElementById('valMult').textContent = `×${state.waveMult >= 1e6 ? state.waveMult.toExponential(1) : state.waveMult}`;
       document.getElementById('valWaveSub').textContent = (state.bossMod && state.bossMod.id === 'onetap') ? `W${state.wave} · 2X` : `WAVE ${state.wave}`;
+      renderOvdTapStatus();
     }
+  }
+
+  function renderOvdTapStatus() {
+    if (mode !== 'overdrive') return;
+    const baseMax = (state.bossMod && state.bossMod.id === 'onetap') ? 2 : (state.stage >= 10 ? 4 : 5);
+    const pipCount = Math.max(baseMax, state.taps);
+    const ovdRow = document.getElementById('ovdTapsRow');
+    ovdRow.classList.toggle('onetry-cover', !!(state.bossMod && state.bossMod.id === 'onetap'));
+    const pipsEl = document.getElementById('ovdTapPips');
+    let pHtml = '';
+    for (let i = 0; i < pipCount; i++) {
+      const lit = i < state.taps;
+      pHtml += `<div class="ovd-tap-pip${lit ? ' lit' : ''}${lit && state.taps <= 1 ? ' urgent' : ''}"></div>`;
+    }
+    pipsEl.innerHTML = pHtml;
+    const notes = [];
+    if (state.mirrorShieldActive) notes.push('◈ ミラー壁ON');
+    const recLv = state.inv.overdrive.upgrades.pulse_recycle || 0;
+    if (recLv > 0) {
+      const recSt = calcUpgradeStats('pulse_recycle', recLv);
+      if (state.recycleEarnedStage < recSt.stageCap) {
+        const need = recSt.req + state.recycleEarnedStage * recSt.stepInc;
+        notes.push(`還流 ${state.recycleProgress}/${need}`);
+      } else {
+        notes.push('還流 MAX');
+      }
+    } else if (state.snowballBonus) {
+      notes.push(`基礎点+${state.snowballBonus}`);
+    }
+    document.getElementById('ovdTapNote').textContent = notes.join(' · ');
   }
 
   /* ===== Full UI Sync ===== */
@@ -3450,17 +3781,7 @@
       badgeWrap.innerHTML = unlocks.length ? `<span class="tag-chip">${unlocks.join('·')}</span>` : '';
     } else {
       badgeWrap.innerHTML = state.bossMod ? `<span class="tag-chip boss">BOSS: ${state.bossMod.name}</span>` : '';
-      const maxOvdTaps = (state.bossMod && state.bossMod.id === 'onetap') ? 2 : (state.stage >= 10 ? 4 : 5);
-      const ovdRow = document.getElementById('ovdTapsRow');
-      ovdRow.classList.toggle('onetry-cover', !!(state.bossMod && state.bossMod.id === 'onetap'));
-      const pipsEl = document.getElementById('ovdTapPips');
-      let pHtml = '';
-      for (let i = 0; i < maxOvdTaps; i++) {
-        const lit = i < state.taps;
-        pHtml += `<div class="ovd-tap-pip${lit ? ' lit' : ''}${lit && state.taps <= 1 ? ' urgent' : ''}"></div>`;
-      }
-      pipsEl.innerHTML = pHtml;
-      document.getElementById('ovdTapNote').textContent = state.mirrorShieldActive ? '◈ ミラー壁ON' : (state.snowballBonus ? `基礎点+${state.snowballBonus}` : '');
+      renderOvdTapStatus();
     }
 
     updateLiveHUD();
@@ -3756,6 +4077,10 @@
       rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 13);
       rg.life -= dt * 3.0;
       if (rg.life <= 0) rings.splice(i, 1);
+    }
+    for (let i = arcs.length - 1; i >= 0; i--) {
+      arcs[i].life -= dt * 5.5;
+      if (arcs[i].life <= 0) arcs.splice(i, 1);
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -4073,6 +4398,25 @@
       ctx.beginPath();
       ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
       ctx.stroke();
+    }
+    if (!quiet && arcs.length > 0) {
+      ctx.lineCap = 'round';
+      for (const a of arcs) {
+        const mx = (a.x1 + a.x2) * 0.5 + (a.y2 - a.y1) * 0.12;
+        const my = (a.y1 + a.y2) * 0.5 - (a.x2 - a.x1) * 0.12;
+        ctx.globalAlpha = Math.max(0, a.life * 0.78);
+        ctx.strokeStyle = '#00e5ff';
+        ctx.lineWidth = 3.2 * a.life;
+        ctx.beginPath();
+        ctx.moveTo(a.x1, a.y1);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(a.x2, a.y2);
+        ctx.stroke();
+        ctx.globalAlpha = Math.max(0, a.life * 0.95);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3 * a.life;
+        ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
 
