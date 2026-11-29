@@ -22,7 +22,7 @@ function launch({ search = '', saved = new Map(), blocked = false, reduced = fal
   function element(id = '') {
     const flags = new Set(), listeners = {};
     return {
-      id, value: '', textContent: '', style: { setProperty() {} }, children: [], attributes: {},
+      id, value: '', textContent: '', dataset: {}, style: { setProperty() {} }, children: [], attributes: {},
       classList: {
         add(...x) { x.forEach(v => flags.add(v)); },
         remove(...x) { x.forEach(v => flags.delete(v)); },
@@ -1213,4 +1213,78 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(wide.t.game.boardPx > 430, `Wide boardPx (${wide.t.game.boardPx}) expands beyond 430px mobile cap`);
 
   console.log('PASS: Phase 3A title screen, CONTINUE/autosave flow, formatScore 2.96e28 unification, and PC 16:9 docked cockpit');
+}
+
+
+// Phase 3B: Adaptive BGM, BGM/SFX Volume Persistence, Area Themes, and Gamepad Support
+{
+  const saved = new Map();
+  const run1 = launch({ saved, navLang: 'ja-JP' });
+  assert.equal(run1.t.preferences.bgmVolume, 55);
+  assert.equal(run1.t.preferences.sfxVolume, 85);
+
+  // Change BGM/SFX volume via sliders and verify persistence across reload
+  run1.el('prefBgmVol').value = '30';
+  run1.el('prefBgmVol').emit('input', { target: run1.el('prefBgmVol') });
+  run1.el('prefSfxVol').value = '70';
+  run1.el('prefSfxVol').emit('input', { target: run1.el('prefSfxVol') });
+  assert.equal(run1.t.bgm.getVolume(), 30);
+  assert.equal(run1.t.AudioSys.sfxVolume, 70);
+
+  const run2 = launch({ saved, navLang: 'ja-JP' });
+  assert.equal(run2.t.preferences.bgmVolume, 30, 'BGM volume restored from storage');
+  assert.equal(run2.t.preferences.sfxVolume, 70, 'SFX volume restored from storage');
+  assert.equal(run2.t.bgm.getVolume(), 30);
+  assert.equal(run2.t.AudioSys.sfxVolume, 70);
+
+  // Adaptive BGM layers progression
+  run2.w.startModeFromTitle('overdrive');
+  run2.t.loop(16);
+  assert.equal(run2.t.bgm.getState().layers.layer2, true, 'Layer 2 active in combat');
+  assert.equal(run2.t.bgm.getState().layers.layer3, false, 'Layer 3 off at Wave 1');
+  run2.t.state.wave = 2;
+  run2.t.loop(32);
+  assert.equal(run2.t.bgm.getState().layers.layer3, true, 'Layer 3 active at Wave 2');
+  run2.t.state.wave = 4;
+  run2.t.loop(48);
+  assert.equal(run2.t.bgm.getState().layers.layer4, true, 'Layer 4 active at Wave 4');
+
+  // Area theme transitions on stage change
+  run2.t.state.stage = 1;
+  run2.t.game.hooks.updateUI();
+  assert.equal(run2.w.document.body.dataset.theme, 'quantum_lab');
+  run2.t.state.stage = 4;
+  run2.t.game.hooks.updateUI();
+  assert.equal(run2.w.document.body.dataset.theme, 'cryo_vault');
+  run2.t.state.stage = 7;
+  run2.t.game.hooks.updateUI();
+  assert.equal(run2.w.document.body.dataset.theme, 'plasma_core');
+
+  // Mock Gamepad: D-pad cursor, RT 3x turbo, and B cancel
+  let padState = { buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+  run2.w.navigator.getGamepads = () => [padState];
+  padState.buttons[15] = { pressed: true, value: 1 }; // D-Pad Right
+  run2.t.gamepad.poll(100);
+  assert.equal(run2.w.document.body.dataset.inputMode, 'gamepad', 'Input mode switches to gamepad');
+  assert.equal(run2.el('gamepadHint').hidden, false, 'Gamepad hint bar visible');
+
+  // RT hold enables 3x turbo during active OVERDRIVE chain
+  run2.t.state.busy = true;
+  padState.buttons[15] = { pressed: false, value: 0 };
+  padState.buttons[7] = { pressed: true, value: 1 }; // RT
+  run2.t.gamepad.poll(150);
+  assert.equal(run2.t.gamepad.isTurboActive(), true, 'RT activates gamepad turbo');
+  assert.ok(run2.t.playbackTempo() >= 3, 'playbackTempo multiplies by 3x under RT turbo');
+  padState.buttons[7] = { pressed: false, value: 0 };
+  run2.t.gamepad.poll(200);
+  assert.equal(run2.t.gamepad.isTurboActive(), false, 'Releasing RT disables turbo');
+
+  // B cancels armed tool
+  run2.t.state.busy = false;
+  run2.t.state.activeTool = 'blast';
+  padState.buttons[1] = { pressed: true, value: 1 }; // B
+  run2.t.gamepad.poll(250);
+  assert.equal(run2.t.state.activeTool, null, 'B button cancels armed tool');
+
+  console.log('PASS: Phase 3B adaptive BGM layers & volume persistence, 5 area themes, and mock Gamepad D-pad/RT/B controls');
 }

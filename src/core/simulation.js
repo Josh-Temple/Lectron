@@ -241,7 +241,9 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
   state.chainCount++;
   if (state.chainCount > state.maxChainStage) state.maxChainStage = state.chainCount;
   if (state.chainCount > state.maxChainRun) state.maxChainRun = state.chainCount;
-  state.shake = Math.min(8, state.shake + (directTap ? 4 : 2.2));
+  const chainBoost = state.chainCount >= 60 ? 3.5 : state.chainCount >= 30 ? 2.4 : state.chainCount >= 15 ? 1.5 : 0;
+  state.shake = Math.min(10, state.shake + (directTap ? 4 : 2.2) + chainBoost);
+  if (state.chainCount === 20 || state.chainCount === 40 || state.chainCount === 60) { state.edgePulse = 1; state.edgePulseColor = '#ff2e7e'; }
 
   const pColor = drop.type === 'golden' ? '#ffb020' : drop.type === 'prism' ? '#c084fc' : drop.type === 'cross' ? '#ff4d94' : (game.mode === 'overdrive' ? '#ff9e2c' : '#ff4d94');
   spawnRing(game, cx, cy, pColor, cellSz * (directTap ? 1.35 : 1.05));
@@ -1012,4 +1014,5 @@ export function tickVisuals(game, dt) {
     if (f.life <= 0) game.floaters.splice(i, 1);
   }
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 22);
+  if (state.edgePulse > 0) state.edgePulse = Math.max(0, state.edgePulse - dt * 2.4);
 }

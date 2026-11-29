@@ -28,6 +28,10 @@
     7. **ロック締結・ショップ購入**：初弾タップ時の2段機械ラッチ音、ショップ購入・装備切替の精密クリック
     8. **共鳴放電アーク**：OVERDRIVE無限アップグレード追撃時の軽量高域スパーク音（専用スロットル付き）
   - 大連鎖時の音割れ防止として、マスター段に `DynamicsCompressorNode` と同時発音数上限（最大14ボイス）・イベント別短時間スロットルを備える。
+  - **Wave連動アダプティブBGM（`src/audio/bgm.js` / Web Audio完全合成）**：
+    - `synth.js` の単一 `AudioContext` およびマスター `DynamicsCompressorNode` を共有し、専用バス（`bgmFilter` ローパス → `bgmGain` → マスターコンプレッサー）経由で出力する（同時発音上限6ボイス、16ステップ・100msルックアヘッド）。
+    - **4層アダプティブ構成**（Aマイナー／Cメジャー・ペンタトニック）：Layer 1（Quantum Drone/Pad：常時、タイトル・ショップ時は550Hzローパス）、Layer 2（Pulse Bass：戦闘時、TACTICAL 106 BPM / OVERDRIVE 120 BPM）、Layer 3（Excitation Arp：OVERDRIVE Wave 2+・TACTICAL Stage 7+/異常盤面・8連鎖+）、Layer 4（Overdrive/Boss Percussion：ボス戦・OVERDRIVE Wave 4+・25連鎖+、Wave昇格でBPM最大+12%）。
+    - `document.visibilityState === 'hidden'` 時は安全にフェードアウト＆スケジューラ一時停止。設定モーダルに **BGM音量（既定55%）**・**SE音量（既定85%）** スライダーを備え、`lectron.preferences.v1:<pathname>` に保存する（ミュートと完全連動）。
 - **Canvas軽量化ルール**：
   - モバイル60fps維持のため、描画ループ内での `ctx.shadowBlur` 使用および毎フレームの `createRadialGradient` 生成を禁止とする。
   - 起動時にオフスクリーンCanvasで64×64の電子雲スプライトを色別事前ベイク（`CLOUD_SPRITES`）し、`ctx.drawImage`＋加算合成（`lighter`）で描画する。
@@ -241,6 +245,9 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - スマホ・狭幅（960px未満または高さ580px未満）では現行の `max-width: 480px` 縦レイアウトと非遮蔽ハーフシートを完全維持する。
   - ワイド画面では `#app` を `max-width: 1360px` の3カラム CSS Grid（上部フル幅 `.top-bar`／左カラム 290〜320px：HUD・異常ヘッダー・ステータス・ツールバー／中央カラム `1fr`：最大680pxの正方形盤面および横3列TACTICALルートカード／右カラム 300〜340px：`#loadoutSheet` 常設パネル）へ拡張する。
   - ワイド画面のショップモーダルは `max-width: 820px` の2〜3列グリッドで一覧性を高める。
+- **エリア別配色テーマ（`AREA_THEMES` in `src/data/config.js`）＆軽量演出強化**：
+  - `area = Math.floor((stage - 1) / 3)` に応じて5種の低彩度ダークテーマ（`quantum_lab` / `cryo_vault` / `plasma_core` / `void_rift` / `solar_singularity`）を巡回切替し、`body[data-theme]` とCSS変数（`--board-floor`, `--board-grid-line`, `--area-accent`）およびCanvas盤面描画へ反映する。
+  - 段階的画面シェイク（`state.shake` 最大10pxクランプ）および20連鎖・Wave昇格・ボス撃破時の盤面エッジパルス（`state.edgePulse`：半透明二重 `strokeRect`、`shadowBlur` 不使用）を備え、`reducedMotion()` 有効時は完全停止する。
 - **超高スコア指数表記の統一（`formatScore`）**：
   - DOM非依存の純粋関数 `formatScore(n)`（`src/core/state.js`）で統一フォーマットを提供する。非有限値は `'0'`、`Math.abs(n) >= 1e9` は `n.toExponential(2).replace('e+', 'e')`（例：`1.00e9`, `2.96e28`）、`1e9` 未満は `Math.round(n).toLocaleString('en-US')`。
   - OVERDRIVEのHUDスコア・目標スコア・BESTツールチップ・リザルト画面・戦績コピー文・タイトル画面BEST表示すべてに適用する。
@@ -293,6 +300,10 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 
 ## 7. アクセシビリティ・開発時検証
 
-- キーボード：盤面へのフォーカス、矢印、Enter/Space、Escape。選択セルの行列・残耐久・種別を読み上げ用テキストに反映（選択中言語で読み上げ）。数字表示と演出軽減は任意。端末の reduced-motion 指定も尊重する。通常時の電子雲デザインを維持する。
+- キーボード：盤面へのフォーカス、矢印、Enter/Space、Escape。
+- **ゲームパッド（Standard Gamepad Layout / Steam Deck対応・`src/ui/gamepad.js`）**：
+  - `requestAnimationFrame` から毎フレームポーリング（`navigator.getGamepads` 未実装環境では安全にノーオペ）。デッドゾーン `0.35`、長押しリピート初回 `280ms` / 以降 `110ms`。
+  - D-Pad／左スティックで盤面カーソルまたはモーダル内フォーカス移動、Aで励起／決定、Bでツール解除／閉じる、Xでツール切替／ショップリロール／戦績コピー、Yでロードアウト開閉、LB/RBでツール前後・モード切替、RT長押しでOVERDRIVE 3倍速ターボ、Startで設定、Selectでヘルプ。入力検知時に `body[data-input-mode="gamepad"]` を設定し、下部ボタンガイドバー（`#gamepadHint`）を表示する（ポインタ操作で `'pointer'` へ復帰）。
+選択セルの行列・残耐久・種別を読み上げ用テキストに反映（選択中言語で読み上げ）。数字表示と演出軽減は任意。端末の reduced-motion 指定も尊重する。通常時の電子雲デザインを維持する。
 - ショップ抽選は Fisher-Yates 法。外部由来文字列（将来のランキング名など）は innerHTML に補間せず textContent 等を使う。現行の内部定数によるテンプレートは維持する。
 - 開発・ビルド・検証（Node.js 22）：`npm install` 後、`npm run dev` でローカル起動、`npm run build` / `npm run preview` でプロダクションビルドとプレビュー、`npm test` で `tests/smoke.mjs` と `tests/boot.mjs` を一括実行する。`tests/smoke.mjs` は `src/data/`・`src/i18n/` を直接インポートして入力検証・目標式・無限アップグレード上限・シャッフル・デバッグ境界・`src/i18n/`/`src/data/`/`src/core/` のDOM非依存・循環参照なし・`shadowBlur` 不使用・`ja`/`en` キーとプレースホルダー完全一致・`src/data/`/`src/core/`/`src/ui/` のハードコード日本語残存なし・`vite build` 成果物を検査する。`tests/boot.mjs` は `src/main.js` をモックDOM上で起動し、言語切替とオートセーブ非破壊・公式/カスタム/DEV隔離と記録保護・旧セーブ互換・両モード操作・PR #8無限アップグレード・TACTICAL異常/ボス/祝福/深層を実行検証する。ブラウザ実機確認とは別に扱う。タッチは指を離した時に確定し、複数指・移動・pointercancel では取り消す。

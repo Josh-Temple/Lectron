@@ -1622,3 +1622,47 @@ body.reduce-motion .title-emblem {
     gap: 8px;
   }
 }
+
+
+/* ===== Phase 3B: Volume Controls, Cutin Polish & Gamepad Hint ===== */
+.pref-vol-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+.pref-vol-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--cyan);
+}
+#cutin {
+  letter-spacing: 0.14em;
+  text-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(7, 9, 14, 0.92) 0px,
+    rgba(7, 9, 14, 0.92) 2px,
+    rgba(18, 26, 42, 0.92) 2px,
+    rgba(18, 26, 42, 0.92) 4px
+  );
+}
+.gamepad-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: rgba(10, 16, 27, 0.94);
+  border: 1px solid var(--cyan);
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 5px 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+.gamepad-hint[hidden] {
+  display: none;
+}

@@ -1,3 +1,4 @@
+import { getAreaTheme } from '../data/config.js';
 import { hasRelic } from '../core/state.js';
 import { CLOUD_SAMPLES, getCloudHex, getCloudKey, stampCloud } from './sprites.js';
 
@@ -40,9 +41,10 @@ export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, c
   const quiet = reducedMotion();
   const tSec = quiet ? 0 : ts * 0.001;
 
-  // 1. Recessed Dark Accelerator Cell Floor
-  ctx.fillStyle = isOvd ? '#100916' : '#0a101b';
-  ctx.strokeStyle = isOvd ? 'rgba(255, 65, 130, 0.22)' : 'rgba(65, 92, 135, 0.32)';
+  // 1. Recessed Dark Accelerator Cell Floor (Area Theme)
+  const theme = getAreaTheme(state.stage);
+  ctx.fillStyle = theme.boardFloor;
+  ctx.strokeStyle = theme.gridLine;
   ctx.lineWidth = 1;
   const pad = size >= 8 ? 1.5 : 2.2;
   const radCorner = size >= 8 ? 4 : 6;
@@ -82,6 +84,19 @@ export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, c
     ctx.moveTo(0, boardPx - m); ctx.lineTo(m, boardPx);
     ctx.moveTo(boardPx - m, boardPx); ctx.lineTo(boardPx, boardPx - m);
     ctx.stroke();
+  }
+
+  // Lightweight Edge Pulse (20+ chain / wave / boss)
+  if (!quiet && state.edgePulse > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(0.85, state.edgePulse * 0.7);
+    ctx.strokeStyle = state.edgePulseColor || theme.accent;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(2, 2, boardPx - 4, boardPx - 4);
+    ctx.globalAlpha = Math.min(0.45, state.edgePulse * 0.35);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(7, 7, boardPx - 14, boardPx - 14);
+    ctx.restore();
   }
 
   // Mirror shield / reflect edge glow
@@ -381,7 +396,7 @@ export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, c
     }
     ctx.textBaseline = 'alphabetic';
   }
-  if (doc.activeElement === canvas) {
+  if ((doc.activeElement === canvas || doc.body?.dataset?.inputMode === 'gamepad')) {
     clampKeyboardCell();
     ctx.strokeStyle = '#07090e'; ctx.lineWidth = 5;
     ctx.strokeRect(keyboardCell.c * cs + 4, keyboardCell.r * cs + 4, cs - 8, cs - 8);

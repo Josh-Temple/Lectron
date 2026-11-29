@@ -15,6 +15,7 @@ export function createInput({
   const keyboardCell = { r: 0, c: 0 };
   let pointerTap = null;
   let turboHold = null;
+  let gamepadTurbo = false;
 
   function nowMs() {
     return (win.performance || globalThis.performance).now();
@@ -40,7 +41,7 @@ export function createInput({
 
   function playbackTempo() {
     if (game.mode !== 'overdrive' || !game.state.busy) return 1;
-    const manual = turboHold && nowMs() >= turboHold.readyAt ? 3 : 1;
+    const manual = (gamepadTurbo || (turboHold && nowMs() >= turboHold.readyAt)) ? 3 : 1;
     return waveTempo(1 + game.state.refillsThisTap) * manual;
   }
 
@@ -85,6 +86,7 @@ export function createInput({
       if (turboHold) e.preventDefault();
     });
     canvas.addEventListener('pointerdown', e => {
+      if (doc.body?.dataset) doc.body.dataset.inputMode = 'pointer';
       if (!e.isPrimary || e.button !== 0) {
         clearPointers();
         return;
@@ -154,6 +156,7 @@ export function createInput({
     clampKeyboardCell,
     describeKeyboardCell,
     playbackTempo,
+    setGamepadTurbo: active => { gamepadTurbo = Boolean(active); },
     clearPointers,
     cancelArmedTool,
     bindEvents

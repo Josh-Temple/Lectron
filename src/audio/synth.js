@@ -5,6 +5,7 @@ export function createAudioSys({ win = globalThis, onPulseChassis = () => {}, rn
     comp: null,
     noiseBuf: null,
     muted: false,
+    sfxVolume: 85,
     maxVoices: 14,
     voiceEnds: [],
     lastAt: {},
@@ -15,7 +16,7 @@ export function createAudioSys({ win = globalThis, onPulseChassis = () => {}, rn
         try {
           this.ctx = new AudioCtx();
           this.master = this.ctx.createGain();
-          this.master.gain.value = 0.84;
+          this.master.gain.value = (this.sfxVolume / 100) * 0.92;
           if (typeof this.ctx.createDynamicsCompressor === 'function') {
             this.comp = this.ctx.createDynamicsCompressor();
             this.comp.threshold.value = -14;
@@ -50,6 +51,11 @@ export function createAudioSys({ win = globalThis, onPulseChassis = () => {}, rn
       if (minGap > 0 && now - (this.lastAt[tag] ?? -9) < minGap) return null;
       this.lastAt[tag] = now;
       return { ctx: this.ctx, out: this.master || this.ctx.destination, now };
+    },
+    setSfxVolume(v) {
+      const n = Number(v);
+      this.sfxVolume = Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 85;
+      if (this.master) this.master.gain.value = (this.sfxVolume / 100) * 0.92;
     },
     track(endAt) {
       this.voiceEnds.push(endAt);

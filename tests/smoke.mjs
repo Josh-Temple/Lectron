@@ -1,3 +1,4 @@
+import { AREA_THEMES, getAreaTheme } from '../src/data/config.js';
 import { formatScore } from '../src/core/state.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -73,6 +74,20 @@ assert.equal(formatScore(1e9), '1.00e9');
 assert.equal(formatScore(2.9579955157015765e28), '2.96e28');
 assert.equal(formatScore(NaN), '0');
 assert.equal(formatScore(Infinity), '0');
+
+
+// 1c. AREA_THEMES & getAreaTheme cycling (Phase 3B)
+assert.equal(AREA_THEMES.length, 5);
+assert.equal(getAreaTheme(1).id, 'quantum_lab');
+assert.equal(getAreaTheme(4).id, 'cryo_vault');
+assert.equal(getAreaTheme(7).id, 'plasma_core');
+assert.equal(getAreaTheme(10).id, 'void_rift');
+assert.equal(getAreaTheme(13).id, 'solar_singularity');
+assert.equal(getAreaTheme(16).id, 'quantum_lab');
+for (const th of AREA_THEMES) {
+  assert.ok(/^#[0-9a-f]{6}$/i.test(th.boardFloor), 'Invalid boardFloor hex');
+  assert.ok(/^#[0-9a-f]{6}$/i.test(th.accent), 'Invalid accent hex');
+}
 
 // 2. OVERDRIVE target formula (90 cases + late scaling + cap)
 for (const curve of [2, 4.5, 8]) {
