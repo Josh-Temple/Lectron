@@ -88,6 +88,7 @@ export function createInitialState() {
     firstPulsePending: true,
     wave2Preview: null,
     wave2Done: false,
+    freezeTurnCount: 0,
     shake: 0,
     hitstop: 0,
     hitstopCd: 0,
@@ -403,6 +404,7 @@ export function saveRunState(game, phase = 'stage') {
       pushUsed: state.pushUsed,
       mirrorShieldActive: state.mirrorShieldActive,
       wave2Done: state.wave2Done,
+      freezeTurnCount: state.freezeTurnCount,
       startBest: state.startBest,
       inv: {
         tactical: {
@@ -535,6 +537,7 @@ export function restoreRunState(game, deps) {
     state.pushUsed = !!saved.pushUsed;
     state.mirrorShieldActive = !!saved.mirrorShieldActive;
     state.wave2Done = !!saved.wave2Done;
+    state.freezeTurnCount = Math.max(0, Math.floor(Number(saved.freezeTurnCount) || 0));
     state.startBest = saved.startBest ? sanitizeRecordEntry(saved.startBest) : { ...game.records[game.mode] };
     state.tappedThisStage = false;
     state.busy = false;

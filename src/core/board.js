@@ -10,7 +10,7 @@ import {
   hasRelic,
   prob
 } from './state.js';
-import { tacticalTraits } from './tactical.js';
+import { isTacticalFreezeBoss, tacticalTraits } from './tactical.js';
 
 export function createEmptyBoard(game, size) {
   game.grid = Array.from({ length: size }, () => Array(size).fill(null));
@@ -94,6 +94,10 @@ export function settleTacticalAnomalies(game) {
     }
   }
   if (game.state.spentPulseThisTurn && traits.includes('freeze')) {
+    if (isTacticalFreezeBoss(game)) {
+      game.state.freezeTurnCount++;
+      if (game.state.freezeTurnCount % 2 !== 0) return;
+    }
     const drop = game.grid.flat().find(cell => cell && !cell.frozen);
     if (drop) {
       drop.frozen = true;
