@@ -103,6 +103,7 @@ export function startStage(game, newRun = false, opts = {}) {
   state.swapFirst = null;
   state.pendingRefill = false;
   state.stageCleared = false;
+  state.freezeTurnCount = 0;
   state.hitstop = 0;
   state.hitstopCd = 0;
   game.droplets = [];
@@ -828,15 +829,16 @@ export function activateCell(game, r, c) {
 }
 
 export function stepChain(game, dt, simDt) {
-  const { state, grid, bumpers, droplets } = game;
+  const { state } = game;
   if (state.pendingRefill) {
     state.refillTimer -= dt;
     if (state.refillTimer <= 0) triggerEscalationRefill(game);
   }
 
-  const cellSz = game.boardPx / state.gridSize;
-  for (let i = droplets.length - 1; i >= 0; i--) {
-    const d = droplets[i];
+  for (let i = game.droplets.length - 1; i >= 0; i--) {
+    const d = game.droplets[i];
+    if (!d) continue;
+    const cellSz = game.boardPx / state.gridSize;
     const travel = Number.isFinite(d.rangeLeft) ? Math.hypot(d.vx, d.vy) * simDt : 0;
     const fraction = travel > d.rangeLeft ? d.rangeLeft / travel : 1;
     d.x += d.vx * simDt * fraction;
@@ -862,7 +864,7 @@ export function stepChain(game, dt, simDt) {
         d.lastCell = '';
         hitEdge = true;
         spawnParticles(game, d.x, d.y, '#ffb020', 5);
-      } else { droplets.splice(i, 1); continue; }
+      } else { game.droplets.splice(i, 1); continue; }
     }
     if (d.y < 4 || d.y > game.boardPx - 4) {
       if (d.bouncesLeft > 0 || state.edgeReflectLeft > 0) {
@@ -881,13 +883,13 @@ export function stepChain(game, dt, simDt) {
         d.lastCell = '';
         hitEdge = true;
         spawnParticles(game, d.x, d.y, '#ffb020', 5);
-      } else { droplets.splice(i, 1); continue; }
+      } else { game.droplets.splice(i, 1); continue; }
     }
     if (hitEdge) {
       game.hooks.audio('reflect', false);
-      if (!expired && game.mode === 'overdrive' && hasRelic(game, 'split_bounce') && game.rng() < prob(game, 0.40) && droplets.length < MAX_DROPLETS) {
+      if (!expired && game.mode === 'overdrive' && hasRelic(game, 'split_bounce') && game.rng() < prob(game, 0.40) && game.droplets.length < MAX_DROPLETS) {
         game.hooks.relicProc('split_bounce');
-        droplets.push({
+        game.droplets.push({
           x: d.x, y: d.y,
           vx: d.vx * 0.85 - d.vy * 0.4,
           vy: d.vy * 0.85 + d.vx * 0.4,
@@ -902,13 +904,13 @@ export function stepChain(game, dt, simDt) {
     if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) continue;
     const key = r + ',' + c;
     if (key === d.lastCell) {
-      if (expired) droplets.splice(i, 1);
+      if (expired) game.droplets.splice(i, 1);
       continue;
     }
 
-    if (bumpers[r][c]) {
+    if (game.bumpers[r]?.[c]) {
       d.lastCell = key;
-      const b = bumpers[r][c];
+      const b = game.bumpers[r][c];
       const ovx = d.vx, ovy = d.vy;
       if (b === '/') { d.vx = -ovy; d.vy = -ovx; }
       else { d.vx = ovy; d.vy = ovx; }
@@ -918,19 +920,19 @@ export function stepChain(game, dt, simDt) {
       if (hasRelic(game, 'reflection_singularity')) d.reflections++;
       spawnRing(game, bx, by, '#00e5ff', cellSz * 0.6);
       spawnParticles(game, bx, by, '#00e5ff', 6);
-      if (expired) droplets.splice(i, 1);
+      if (expired) game.droplets.splice(i, 1);
       continue;
     }
 
-    if (grid[r][c]) {
+    if (game.grid[r]?.[c]) {
       d.lastCell = key;
       if (d.reflections) game.hooks.relicProc('reflection_singularity');
       d.passedObstacle = false;
       splitOnHit(game, r, c, d);
       hitCell(game, r, c, d.vx, d.vy, d.bounced, false, d.reflections, 0, d);
-      if ((!d.pierce && !d.passedObstacle) || expired) droplets.splice(i, 1);
+      if ((!d.pierce && !d.passedObstacle) || expired) game.droplets.splice(i, 1);
     } else if (expired) {
-      droplets.splice(i, 1);
+      game.droplets.splice(i, 1);
     } else if (hasRelic(game, 'vacuum_bridge')) {
       d.lastCell = key;
       d.bridge++;
@@ -938,22 +940,23 @@ export function stepChain(game, dt, simDt) {
   }
 
   // Overdrive Cross Burst (up to 4 per Wave)
-  if (game.mode === 'overdrive' && hasRelic(game, 'cross_burst') && state.crossBurstCount < 4 && droplets.length >= 2) {
-    outer: for (let i = 0; i < droplets.length; i++) {
-      for (let j = i + 1; j < droplets.length; j++) {
-        if (Math.hypot(droplets[i].x - droplets[j].x, droplets[i].y - droplets[j].y) < 10) {
-          const cr = Math.floor(droplets[i].y / cellSz);
-          const cc = Math.floor(droplets[i].x / cellSz);
+  if (game.mode === 'overdrive' && hasRelic(game, 'cross_burst') && state.crossBurstCount < 4 && game.droplets.length >= 2) {
+    const cellSz = game.boardPx / state.gridSize;
+    outer: for (let i = 0; i < game.droplets.length; i++) {
+      for (let j = i + 1; j < game.droplets.length; j++) {
+        if (Math.hypot(game.droplets[i].x - game.droplets[j].x, game.droplets[i].y - game.droplets[j].y) < 10) {
+          const cr = Math.floor(game.droplets[i].y / cellSz);
+          const cc = Math.floor(game.droplets[i].x / cellSz);
           state.crossBurstCount++;
           game.hooks.relicProc('cross_burst');
           triggerHitstop(game, 24);
           game.hooks.audio('pop', state.chainCount + 2, true, false);
-          spawnRing(game, droplets[i].x, droplets[i].y, '#a78bfa', cellSz * 1.4);
-          addFloater(game, droplets[i].x, droplets[i].y, game.hooks.t('floater.cross'), '#f472b6', 13);
+          spawnRing(game, game.droplets[i].x, game.droplets[i].y, '#a78bfa', cellSz * 1.4);
+          addFloater(game, game.droplets[i].x, game.droplets[i].y, game.hooks.t('floater.cross'), '#f472b6', 13);
           for (let dr = -1; dr <= 1; dr++) {
             for (let dc = -1; dc <= 1; dc++) {
               const nr = cr + dr, nc = cc + dc;
-              if (nr >= 0 && nr < state.gridSize && nc >= 0 && nc < state.gridSize && grid[nr][nc]) {
+              if (nr >= 0 && nr < state.gridSize && nc >= 0 && nc < state.gridSize && game.grid[nr]?.[nc]) {
                 hitCell(game, nr, nc, 0, 0, false, false);
               }
             }
@@ -964,16 +967,16 @@ export function stepChain(game, dt, simDt) {
     }
   }
 
-  if (state.busy && droplets.length === 0 && !state.pendingRefill) {
+  if (state.busy && game.droplets.length === 0 && !state.pendingRefill) {
     finishTurn(game);
   }
 }
 
 export function tickVisuals(game, dt) {
-  const { state, grid, rings, arcs, particles, floaters } = game;
+  const { state } = game;
   for (let r = 0; r < state.gridSize; r++) {
     for (let c = 0; c < state.gridSize; c++) {
-      const d = grid[r][c];
+      const d = game.grid[r]?.[c];
       if (!d) continue;
       if (d.scale < 1) d.scale = Math.min(1, d.scale + dt * 6);
       if (d.pulse > 0) d.pulse = Math.max(0, d.pulse - dt * 5);
@@ -985,28 +988,28 @@ export function tickVisuals(game, dt) {
       }
     }
   }
-  for (let i = rings.length - 1; i >= 0; i--) {
-    const rg = rings[i];
+  for (let i = game.rings.length - 1; i >= 0; i--) {
+    const rg = game.rings[i];
     rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 13);
     rg.life -= dt * 3.0;
-    if (rg.life <= 0) rings.splice(i, 1);
+    if (rg.life <= 0) game.rings.splice(i, 1);
   }
-  for (let i = arcs.length - 1; i >= 0; i--) {
-    arcs[i].life -= dt * 5.5;
-    if (arcs[i].life <= 0) arcs.splice(i, 1);
+  for (let i = game.arcs.length - 1; i >= 0; i--) {
+    game.arcs[i].life -= dt * 5.5;
+    if (game.arcs[i].life <= 0) game.arcs.splice(i, 1);
   }
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
+  for (let i = game.particles.length - 1; i >= 0; i--) {
+    const p = game.particles[i];
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.life -= dt * 2.4;
-    if (p.life <= 0) particles.splice(i, 1);
+    if (p.life <= 0) game.particles.splice(i, 1);
   }
-  for (let i = floaters.length - 1; i >= 0; i--) {
-    const f = floaters[i];
+  for (let i = game.floaters.length - 1; i >= 0; i--) {
+    const f = game.floaters[i];
     f.y += f.vy * dt;
     f.life -= dt * 1.25;
-    if (f.life <= 0) floaters.splice(i, 1);
+    if (f.life <= 0) game.floaters.splice(i, 1);
   }
   if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 22);
 }

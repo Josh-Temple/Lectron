@@ -41,6 +41,8 @@ export default {
   'hud.customBadge': 'CUSTOM',
   'hud.devBadge': 'DEV',
   'hud.customDevBadge': 'CUSTOM · DEV',
+  'hud.freezeIn2': '❄ Freeze in 2',
+  'hud.freezeNext': '❄ Freezes Next',
   'hud.mirrorOn': '◈ Mirror Wall',
   'hud.recycleProgress': 'Recycle {cur}/{need}',
   'hud.recycleMax': 'Recycle MAX',
@@ -330,6 +332,7 @@ export default {
   // TACTICAL Anomalies, Bosses, Blessings
   'anomaly.freeze.name': 'Absolute Zero',
   'anomaly.freeze.rule': 'Over half the atoms start frozen. Refreezes 1 cell after each pulse.',
+  'anomaly.freezeBossRule': 'Over half the atoms start frozen. Refreezes 1 cell every 2 pulses.',
   'anomaly.armor.name': 'Heavy Shelter',
   'anomaly.armor.rule': 'A center or edge row is lined with directional shields.',
   'anomaly.mirror.name': 'Mirror Labyrinth',

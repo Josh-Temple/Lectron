@@ -1069,3 +1069,98 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: Phase 2B i18n auto-detect, live ja<->en switching, Custom Rules isolation, DEV record protection, and legacy migration');
 }
+
+// Hotfix regression tests:
+// 1. OVERDRIVE full playable flow (TACTICAL->OVERDRIVE, tap -> chain -> Wave 2/3/5 board expansion refill -> clear -> shop -> upgrade -> next stage)
+{
+  const ovdFlow = launch();
+  ovdFlow.w.switchMode('overdrive');
+  assert.equal(ovdFlow.t.getMode(), 'overdrive');
+  assert.equal(ovdFlow.t.state.stage, 1);
+  // Make all 6x6 cells critical so a single tap triggers chain + Wave 2/3 board expansion inside stepChain/loop
+  const g1 = ovdFlow.t.getGrid();
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) g1[r][c] = ovdFlow.t.makeDrop(3, 4);
+  ovdFlow.t.activateCell(2, 2);
+  // Simulate frames through Wave 1 clear -> pendingRefill -> Wave 2 -> Wave 3 (6x6 -> 7x7) without throwing
+  let ts = 16;
+  for (let i = 0; i < 400 && (ovdFlow.t.state.busy || ovdFlow.t.state.pendingRefill); i++) {
+    ovdFlow.t.loop(ts);
+    ts += 16;
+  }
+  assert.equal(ovdFlow.t.state.busy, false, 'OVERDRIVE chain must finish cleanly without crashing');
+  assert.ok(ovdFlow.t.state.score >= ovdFlow.t.state.targetScore, 'Stage 1 target score reached');
+  assert.equal(ovdFlow.t.state.stageCleared, true);
+  // Explicitly verify stepChain handles 6x6 -> 7x7 refill transition with flying droplets near bottom/right edge
+  const expandTest = launch();
+  expandTest.w.switchMode('overdrive');
+  expandTest.t.state.wave = 2;
+  expandTest.t.state.gridSize = 6;
+  expandTest.t.state.pendingRefill = true;
+  expandTest.t.state.refillTimer = 0.01;
+  expandTest.t.state.busy = true;
+  expandTest.t.spawnDroplet(5, 2, 1, 0, { pierce: true, bouncesLeft: 1 });
+  expandTest.t.getDroplets()[0].y = expandTest.t.game.boardPx - 10;
+  expandTest.t.stepChain(0.02, 0.02);
+  assert.equal(expandTest.t.state.wave, 3);
+  assert.equal(expandTest.t.state.gridSize, 7);
+  assert.equal(expandTest.t.getGrid().length, 7);
+
+  // Open shop, buy infinite upgrade, advance to Stage 2
+  ovdFlow.t.openShop(4, 0, 0);
+  assert.ok(ovdFlow.el('shopOverlay').classList.contains('open'));
+  assert.equal(ovdFlow.t.buyOverdriveUpgrade('pre_charge'), true);
+  assert.equal(ovdFlow.t.state.inv.overdrive.upgrades.pre_charge, 1);
+  ovdFlow.w.nextStageFromShop();
+  assert.equal(ovdFlow.t.state.stage, 2);
+  assert.equal(ovdFlow.t.state.stageCleared, false);
+  assert.equal(ovdFlow.t.state.busy, false);
+
+  // 2. TACTICAL Freeze Boss: refreezes every 2 pulse-spending taps + HUD countdown preview (ja & en)
+  const fBoss = scenario('boss');
+  assert.equal(fBoss.t.state.freezeTurnCount, 0);
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ あと2手'));
+  fBoss.w.setLanguage('en');
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ Freeze in 2'));
+  fBoss.w.setLanguage('ja');
+  assert.ok(fBoss.el('tacBoardMeta').textContent.includes('2タップ終了ごと'));
+
+  const countFrozen = run => run.t.getGrid().flat().filter(d => d && d.frozen).length;
+  // Ensure at least 3 unfrozen cells exist for 4-tap verification
+  const unfrozen = fBoss.t.getGrid().flat().filter(d => d && !d.frozen);
+  assert.ok(unfrozen.length >= 3);
+  const f0 = countFrozen(fBoss);
+
+  // Tap 1: NO refreeze, countdown switches to "次で凍結"
+  fBoss.t.state.spentPulseThisTurn = true;
+  fBoss.t.finishTurn();
+  assert.equal(fBoss.t.state.freezeTurnCount, 1);
+  assert.equal(countFrozen(fBoss), f0, '1st tap on Freeze Boss must NOT refreeze');
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ 次で凍結'));
+  fBoss.w.setLanguage('en');
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ Freezes Next'));
+  fBoss.w.setLanguage('ja');
+
+  // Tap 2: refreezes 1 cell, countdown resets to "あと2手"
+  fBoss.t.state.spentPulseThisTurn = true;
+  fBoss.t.finishTurn();
+  assert.equal(fBoss.t.state.freezeTurnCount, 2);
+  assert.equal(countFrozen(fBoss), f0 + 1, '2nd tap on Freeze Boss MUST refreeze 1 cell');
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ あと2手'));
+
+  // Tap 3: NO refreeze; Tap 4: refreezes 1 cell
+  fBoss.t.state.spentPulseThisTurn = true;
+  fBoss.t.finishTurn();
+  assert.equal(countFrozen(fBoss), f0 + 1, '3rd tap must NOT refreeze');
+  fBoss.t.state.spentPulseThisTurn = true;
+  fBoss.t.finishTurn();
+  assert.equal(countFrozen(fBoss), f0 + 2, '4th tap MUST refreeze 1 cell');
+
+  // Verify autosave preserves freezeTurnCount
+  fBoss.t.state.freezeTurnCount = 1;
+  fBoss.t.saveRunState('stage');
+  const fBossResumed = launch({ saved: fBoss.saved });
+  assert.equal(fBossResumed.t.state.freezeTurnCount, 1);
+  assert.ok(fBossResumed.el('stageBadgeWrap').innerHTML.includes('❄ 次で凍結'));
+
+  console.log('PASS: Hotfix OVERDRIVE 6x6->7x7 refill transition & end-to-end flow + TACTICAL Freeze Boss 2-tap cadence & HUD countdown');
+}

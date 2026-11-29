@@ -72,6 +72,11 @@ export function tacticalTraits(game) {
   return Object.hasOwn(TACTICAL_ANOMALIES, id) ? [id] : [];
 }
 
+export function isTacticalFreezeBoss(game) {
+  return game.mode === 'tactical' && game.tacticalRoute?.phase === 'stage' &&
+    game.tacticalRoute.active === 'boss' && tacticalTraits(game).includes('freeze');
+}
+
 export function tacticalCard(game, id) {
   const t = game.hooks.t;
   if (id === 'boss') {

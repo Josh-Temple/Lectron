@@ -1296,3 +1296,23 @@ body.reduce-motion .pulse-beat, body.reduce-motion .relic-slot.proc { transform:
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Hotfix: TACTICAL Freeze Boss countdown chips */
+.tag-chip.freeze-safe {
+  background: rgba(0, 229, 255, 0.14);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  font-weight: 800;
+}
+.tag-chip.freeze-warn {
+  background: rgba(255, 46, 126, 0.18);
+  border-color: var(--pink);
+  color: #ff85b3;
+  font-weight: 800;
+}
+#stageBadgeWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}

@@ -41,6 +41,8 @@ export default {
   'hud.customBadge': 'CUSTOM',
   'hud.devBadge': 'DEV',
   'hud.customDevBadge': 'CUSTOM · DEV',
+  'hud.freezeIn2': '❄ あと2手',
+  'hud.freezeNext': '❄ 次で凍結',
   'hud.mirrorOn': '◈ ミラー壁ON',
   'hud.recycleProgress': '還流 {cur}/{need}',
   'hud.recycleMax': '還流 MAX',
@@ -330,6 +332,7 @@ export default {
   // TACTICAL Anomalies, Bosses, Blessings
   'anomaly.freeze.name': '絶対零度の静寂',
   'anomaly.freeze.rule': '初期配置の半数以上が氷殻。タップ終了ごとに1セル再凍結。',
+  'anomaly.freezeBossRule': '初期配置の半数以上が氷殻。2タップ終了ごとに1セル再凍結。',
   'anomaly.armor.name': '重装シェルター',
   'anomaly.armor.rule': '中央または外周に、向きが揃った方向装甲の壁。',
   'anomaly.mirror.name': '鏡面迷宮',

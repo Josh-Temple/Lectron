@@ -13,6 +13,7 @@ import {
 } from '../core/state.js';
 import {
   chooseTacticalBlessing,
+  isTacticalFreezeBoss,
   labBenchRelic,
   labRareAvailable,
   resolveTacticalEvent,
@@ -260,6 +261,11 @@ export function createHud({
 
     const badgeWrap = doc.getElementById('stageBadgeWrap');
     if (isTac) {
+      const chips = [];
+      if (isTacticalFreezeBoss(game)) {
+        const nextFreeze = state.freezeTurnCount % 2 === 1;
+        chips.push(`<span class="tag-chip ${nextFreeze ? 'freeze-warn' : 'freeze-safe'}">${t(nextFreeze ? 'hud.freezeNext' : 'hud.freezeIn2')}</span>`);
+      }
       const unlocks = [];
       if (state.stage >= 3) unlocks.push(t('hud.unlockDiag'));
       if (state.stage >= 5) unlocks.push(t('hud.unlockBumper'));
@@ -267,7 +273,8 @@ export function createHud({
       if (state.stage >= 9) unlocks.push(t('hud.unlockArmor'));
       if (state.stage >= 11) unlocks.push(t('hud.unlockW2'));
       if (state.stage >= 13) unlocks.push(t('hud.unlockLv5'));
-      badgeWrap.innerHTML = unlocks.length ? `<span class="tag-chip">${unlocks.join('·')}</span>` : '';
+      if (unlocks.length) chips.push(`<span class="tag-chip">${unlocks.join('·')}</span>`);
+      badgeWrap.innerHTML = chips.join('');
     } else {
       badgeWrap.innerHTML = state.bossMod
         ? `<span class="tag-chip boss">${t('hud.bossTag', { name: t(`boss.${state.bossMod.id}.name`) })}</span>`
@@ -484,7 +491,8 @@ export function createHud({
       renderLoadout();
     } else {
       const card = route ? tacticalCard(game, route.active) : null;
-      const rules = tacticalTraits(game).map(id => t(`anomaly.${id}.rule`));
+      const isFreezeBoss = isTacticalFreezeBoss(game);
+      const rules = tacticalTraits(game).map(id => t(isFreezeBoss && id === 'freeze' ? 'anomaly.freezeBossRule' : `anomaly.${id}.rule`));
       if (card) doc.getElementById('tacBoardMeta').textContent =
         `${card.icon} ${card.name} · ${rules.length ? rules.join(' / ') : card.rule}`;
       resizeCanvas();
