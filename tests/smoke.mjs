@@ -1,3 +1,4 @@
+import { QUANTUM_CORES, normalizeCoreId } from '../src/data/cores.js';
 import { AREA_THEMES, getAreaTheme } from '../src/data/config.js';
 import { formatScore } from '../src/core/state.js';
 import assert from 'node:assert/strict';
@@ -87,6 +88,17 @@ assert.equal(getAreaTheme(16).id, 'quantum_lab');
 for (const th of AREA_THEMES) {
   assert.ok(/^#[0-9a-f]{6}$/i.test(th.boardFloor), 'Invalid boardFloor hex');
   assert.ok(/^#[0-9a-f]{6}$/i.test(th.accent), 'Invalid accent hex');
+}
+
+
+// 1d. QUANTUM_CORES integrity (Phase 4A)
+assert.equal(QUANTUM_CORES.length, 8);
+assert.equal(normalizeCoreId('mirror'), 'mirror');
+assert.equal(normalizeCoreId('unknown_core'), 'standard');
+for (const c of QUANTUM_CORES) {
+  assert.ok(DICTS.ja[`core.${c.id}.name`] && DICTS.en[`core.${c.id}.name`], `Missing i18n name for core ${c.id}`);
+  assert.ok(DICTS.ja[`core.${c.id}.desc`] && DICTS.en[`core.${c.id}.desc`], `Missing i18n desc for core ${c.id}`);
+  assert.ok(DICTS.ja[`core.${c.id}.unlock`] && DICTS.en[`core.${c.id}.unlock`], `Missing i18n unlock for core ${c.id}`);
 }
 
 // 2. OVERDRIVE target formula (90 cases + late scaling + cap)

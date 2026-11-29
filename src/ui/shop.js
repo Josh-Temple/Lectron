@@ -153,6 +153,7 @@ export function createShop({
   function openShop(baseReward = 0, tapBonus = 0, interest = 0) {
     const { state } = game;
     state.rerollCost = 2;
+    if (state.coreId === 'broker') state.rerollCost = 0;
     state.shopBaseReward = baseReward;
     state.shopTapBonus = tapBonus;
     state.shopInterest = interest;

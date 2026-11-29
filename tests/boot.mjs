@@ -1288,3 +1288,69 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: Phase 3B adaptive BGM layers & volume persistence, 5 area themes, and mock Gamepad D-pad/RT/B controls');
 }
+
+
+// Phase 4A: 8 Quantum Cores, Meta Save & Official-Only Unlocks, and Codex Modal
+{
+  const saved = new Map();
+  const r1 = launch({ saved, navLang: 'ja-JP' });
+  assert.deepEqual(r1.t.meta().unlockedCores, ['standard'], 'Only standard core unlocked initially');
+
+  // Custom run must NOT unlock cores or pollute meta stats
+  r1.t.startStage(true, { custom: true });
+  r1.t.state.isCustomRun = true;
+  for (let i = 0; i < 110; i++) r1.t.onBeamReflection();
+  assert.equal(r1.t.meta().stats.totalReflections, 0, 'Custom run does not increment meta reflections');
+  assert.ok(!r1.t.meta().unlockedCores.includes('mirror'), 'Custom run does not unlock Mirror Core');
+
+  // Official run unlocks Mirror Core at 100 reflections
+  r1.w.startModeFromTitle('overdrive');
+  for (let i = 0; i < 100; i++) r1.t.onBeamReflection();
+  assert.ok(r1.t.meta().unlockedCores.includes('mirror'), 'Official run unlocks Mirror Core at 100 reflections');
+
+  // Verify Mirror Core starting loadout & coins across reload
+  const r2 = launch({ saved, navLang: 'ja-JP' });
+  assert.ok(r2.t.meta().unlockedCores.includes('mirror'), 'Unlocked core persists in lectron.meta.v1');
+  r2.w.selectTitleCore('mirror');
+  r2.w.startModeFromTitle('overdrive');
+  assert.equal(r2.t.state.coreId, 'mirror');
+  assert.equal(r2.t.state.coins, 3, 'Mirror Core starts with 3 coins (-1)');
+  assert.ok(r2.t.state.inv.overdrive.equipped.includes('wall_reflect'), 'Mirror Core starts with wall_reflect');
+  assert.ok(r2.t.state.inv.overdrive.tools.includes('mirror'), 'Mirror Core starts with mirror tool');
+
+  // Verify Broker Core starting coins & free first shop reroll
+  r2.t.meta().unlockedCores.push('broker', 'modular', 'glass');
+  r2.w.selectTitleCore('broker');
+  r2.w.startModeFromTitle('overdrive');
+  assert.equal(r2.t.state.coins, 10, 'Broker Core starts with 10 coins');
+  r2.t.openShop(3, 0, 0);
+  assert.equal(r2.t.state.rerollCost, 0, 'Broker Core first reroll is free (0 GOLD)');
+
+  // Verify Modular Chassis +2 slots & +20% relic markup
+  r2.w.selectTitleCore('modular');
+  r2.w.startModeFromTitle('overdrive');
+  assert.equal(r2.t.shopPrice({ kind: 'relic', item: { cost: 10 } }), 12, 'Modular Core applies +20% relic markup');
+
+  // Verify Glass Core fixed 3 pulses in OVERDRIVE
+  r2.w.selectTitleCore('glass');
+  r2.w.startModeFromTitle('overdrive');
+  assert.equal(r2.t.state.taps, 3, 'Glass Core starts with 3 pulses in OVERDRIVE');
+
+  // Official Game Over records run history & Codex modal renders all 4 tabs
+  r2.t.state.runScore = 12345;
+  r2.t.state.maxChainRun = 18;
+  r2.t.onGameOver();
+  assert.equal(r2.t.meta().stats.totalRuns, 1, 'Official run recorded in meta stats');
+  assert.equal(r2.t.meta().recentRuns.length, 1, 'Recent run logged');
+  r2.w.openCodex('relics');
+  assert.ok(r2.el('codexOverlay').classList.contains('open'), 'Codex modal opens');
+  assert.ok(r2.el('codexBody').innerHTML.includes('codex-grid'), 'Codex relics tab renders');
+  r2.w.setCodexTab('threats');
+  assert.ok(r2.el('codexBody').innerHTML.includes('codex-grid'), 'Codex threats tab renders');
+  r2.w.setCodexTab('cores');
+  assert.ok(r2.el('codexBody').innerHTML.includes('codex-bar'), 'Codex cores tab renders progress bars');
+  r2.w.setCodexTab('stats');
+  assert.ok(r2.el('codexBody').innerHTML.includes('12,345'), 'Codex stats tab renders recent run');
+
+  console.log('PASS: Phase 4A 8 Quantum Cores, official-only unlocks & meta persistence, core loadouts, and 4-tab Codex modal');
+}

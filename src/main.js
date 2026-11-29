@@ -52,6 +52,7 @@ import {
   tickVisuals,
   triggerEscalationRefill
 } from './core/simulation.js';
+import { loadMeta } from './core/meta.js';
 import { createAudioSys } from './audio/synth.js';
 import { createAdaptiveBgm } from './audio/bgm.js';
 import { bakeCloudSprites } from './render/sprites.js';
@@ -189,6 +190,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
       modals.renderResultModal();
     }
     modals.renderTitleScreen();
+    if (doc.getElementById('codexOverlay')?.classList.contains('open')) modals.renderCodex();
     gamepad?.updateHintBar();
     if (doc.activeElement === canvas) input.describeKeyboardCell();
   }
@@ -449,6 +451,9 @@ export function bootApp(win = globalThis.window, opts = {}) {
     toggleMute: modals.toggleMute,
     setLanguage: modals.setLanguage,
     openHelp: modals.openHelp,
+    openCodex: modals.openCodex,
+    setCodexTab: modals.setCodexTab,
+    selectTitleCore: modals.selectTitleCore,
     closeModal: modals.closeModal,
     openTuning: modals.openTuning,
     openCustomRules: modals.openCustomRules,
@@ -475,6 +480,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   // Boot sequence
   loadPreferences(game);
   loadRecords(game);
+  loadMeta(game);
   for (const [, min, max, step, id, labelKey] of Object.values(TUNING_SCHEMA)) {
     const inputEl = doc.getElementById(id);
     inputEl.min = min;
@@ -545,6 +551,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
     customTuning: game.customTuning,
     preferences: game.preferences,
     records: game.records,
+    meta: () => game.meta,
+    openCodex: modals.openCodex,
+    setCodexTab: modals.setCodexTab,
+    selectTitleCore: modals.selectTitleCore,
     AudioSys: audio,
     bgm,
     gamepad,

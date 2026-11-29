@@ -1,3 +1,7 @@
+import { BOSS_MODS, TACTICAL_ANOMALIES, TACTICAL_BOSSES } from '../data/anomalies.js';
+import { OVERDRIVE_RELICS, TACTICAL_RELICS, relicIcon } from '../data/relics.js';
+import { CORE_MAP, QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
+import { isCoreUnlocked, recordRunFinished } from '../core/meta.js';
 import {
   TUNING_SCHEMA,
   calcOverdriveTarget,
@@ -36,6 +40,7 @@ export function createModals({
   onLanguageChanged
 }) {
   const t = (key, params) => i18n.t(key, params);
+  let codexTab = 'relics';
 
   function syncPreferencesUI() {
     doc.getElementById('prefNumbers').checked = game.preferences.numbers;
@@ -317,6 +322,143 @@ export function createModals({
         ovdEl.textContent = t('title.bestNone');
       }
     }
+
+    const coreList = doc.getElementById('titleCoreList');
+    const coreDesc = doc.getElementById('titleCoreDesc');
+    if (coreList) {
+      if (!isCoreUnlocked(game, game.selectedCoreId)) game.selectedCoreId = 'standard';
+      coreList.innerHTML = '';
+      for (const core of QUANTUM_CORES) {
+        const unlocked = isCoreUnlocked(game, core.id);
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'core-chip' + (game.selectedCoreId === core.id ? ' selected' : '') + (!unlocked ? ' locked' : '');
+        btn.disabled = !unlocked;
+        btn.textContent = `${core.icon} ${t(`core.${core.id}.name`)}`;
+        btn.onclick = () => selectTitleCore(core.id);
+        coreList.appendChild(btn);
+      }
+    }
+    if (coreDesc) {
+      const sel = normalizeCoreId(game.selectedCoreId);
+      coreDesc.textContent = `${CORE_MAP[sel].icon} ${t(`core.${sel}.name`)} — ${t(`core.${sel}.desc`)}`;
+    }
+  }
+
+  function selectTitleCore(id) {
+    const norm = normalizeCoreId(id);
+    if (!isCoreUnlocked(game, norm)) return;
+    game.selectedCoreId = norm;
+    audio.mechClick('equip');
+    renderTitleScreen();
+  }
+
+  function renderCodex() {
+    const body = doc.getElementById('codexBody');
+    if (!body || !game.meta) return;
+    const allRelics = [...TACTICAL_RELICS, ...OVERDRIVE_RELICS];
+    const foundRelics = allRelics.filter(r => game.meta.discoveredRelics[r.id]).length;
+    const anomalyEntries = Object.entries(TACTICAL_ANOMALIES).map(([id, cfg]) => ({ id, icon: cfg.icon }));
+    const allThreats = [...anomalyEntries.map(a => a.id), ...TACTICAL_BOSSES.map(b => `tac_${b.id}`), ...BOSS_MODS.map(b => b.id)];
+    const foundThreats = game.meta.seenAnomalies.length + game.meta.seenBosses.length;
+    const foundCores = game.meta.unlockedCores.length;
+
+    const tabs = [
+      ['codexTabRelics', 'relics', t('codex.tabRelics', { found: foundRelics, total: allRelics.length })],
+      ['codexTabThreats', 'threats', t('codex.tabThreats', { found: foundThreats, total: allThreats.length })],
+      ['codexTabCores', 'cores', t('codex.tabCores', { found: foundCores, total: QUANTUM_CORES.length })],
+      ['codexTabStats', 'stats', t('codex.tabStats')]
+    ];
+    for (const [elId, tabId, label] of tabs) {
+      const el = doc.getElementById(elId);
+      if (el) {
+        el.textContent = label;
+        el.classList.toggle('active-lang', codexTab === tabId);
+      }
+    }
+
+    if (codexTab === 'relics') {
+      const renderGroup = (titleKey, list) => `<div class="sec-lbl">${t(titleKey)}</div><div class="codex-grid">` + list.map(r => {
+        const rec = game.meta.discoveredRelics[r.id];
+        if (!rec) {
+          return `<div class="codex-card locked"><div class="codex-name">? ${t('codex.unknown')}</div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
+        }
+        return `<div class="codex-card"><div class="codex-name">${relicIcon(r.id)} ${t(`relic.${r.id}.name`)}</div><div class="codex-desc">${t(`relic.${r.id}.desc`)}</div><div class="codex-meta">${t('codex.relicMeta', { count: rec.count, stage: rec.maxStage })}</div></div>`;
+      }).join('') + '</div>';
+      body.innerHTML = renderGroup('codex.secTacRelics', TACTICAL_RELICS) + renderGroup('codex.secOvdRelics', OVERDRIVE_RELICS);
+    } else if (codexTab === 'threats') {
+      const anomHtml = `<div class="sec-lbl">${t('codex.secAnomalies')}</div><div class="codex-grid">` + anomalyEntries.map(a => {
+        const seen = game.meta.seenAnomalies.includes(a.id);
+        return seen
+          ? `<div class="codex-card"><div class="codex-name">${a.icon} ${t(`anomaly.${a.id}.name`)}</div><div class="codex-desc">${t(`anomaly.${a.id}.rule`)}</div></div>`
+          : `<div class="codex-card locked"><div class="codex-name">? ${t('codex.unknown')}</div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
+      }).join('') + '</div>';
+      const bossEntries = [
+        ...TACTICAL_BOSSES.map(b => ({
+          id: `tac_${b.id}`,
+          name: b.traits.map(tr => t(`anomaly.${tr}.name`)).join(t('route.bossTraitsJoin')),
+          desc: b.traits.map(tr => t(`anomaly.${tr}.rule`)).join(' / '),
+          icon: '☠'
+        })),
+        ...BOSS_MODS.map(b => ({
+          id: b.id,
+          name: t(`boss.${b.id}.name`),
+          desc: t(`boss.${b.id}.desc`),
+          icon: '⚡'
+        }))
+      ];
+      const bossHtml = `<div class="sec-lbl">${t('codex.secBosses')}</div><div class="codex-grid">` + bossEntries.map(b => {
+        const seen = game.meta.seenBosses.includes(b.id);
+        return seen
+          ? `<div class="codex-card"><div class="codex-name">${b.icon} ${b.name}</div><div class="codex-desc">${b.desc}</div></div>`
+          : `<div class="codex-card locked"><div class="codex-name">? ${t('codex.unknown')}</div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
+      }).join('') + '</div>';
+      body.innerHTML = anomHtml + bossHtml;
+    } else if (codexTab === 'cores') {
+      body.innerHTML = `<div class="codex-grid">` + QUANTUM_CORES.map(c => {
+        const unlocked = isCoreUnlocked(game, c.id);
+        const prog = c.progress(game.meta);
+        const pct = Math.min(100, Math.round((prog.current / Math.max(1, prog.target)) * 100));
+        return `<div class="codex-card${unlocked ? '' : ' locked'}">` +
+          `<div class="codex-name">${c.icon} ${t(`core.${c.id}.name`)}</div>` +
+          `<div class="codex-desc">${t(`core.${c.id}.desc`)}</div>` +
+          `<div class="codex-meta">${t(`core.${c.id}.unlock`)} · ${unlocked ? t('codex.unlocked') : t('codex.locked', { cur: prog.current, tgt: prog.target })}</div>` +
+          `<div class="codex-bar"><div class="codex-bar-fill" style="width:${pct}%"></div></div>` +
+        `</div>`;
+      }).join('') + `</div>`;
+    } else {
+      const st = game.meta.stats;
+      const statsHtml = `<div class="res-stats">` +
+        `<div class="res-row"><span>${t('codex.statRuns')}</span><span>${st.totalRuns}</span></div>` +
+        `<div class="res-row"><span>${t('codex.statIon')}</span><span>${formatScore(st.totalIonizations)}</span></div>` +
+        `<div class="res-row"><span>${t('codex.statRefl')}</span><span>${formatScore(st.totalReflections)}</span></div>` +
+        `<div class="res-row"><span>${t('codex.statMaxChain')}</span><span>${st.maxChain}</span></div>` +
+        `<div class="res-row"><span>${t('codex.statMaxGold')}</span><span>${st.maxGold}</span></div>` +
+        `<div class="res-row"><span>${t('codex.statMaxRelics')}</span><span>${st.maxRelicsInRun}</span></div>` +
+      `</div>`;
+      const recentHtml = `<div class="sec-lbl" style="margin-top:8px;">${t('codex.recentTitle')}</div>` + (
+        game.meta.recentRuns.length
+          ? `<div class="codex-recent">` + game.meta.recentRuns.map(r => {
+              const core = CORE_MAP[normalizeCoreId(r.coreId)];
+              return `<div class="codex-recent-row"><span>${core.icon} ${r.mode.toUpperCase()} · S${r.stage}</span><span>${formatScore(r.score)} / ${r.chain}ch</span></div>`;
+            }).join('') + `</div>`
+          : `<div class="codex-desc">${t('codex.recentEmpty')}</div>`
+      );
+      body.innerHTML = statsHtml + recentHtml;
+    }
+  }
+
+  function openCodex(tab = codexTab) {
+    codexTab = tab || 'relics';
+    audio.mechClick('equip');
+    renderCodex();
+    doc.getElementById('codexOverlay')?.classList.add('open');
+  }
+
+  function setCodexTab(tab) {
+    codexTab = tab;
+    audio.mechClick('equip');
+    renderCodex();
   }
 
   function renderResultModal() {
@@ -371,6 +513,7 @@ export function createModals({
       unrankedBanner +
       `<div class="res-stats">` +
         `<div class="res-row"><span>${t('result.rowMode')}</span><span class="res-val-wrap">${game.mode.toUpperCase()}${tag ? ` <span class="tag-chip custom-badge">${tag}</span>` : ''}</span></div>` +
+        `<div class="res-row"><span>${t('result.rowCore')}</span><span class="res-val-wrap">${CORE_MAP[normalizeCoreId(state.coreId)].icon} ${t(`core.${normalizeCoreId(state.coreId)}.name`)}</span></div>` +
         `<div class="res-row"><span>${t('result.rowStage')}</span><span class="res-val-wrap">${isNewStage ? badge : ''}<span>${stageDisp}</span></span></div>` +
         `<div class="res-row"><span>${t('result.rowScore')}</span><span class="res-val-wrap">${isNewScore ? badge : ''}<span>${formatScore(state.runScore)}</span></span></div>` +
         `<div class="res-row"><span>${t('result.rowChain')}</span><span class="res-val-wrap">${isNewChain ? badge : ''}<span>${state.maxChainRun}</span></span></div>` +
@@ -385,6 +528,7 @@ export function createModals({
     clearRunSave(game);
     audio.chime(false);
     commitBestRecords(game);
+    recordRunFinished(game);
     updateUI();
     renderResultModal();
     doc.getElementById('resultOverlay').classList.add('open');
@@ -479,6 +623,10 @@ export function createModals({
     exportTuneJson,
     importTuneJson,
     renderTitleScreen,
+    selectTitleCore,
+    openCodex,
+    setCodexTab,
+    renderCodex,
     renderResultModal,
     onGameOver,
     copyRunShare,

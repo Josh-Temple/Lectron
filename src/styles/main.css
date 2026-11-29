@@ -1666,3 +1666,120 @@ body.reduce-motion .title-emblem {
 .gamepad-hint[hidden] {
   display: none;
 }
+
+
+/* ===== Phase 4A: Quantum Core Selector & Codex Modal ===== */
+.title-core-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.title-core-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.core-chip {
+  background: var(--surface2);
+  color: var(--ink2);
+  border: 1px solid var(--hair-bright);
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+.core-chip.selected {
+  border-color: var(--cyan);
+  color: var(--ink);
+  background: rgba(0, 229, 255, 0.14);
+}
+.core-chip.locked {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.title-core-desc {
+  font-size: 11px;
+  color: var(--ink2);
+  background: rgba(10, 16, 27, 0.72);
+  border-left: 2px solid var(--cyan);
+  padding: 6px 8px;
+  line-height: 1.4;
+}
+.codex-modal {
+  max-width: 720px;
+}
+.codex-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.codex-body {
+  max-height: 58dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+.codex-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+@media (min-width: 560px) {
+  .codex-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.codex-card {
+  background: var(--surface2);
+  border: 1px solid var(--hair-bright);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.codex-card.locked {
+  opacity: 0.6;
+  border-style: dashed;
+}
+.codex-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.codex-desc {
+  font-size: 11px;
+  color: var(--ink2);
+  line-height: 1.4;
+}
+.codex-meta {
+  font-size: 10.5px;
+  color: var(--amber);
+  font-weight: 700;
+}
+.codex-bar {
+  height: 5px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  overflow: hidden;
+  margin-top: 2px;
+}
+.codex-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--emerald));
+}
+.codex-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.codex-recent-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  padding: 5px 8px;
+  background: var(--surface2);
+  border: 1px solid var(--hair);
+}

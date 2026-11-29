@@ -29,6 +29,15 @@ import {
   spawnRing,
   triggerHitstop
 } from './state.js';
+import { normalizeCoreId } from '../data/cores.js';
+import {
+  recordBossDefeated,
+  recordGoldSnapshot,
+  recordIonization,
+  recordReflection,
+  recordRelicDiscovery,
+  recordThreatSeen
+} from './meta.js';
 import {
   blessingRank,
   completeTacticalCard,
@@ -69,13 +78,43 @@ export function startStage(game, newRun = false, opts = {}) {
     state.reactorMult = 1;
     state.odEconomy = newOverdriveEconomy();
     state.runOver = false;
-    state.taps = game.mode === 'tactical' ? 10 : 5;
+    const cid = normalizeCoreId(opts?.coreId ?? game.selectedCoreId ?? state.coreId);
+    state.coreId = cid;
+    state.taps = game.mode === 'tactical' ? (cid === 'glass' ? 6 : cid === 'ionizer' ? 9 : 10) : 5;
+    state.maxTaps = cid === 'glass' ? 10 : 15;
+    state.coins = cid === 'broker' ? 10 : cid === 'mirror' ? 3 : 4;
     state.startBest = { ...game.records[game.mode] };
-    curInv(game).owned = [];
-    curInv(game).equipped = [];
-    curInv(game).tools = game.mode === 'tactical' ? ['swap'] : ['blast'];
-    curInv(game).mutations = { cross: 0, golden: 0, prism: 0 };
-    curInv(game).upgrades = defaultUpgrades();
+    const inv = curInv(game);
+    inv.owned = [];
+    inv.equipped = [];
+    inv.tools = game.mode === 'tactical' ? ['swap'] : ['blast'];
+    inv.mutations = { cross: 0, golden: 0, prism: 0 };
+    inv.upgrades = defaultUpgrades();
+    if (cid === 'mirror') {
+      const rid = game.mode === 'tactical' ? 'edge_reflect_2' : 'wall_reflect';
+      inv.owned.push(rid);
+      inv.equipped.push(rid);
+      inv.tools.push('mirror');
+      recordRelicDiscovery(game, rid);
+    } else if (cid === 'cryo') {
+      if (!inv.tools.includes('blast') || inv.tools.length < 3) inv.tools.push('blast');
+    } else if (cid === 'ionizer' && game.mode === 'overdrive') {
+      inv.upgrades.pre_charge = 1;
+    } else if (cid === 'chaos') {
+      const pool = game.mode === 'tactical'
+        ? ['overcharge_det', 'thaw_wave', 'armor_breaker']
+        : OVERDRIVE_RELICS.filter(r => r.rarity === 'rare').map(r => r.id);
+      if (pool.length) {
+        const rid = pool[Math.floor(game.rng() * pool.length)];
+        inv.owned.push(rid);
+        inv.equipped.push(rid);
+        recordRelicDiscovery(game, rid);
+      }
+      const toolIds = ['swap', 'blast', 'mirror'];
+      for (let i = 0; i < 2 && inv.tools.length < 3; i++) {
+        inv.tools.push(toolIds[Math.floor(game.rng() * toolIds.length)]);
+      }
+    }
   }
   const { tuning } = game;
   state.score = 0;
@@ -120,7 +159,7 @@ export function startStage(game, newRun = false, opts = {}) {
     if (state.bossMod?.id === 'onetap') state.waveMult = 2.0;
   } else {
     state.bossMod = null;
-    if (newRun) state.taps = 10;
+    if (newRun) state.taps = state.coreId === 'glass' ? 6 : state.coreId === 'ionizer' ? 9 : 10;
   }
 
   if (newRun && game.mode === 'tactical') {
@@ -129,6 +168,26 @@ export function startStage(game, newRun = false, opts = {}) {
     return;
   }
   populateGrid(game, false);
+  if (game.mode === 'tactical' && state.coreId === 'ionizer') {
+    const cands = [];
+    for (let r = 0; r < state.gridSize; r++) {
+      for (let c = 0; c < state.gridSize; c++) {
+        const d = game.grid[r]?.[c];
+        if (d && d.level < d.burstLv - 1) cands.push(d);
+      }
+    }
+    for (let i = 0; i < 2 && cands.length; i++) {
+      const idx = Math.floor(game.rng() * cands.length);
+      cands.splice(idx, 1)[0].level++;
+    }
+  }
+  if (game.mode === 'overdrive' && state.bossMod) recordThreatSeen(game, 'boss', state.bossMod.id);
+  if (game.mode === 'tactical') {
+    for (const tr of tacticalTraits(game)) recordThreatSeen(game, 'anomaly', tr);
+    if (game.tacticalRoute?.active === 'boss' && game.tacticalRoute.boss?.id) {
+      recordThreatSeen(game, 'boss', game.tacticalRoute.boss.id);
+    }
+  }
   game.hooks.syncTacticalScreen();
   if (tacticalTraits(game).length) game.hooks.flashAnomaly(game.hooks.t('anomaly.applied'));
   game.hooks.clampKeyboardCell();
@@ -239,6 +298,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
   grid[r][c] = null;
 
   state.chainCount++;
+  recordIonization(game, state.chainCount);
   if (state.chainCount > state.maxChainStage) state.maxChainStage = state.chainCount;
   if (state.chainCount > state.maxChainRun) state.maxChainRun = state.chainCount;
   const chainBoost = state.chainCount >= 60 ? 3.5 : state.chainCount >= 30 ? 2.4 : state.chainCount >= 15 ? 1.5 : 0;
@@ -543,6 +603,7 @@ export function sendThawShock(game, r, c) {
 }
 
 export function onBeamReflection(game) {
+  recordReflection(game);
   if (game.mode === 'overdrive' && hasRelic(game, 'midas_beam') && game.state.midasGold < 8 && game.rng() < prob(game, 0.15)) {
     game.state.midasGold++;
     awardGold(game, 'midas_beam', 1);
@@ -666,7 +727,17 @@ export function onStageClear(game) {
   if (game.mode === 'tactical') {
     const boss = game.tacticalRoute.active === 'boss';
     const normal = !boss && !tacticalTraits(game).length;
-    const reward = (boss ? 10 : normal ? 3 : 6) + 2 * blessingRank(game, 'clear');
+    const rawReward = (boss ? 10 : normal ? 3 : 6) + 2 * blessingRank(game, 'clear')
+      + (!boss && !normal && state.coreId === 'chaos' ? 2 : 0)
+      - (state.coreId === 'broker' ? 1 : 0);
+    const reward = Math.max(1, rawReward);
+    if (boss) {
+      const bossId = game.tacticalRoute?.boss?.id || '';
+      recordBossDefeated(game, {
+        isFreezeBoss: bossId === 'freeze_fortress' || tacticalTraits(game).includes('freeze'),
+        isArea3Plus: (game.tacticalRoute?.area || 1) >= 3
+      });
+    }
     state.coins += reward;
     if (normal) state.taps = Math.min(state.maxTaps, state.taps + 2);
     commitBestRecords(game);
@@ -678,7 +749,13 @@ export function onStageClear(game) {
     else completeTacticalCard(game);
     return;
   }
-  const baseReward = 4 + Math.min(2, Math.floor(state.stage / 3));
+  const baseReward = Math.max(1, 4 + Math.min(2, Math.floor(state.stage / 3)) - (state.coreId === 'broker' ? 1 : 0));
+  if (state.bossMod) {
+    recordBossDefeated(game, {
+      isFreezeBoss: state.bossMod.id === 'freeze',
+      isArea3Plus: state.stage >= 9
+    });
+  }
   const tapBonus = hasRelic(game, 'pulse_cashout') ? state.taps * 2 : 0;
   const interest = Math.min(hasRelic(game, 'compound_interest') ? 10 : 5, Math.floor(state.coins / 5));
   const economy = state.odEconomy;
