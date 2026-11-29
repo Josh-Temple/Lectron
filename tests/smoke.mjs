@@ -9,6 +9,7 @@ import {
   TUNING_SCHEMA,
   calcOverdriveTarget,
   defaultTuning,
+  isTuningCustom,
   shuffle,
   validateTuning
 } from '../src/data/config.js';
@@ -20,6 +21,7 @@ import {
   defaultUpgrades,
   formatUpgradeDelta
 } from '../src/data/upgrades.js';
+import { DICTS, createI18n, detectInitialLang } from '../src/i18n/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
@@ -35,6 +37,12 @@ function collectJsFiles(dir) {
   return out.sort();
 }
 
+function stripComments(code) {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
+}
+
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const allJsFiles = collectJsFiles(srcDir);
 const allSources = Object.fromEntries(allJsFiles.map(f => [path.relative(root, f), fs.readFileSync(f, 'utf8')]));
@@ -44,6 +52,8 @@ assert.deepEqual(defaultTuning(), {
   tacSlots: 4, odSlots: 6, odCurve: 4.5, probMult: 1,
   speedMult: 1, assistRate: 65, initBurstLv: 4, refillLvInc: 1
 });
+assert.equal(isTuningCustom(defaultTuning()), false);
+assert.equal(isTuningCustom({ ...defaultTuning(), odCurve: 5 }), true);
 const bad = validateTuning(JSON.parse('{"probMult":"oops","tacSlots":99,"odCurve":"4.7","assistRate":-1,"refillLvInc":null,"speedMult":true,"initBurstLv":[],"__proto__":{"x":1},"unknown":3}'));
 assert.deepEqual(bad.values, { tacSlots: 12, odCurve: 4.5, assistRate: 0 });
 assert.equal(bad.ignored.length, 6);
@@ -75,14 +85,17 @@ for (const curve of [2, 4.5, 8]) {
 assert.equal(OVERDRIVE_UPGRADE_MAX_LV, 99);
 assert.deepEqual(defaultUpgrades(), { pre_charge: 0, over_excite: 0, resonance_arc: 0, refill_surge: 0, pulse_recycle: 0 });
 assert.deepEqual(OVERDRIVE_UPGRADES.map(u => u.id), ['pre_charge', 'over_excite', 'resonance_arc', 'refill_surge', 'pulse_recycle']);
+const enI18n = createI18n('en');
 for (const u of OVERDRIVE_UPGRADES) {
   let prevCost = 0;
   for (let lv = 0; lv <= 50; lv++) {
     const cost = calcUpgradeCost(u.id, lv);
     assert.ok(Number.isSafeInteger(cost) && cost > prevCost, `${u.id} cost at lv ${lv}: ${cost} <= ${prevCost}`);
     prevCost = cost;
-    const delta = formatUpgradeDelta(u.id, lv, 1);
-    assert.ok(delta.includes(`Lv.${lv}`) && !delta.includes('NaN'));
+    const deltaJa = formatUpgradeDelta(u.id, lv, 1);
+    const deltaEn = formatUpgradeDelta(u.id, lv, 1, enI18n.t);
+    assert.ok(deltaJa.includes(`Lv.${lv}`) && !deltaJa.includes('NaN'));
+    assert.ok(deltaEn.includes(`Lv.${lv}`) && !deltaEn.includes('NaN'));
   }
 }
 assert.equal(calcUpgradeStats('pre_charge', 50).charges, 48);
@@ -97,7 +110,28 @@ assert.deepEqual(calcUpgradeStats('resonance_arc', 50), { threshold: 2, bolts: 4
 assert.equal(calcUpgradeStats('refill_surge', 50).pulses, 12);
 assert.deepEqual(calcUpgradeStats('pulse_recycle', 50), { req: 8, stageCap: 4, stepInc: 4, maxTaps: 10 });
 
-// 4. Fisher-Yates shuffle & HTML/UI invariants
+// 4. i18n dictionary 1:1 key parity, non-empty values, placeholder parity, fallback & detection
+const jaKeys = Object.keys(DICTS.ja).sort();
+const enKeys = Object.keys(DICTS.en).sort();
+assert.deepEqual(jaKeys, enKeys, 'ja.js and en.js must have identical key sets');
+assert.ok(jaKeys.length >= 200, `Expected comprehensive i18n dictionary, got ${jaKeys.length} keys`);
+const placeholdersOf = str => [...new Set([...str.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map(m => m[1]))].sort();
+for (const key of jaKeys) {
+  const jv = DICTS.ja[key];
+  const ev = DICTS.en[key];
+  assert.ok(typeof jv === 'string' && jv.trim().length > 0, `Empty ja value for ${key}`);
+  assert.ok(typeof ev === 'string' && ev.trim().length > 0, `Empty en value for ${key}`);
+  assert.deepEqual(placeholdersOf(jv), placeholdersOf(ev), `Placeholder mismatch for ${key}`);
+}
+assert.equal(detectInitialLang('ja'), 'ja');
+assert.equal(detectInitialLang('ja-JP'), 'ja');
+assert.equal(detectInitialLang('en-US'), 'en');
+assert.equal(detectInitialLang('zh-CN'), 'en');
+assert.equal(detectInitialLang(''), 'en');
+assert.equal(enI18n.t('missing.key.fallback'), 'missing.key.fallback');
+assert.equal(enI18n.t('shop.reroll', { cost: 4 }), '🎲 Reroll (4🪙)');
+
+// 5. Fisher-Yates shuffle & HTML/UI invariants
 const original = [1, 2, 3];
 assert.deepEqual(shuffle(original, () => 0), [2, 3, 1]);
 assert.deepEqual(original, [1, 2, 3]);
@@ -108,12 +142,13 @@ for (const key of Object.keys(TUNING_SCHEMA)) {
   assert.ok(html.includes('id="' + id + '"'));
 }
 
-// 5. Debug guards & gameplay static invariants
+// 6. Debug guards & gameplay static invariants
 const modalsSrc = allSources['src/ui/modals.js'];
 for (const fn of ['debugUnlockAll', 'debugAddCoins', 'debugSkipStage', 'regenCurrentStage']) {
   assert.ok(modalsSrc.includes(`function ${fn}() {\n    if (!debugEnabled) return;`), `Missing debug guard in ${fn}`);
 }
 assert.ok(html.includes('id="debugBench" hidden'));
+assert.ok(html.includes('id="customOverlay"'));
 assert.ok(allSources['src/main.js'].includes("get('debug') === '1'"));
 assert.equal(MAX_DROPLETS, 80);
 assert.ok(allSources['src/core/simulation.js'].includes('if (game.droplets.length >= MAX_DROPLETS) return;'));
@@ -128,20 +163,26 @@ assert.ok(
   allSources['src/ui/shop.js'].includes('state.rerollCost * 2')
 );
 
-// 6. Purity & architectural boundary checks
+// 7. Purity, hardcoded Japanese scan & shadowBlur checks
 const domForbidden = /\b(window|document|localStorage|sessionStorage|CanvasRenderingContext2D|HTMLCanvasElement|HTMLElement|AudioContext|webkitAudioContext|requestAnimationFrame)\b/;
+const japaneseRe = /[\u3040-\u30ff\u3400-\u9fff]/;
 for (const [rel, code] of Object.entries(allSources)) {
   assert.ok(!code.includes('sort(() => Math.random() - 0.5)'), `Bad shuffle in ${rel}`);
   assert.ok(!/\bshadowBlur\b/.test(code), `Forbidden shadowBlur in ${rel}`);
-  if (rel.startsWith('src/data/') || rel.startsWith('src/core/')) {
+  if (rel.startsWith('src/i18n/') || rel.startsWith('src/data/') || rel.startsWith('src/core/')) {
     const match = code.match(domForbidden);
     assert.equal(match, null, `DOM/Browser API "${match?.[0]}" found in pure module ${rel}`);
   }
+  if (rel.startsWith('src/data/') || rel.startsWith('src/core/') || rel.startsWith('src/ui/')) {
+    const stripped = stripComments(code);
+    const jpMatch = stripped.match(japaneseRe);
+    assert.equal(jpMatch, null, `Hardcoded Japanese "${jpMatch?.[0]}" found in ${rel}`);
+  }
 }
 
-// 7. Dependency direction & cycle detection (data -> core -> render/audio/ui -> main)
+// 8. Dependency direction & cycle detection (i18n/data -> core -> render/audio/ui -> main)
 const layerOf = rel => {
-  if (rel.startsWith('src/data/')) return 0;
+  if (rel.startsWith('src/i18n/') || rel.startsWith('src/data/')) return 0;
   if (rel.startsWith('src/core/')) return 1;
   if (rel.startsWith('src/render/') || rel.startsWith('src/audio/') || rel.startsWith('src/ui/')) return 2;
   if (rel === 'src/main.js') return 3;
@@ -171,7 +212,7 @@ function checkCycle(node) {
 }
 for (const node of graph.keys()) checkCycle(node);
 
-// 8. HTML & zero runtime dependencies checks
+// 9. HTML & zero runtime dependencies checks
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.equal(pkg.type, 'module');
 assert.equal(Object.keys(pkg.dependencies || {}).length, 0, 'Runtime dependencies must be zero');
@@ -180,7 +221,7 @@ assert.ok(html.includes('aria-live="polite"'));
 assert.equal((html.match(/<script(?:\s|>)/g) || []).length, 1);
 assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["']https?:/i.test(html));
 
-// 9. Vite production build verification
+// 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 assert.ok(buildOut.includes('built in'), 'Vite build did not complete');
 const distHtml = fs.readFileSync(path.join(root, 'dist', 'index.html'), 'utf8');
@@ -194,4 +235,4 @@ const builtCss = fs.readFileSync(path.join(root, 'dist', cssMatch[1]), 'utf8');
 assert.ok(builtJs.length > 1000 && !/\bshadowBlur\b/.test(builtJs), 'Built JS invalid or contains shadowBlur');
 assert.ok(builtCss.length > 1000, 'Built CSS invalid');
 
-console.log('PASS: tuning validation, target formula (90 cases), infinite upgrades (Lv.0-50 caps), shuffle, debug guards, DOM-free core/data, zero cycles, zero shadowBlur, and Vite build output');
+console.log(`PASS: tuning validation, target formula (90 cases), infinite upgrades (Lv.0-50 caps), i18n parity (${jaKeys.length} keys), zero hardcoded JP in data/core/ui, DOM-free pure layers, zero cycles, zero shadowBlur, and Vite build output`);

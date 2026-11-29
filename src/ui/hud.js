@@ -1,7 +1,6 @@
 import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
 import { relicIcon } from '../data/relics.js';
 import { calcUpgradeStats } from '../data/upgrades.js';
-import { TACTICAL_ANOMALIES, TACTICAL_BLESSINGS } from '../data/anomalies.js';
 import {
   countRemainingDrops,
   curInv,
@@ -29,6 +28,7 @@ export function createHud({
   win,
   canvas,
   audio,
+  t,
   reducedMotion,
   resizeCanvas,
   renderLoadout,
@@ -121,9 +121,9 @@ export function createHud({
         `<span class="${m.prism ? 'm-on' : ''}" style="${m.prism ? 'color:#c084fc' : ''}">△${m.prism}</span>`;
     }
     const barHtml = isOvd
-      ? `<div class="mut-bar-cell"><span>✕クロス</span><strong style="color:${m.cross ? '#ff7ab8' : 'var(--mute)'}">Lv.${m.cross} (+${m.cross * 12}%)</strong></div>` +
-        `<div class="mut-bar-cell"><span>◆黄金</span><strong style="color:${m.golden ? '#ffb020' : 'var(--mute)'}">Lv.${m.golden} (+${m.golden * 10}%)</strong></div>` +
-        `<div class="mut-bar-cell"><span>△プリズム</span><strong style="color:${m.prism ? '#c084fc' : 'var(--mute)'}">Lv.${m.prism} (+${m.prism * 8}%)</strong></div>`
+      ? `<div class="mut-bar-cell"><span>${t('hud.mutCrossLabel')}</span><strong style="color:${m.cross ? '#ff7ab8' : 'var(--mute)'}">Lv.${m.cross} (+${m.cross * 12}%)</strong></div>` +
+        `<div class="mut-bar-cell"><span>${t('hud.mutGoldenLabel')}</span><strong style="color:${m.golden ? '#ffb020' : 'var(--mute)'}">Lv.${m.golden} (+${m.golden * 10}%)</strong></div>` +
+        `<div class="mut-bar-cell"><span>${t('hud.mutPrismLabel')}</span><strong style="color:${m.prism ? '#c084fc' : 'var(--mute)'}">Lv.${m.prism} (+${m.prism * 8}%)</strong></div>`
       : '';
     for (const id of ['loadoutMutBar', 'shopMutBar']) {
       const el = doc.getElementById(id);
@@ -147,18 +147,18 @@ export function createHud({
     }
     pipsEl.innerHTML = pHtml;
     const notes = [];
-    if (state.mirrorShieldActive) notes.push('◈ ミラー壁ON');
+    if (state.mirrorShieldActive) notes.push(t('hud.mirrorOn'));
     const recLv = state.inv.overdrive.upgrades.pulse_recycle || 0;
     if (recLv > 0) {
       const recSt = calcUpgradeStats('pulse_recycle', recLv);
       if (state.recycleEarnedStage < recSt.stageCap) {
         const need = recSt.req + state.recycleEarnedStage * recSt.stepInc;
-        notes.push(`還流 ${state.recycleProgress}/${need}`);
+        notes.push(t('hud.recycleProgress', { cur: state.recycleProgress, need }));
       } else {
-        notes.push('還流 MAX');
+        notes.push(t('hud.recycleMax'));
       }
     } else if (state.snowballBonus) {
-      notes.push(`基礎点+${state.snowballBonus}`);
+      notes.push(t('hud.basePtsBonus', { val: state.snowballBonus }));
     }
     doc.getElementById('ovdTapNote').textContent = notes.join(' · ');
   }
@@ -182,7 +182,7 @@ export function createHud({
 
       const reqChain = hasRelic(game, 'chain_tax') ? 2 : 3;
       const curMod = state.chainCount % reqChain;
-      doc.getElementById('chainPipLbl').textContent = `${reqChain}連鎖で+1弾`;
+      doc.getElementById('chainPipLbl').textContent = t('hud.chainRecover', { req: reqChain });
       const pipEl = doc.getElementById('chainPips');
       let pipHtml = '';
       for (let i = 0; i < reqChain; i++) {
@@ -204,7 +204,9 @@ export function createHud({
       mc.style.borderColor = wc;
       doc.getElementById('valMult').style.color = wc;
       doc.getElementById('valMult').textContent = `×${state.waveMult >= 1e6 ? state.waveMult.toExponential(1) : state.waveMult}`;
-      doc.getElementById('valWaveSub').textContent = (state.bossMod && state.bossMod.id === 'onetap') ? `W${state.wave} · 2X` : `WAVE ${state.wave}`;
+      doc.getElementById('valWaveSub').textContent = (state.bossMod && state.bossMod.id === 'onetap')
+        ? t('hud.waveSub2x', { wave: state.wave })
+        : t('hud.waveSub', { wave: state.wave });
       renderOvdTapStatus();
     }
   }
@@ -219,32 +221,57 @@ export function createHud({
     const area = Math.floor((state.stage - 1) / 3) + 1;
     const sub = ((state.stage - 1) % 3) + 1;
     doc.getElementById('valStage').textContent = isTac
-      ? `STAGE ${String(state.stage).padStart(2, '0')}`
-      : `AREA ${area}-${sub}`;
-    doc.getElementById('subStage').textContent = `${state.gridSize}×${state.gridSize} · Lv.${state.burstLv}`;
+      ? t('hud.stageTac', { num: String(state.stage).padStart(2, '0') })
+      : t('hud.stageOvd', { area, sub });
+    doc.getElementById('subStage').textContent = t('hud.stageMeta', { size: state.gridSize, lv: state.burstLv });
 
     const best = game.records[game.mode];
     const hudBest = doc.getElementById('hudBest');
     if (best && best.stage > 0) {
       hudBest.hidden = false;
-      hudBest.textContent = `· BEST ${formatBestStage(game.mode, best.stage)}`;
-      hudBest.title = `自己ベスト (${game.mode.toUpperCase()}) — 到達: Stage ${best.stage} / 累計: ${best.score.toLocaleString()} / 最大連鎖: ${best.chain}`;
+      hudBest.textContent = t('hud.bestChip', { best: formatBestStage(game.mode, best.stage) });
+      hudBest.title = t('hud.bestTitle', {
+        mode: game.mode.toUpperCase(),
+        stage: best.stage,
+        score: best.score.toLocaleString(),
+        chain: best.chain
+      });
     } else {
       hudBest.hidden = true;
+    }
+
+    const runBadge = doc.getElementById('runModeBadge');
+    if (state.isCustomRun && state.isDebugUsed) {
+      runBadge.hidden = false;
+      runBadge.className = 'tag-chip dev-badge';
+      runBadge.textContent = t('hud.customDevBadge');
+    } else if (state.isDebugUsed) {
+      runBadge.hidden = false;
+      runBadge.className = 'tag-chip dev-badge';
+      runBadge.textContent = t('hud.devBadge');
+    } else if (state.isCustomRun) {
+      runBadge.hidden = false;
+      runBadge.className = 'tag-chip custom-badge';
+      runBadge.textContent = t('hud.customBadge');
+    } else {
+      runBadge.hidden = true;
+      runBadge.textContent = '';
     }
 
     const badgeWrap = doc.getElementById('stageBadgeWrap');
     if (isTac) {
       const unlocks = [];
-      if (state.stage >= 3) unlocks.push('斜め軌道');
-      if (state.stage >= 5) unlocks.push('偏向板');
-      if (state.stage >= 7) unlocks.push('凍結');
-      if (state.stage >= 9) unlocks.push('装甲');
-      if (state.stage >= 11) unlocks.push('2W');
-      if (state.stage >= 13) unlocks.push('Lv5');
+      if (state.stage >= 3) unlocks.push(t('hud.unlockDiag'));
+      if (state.stage >= 5) unlocks.push(t('hud.unlockBumper'));
+      if (state.stage >= 7) unlocks.push(t('hud.unlockFreeze'));
+      if (state.stage >= 9) unlocks.push(t('hud.unlockArmor'));
+      if (state.stage >= 11) unlocks.push(t('hud.unlockW2'));
+      if (state.stage >= 13) unlocks.push(t('hud.unlockLv5'));
       badgeWrap.innerHTML = unlocks.length ? `<span class="tag-chip">${unlocks.join('·')}</span>` : '';
     } else {
-      badgeWrap.innerHTML = state.bossMod ? `<span class="tag-chip boss">BOSS: ${state.bossMod.name}</span>` : '';
+      badgeWrap.innerHTML = state.bossMod
+        ? `<span class="tag-chip boss">${t('hud.bossTag', { name: t(`boss.${state.bossMod.id}.name`) })}</span>`
+        : '';
       renderOvdTapStatus();
     }
 
@@ -260,7 +287,7 @@ export function createHud({
     strip.className = 'status-strip';
     if (state.mirrorShieldActive) chassis.classList.add('mirror-on');
 
-    const legendHtml = `<span class="excite-legend" title="電子雲の励起準位（基底シアン → 臨界ピンク電離）">
+    const legendHtml = `<span class="excite-legend" title="${t('hud.legendTitle')}">
       <span class="leg-cloud" style="width:10px;height:10px;color:#00d8ff;"></span>
       <span class="leg-cloud" style="width:13px;height:13px;color:#00e58b;"></span>
       <span class="leg-cloud" style="width:16px;height:16px;color:#ff7a2b;"></span>
@@ -272,44 +299,46 @@ export function createHud({
       if (state.activeTool === 'blast') {
         strip.classList.add('aim-boom');
         chassis.classList.add('aim-boom');
-        bLeft.textContent = '✹ 強制電離させる原子をタップ（ここをタップで解除）';
+        bLeft.textContent = t('hud.bannerBlast');
       } else if (state.activeTool === 'swap') {
         chassis.classList.add('aim-swap');
-        bLeft.textContent = state.swapFirst ? '⇄ 入替先の2マス目をタップ（ここをタップで解除）' : '⇄ 入替える1マス目をタップ（ここをタップで解除）';
+        bLeft.textContent = state.swapFirst ? t('hud.bannerSwap2') : t('hud.bannerSwap1');
       } else if (state.activeTool === 'phase_shift') {
         chassis.classList.add('aim-swap');
-        bLeft.textContent = '🔄 軌道を十字↔斜め切替する原子をタップ（解除可）';
+        bLeft.textContent = t('hud.bannerPhaseShift');
       } else if (state.activeTool === 'push_one') {
         chassis.classList.add('aim-swap');
-        bLeft.textContent = state.swapFirst ? '👆 移動先の隣接空きマスをタップ（解除可）' : '👆 1マス移動させる原子をタップ（解除可）';
+        bLeft.textContent = state.swapFirst ? t('hud.bannerPush2') : t('hud.bannerPush1');
       }
-      bRight.textContent = 'CANCEL';
+      bRight.textContent = t('hud.cancel');
     } else if (isTac) {
-      bLeft.textContent = state.wave2Preview ? '四隅ブラケットは2Wave目の予告配置' : '電子雲を励起させ臨界から電離連鎖させろ';
+      bLeft.textContent = state.wave2Preview ? t('hud.bannerWave2') : t('hud.bannerDefault');
       bRight.innerHTML = legendHtml;
     } else {
       bLeft.textContent = (state.bossMod && state.bossMod.id === 'wind')
-        ? '左射撃封鎖 · 右方向2連射の偏西磁場'
-        : '全消しリフィルで盤面拡大＆高倍率電離連鎖';
-      bRight.innerHTML = state.chainCount > 0 ? `<span style="color:#ffb020;font-weight:900;">${state.chainCount} CHAIN</span>` : legendHtml;
+        ? t('hud.bannerWind')
+        : t('hud.bannerOvd');
+      bRight.innerHTML = state.chainCount > 0
+        ? `<span style="color:#ffb020;font-weight:900;">${t('hud.chainBadge', { count: state.chainCount })}</span>`
+        : legendHtml;
     }
 
     const tBar = doc.getElementById('toolBar');
     tBar.innerHTML = '';
     curInv(game).tools.forEach((tid, idx) => {
-      const t = TOOLS.find(x => x.id === tid);
-      if (!t) return;
+      const tool = TOOLS.find(x => x.id === tid);
+      if (!tool) return;
       const btn = doc.createElement('button');
       const armedCls = state.activeTool === tid ? (tid === 'blast' ? ' armed-boom' : ' armed-swap') : '';
       btn.className = 'tool-btn' + armedCls;
-      btn.textContent = `${t.icon} ${t.name}`;
+      btn.textContent = `${tool.icon} ${t(`tool.${tool.id}.name`)}`;
       btn.onclick = e => {
         if (state.busy) return;
         if (tid === 'mirror') {
           state.mirrorShieldActive = true;
           curInv(game).tools.splice(idx, 1);
           audio.reflect(true);
-          showCutin('◈ ミラーシールド展開！', '#00e5ff', 850);
+          showCutin(t('cutin.mirrorShield'), '#00e5ff', 850);
           updateUI();
           if (!state.tappedThisStage && shouldAutosaveStage(game)) saveRunState(game, 'stage');
         } else {
@@ -326,7 +355,7 @@ export function createHud({
     if (isTac && hasRelic(game, 'phase_shift')) {
       const btn = doc.createElement('button');
       btn.className = 'tool-btn skill-btn' + (state.activeTool === 'phase_shift' ? ' armed-swap' : '');
-      btn.textContent = '🔄 方向切替' + (state.phaseShiftUsed ? '(済)' : '');
+      btn.textContent = t('hud.skillPhaseShift') + (state.phaseShiftUsed ? t('hud.skillUsed') : '');
       btn.disabled = state.phaseShiftUsed;
       btn.onclick = e => {
         if (state.busy || state.phaseShiftUsed) return;
@@ -341,7 +370,7 @@ export function createHud({
     if (isTac && hasRelic(game, 'push_one')) {
       const btn = doc.createElement('button');
       btn.className = 'tool-btn skill-btn' + (state.activeTool === 'push_one' ? ' armed-swap' : '');
-      btn.textContent = '👆 1マス移動' + (state.pushUsed ? '(済)' : '');
+      btn.textContent = t('hud.skillPushOne') + (state.pushUsed ? t('hud.skillUsed') : '');
       btn.disabled = state.pushUsed;
       btn.onclick = e => {
         if (state.busy || state.pushUsed) return;
@@ -354,7 +383,7 @@ export function createHud({
       tBar.appendChild(btn);
     }
     if (tBar.children.length === 0) {
-      tBar.innerHTML = '<div class="tool-empty-note">所持ツールなし（ショップで購入可能）</div>';
+      tBar.innerHTML = `<div class="tool-empty-note">${t('hud.toolEmpty')}</div>`;
     }
 
     const inv = curInv(game);
@@ -365,16 +394,16 @@ export function createHud({
     const deck = doc.getElementById('relicDeck');
     deck.classList.toggle('unlocked', canSwap);
     doc.getElementById('lockLabel').textContent = canSwap
-      ? (isTac ? 'UNLOCKED · タップで装備入替' : 'UNLOCKED · 装備入替')
-      : (isTac ? 'LOCKED · 戦闘中（次面で入替可）' : 'LOCKED · 戦闘中');
-    doc.getElementById('slotSummary').textContent = `装備 ${inv.equipped.length}/${maxS} · 控え ${benchCount}`;
+      ? (isTac ? t('hud.lockUnlockedTac') : t('hud.lockUnlockedOvd'))
+      : (isTac ? t('hud.lockLockedTac') : t('hud.lockLockedOvd'));
+    doc.getElementById('slotSummary').textContent = t('hud.slotSummary', { eq: inv.equipped.length, max: maxS, bench: benchCount });
 
     const slotsEl = doc.getElementById('relicSlots');
     slotsEl.classList.toggle('compact', maxS >= 7);
     let sHtml = '';
     inv.equipped.forEach(id => {
       const r = cat.find(x => x.id === id);
-      const label = r ? (maxS >= 7 ? r.short : r.name) : id;
+      const label = r ? (maxS >= 7 ? t(`relic.${r.id}.short`) : t(`relic.${r.id}.name`)) : id;
       sHtml += `<div class="relic-slot" data-relic-id="${id}">${relicIcon(id)}<span>${label}</span></div>`;
     });
     const emptyCount = Math.max(0, Math.min(maxS - inv.equipped.length, maxS >= 7 ? 3 : maxS));
@@ -387,9 +416,14 @@ export function createHud({
   function renderTacticalRoute() {
     const { area, open, deck, phase, choices, blessings } = game.tacticalRoute;
     const header = doc.getElementById('routeMeta');
-    header.textContent = `${area <= 3 ? 'AREA ' + area : '深層 ' + (area - 3)} · 残カード ${open.length + deck.length} · BOSS: ${tacticalBoss(game).name}`;
-    const earned = Object.entries(blessings).map(([id, rank]) => TACTICAL_BLESSINGS[id].name + (rank > 1 ? ` ×${rank}` : ''));
-    doc.getElementById('routeBlessings').textContent = earned.length ? '祝福 · ' + earned.join(' / ') : '';
+    const zone = area <= 3 ? t('route.area', { area }) : t('route.depth', { depth: area - 3 });
+    header.textContent = t('route.meta', {
+      zone,
+      cards: open.length + deck.length,
+      boss: t(`tacBoss.${tacticalBoss(game).id}.name`)
+    });
+    const earned = Object.entries(blessings).map(([id, rank]) => t(`blessing.${id}.name`) + (rank > 1 ? ` ×${rank}` : ''));
+    doc.getElementById('routeBlessings').textContent = earned.length ? t('route.blessingsPrefix', { list: earned.join(' / ') }) : '';
     doc.getElementById('routeBlessings').hidden = !earned.length;
     const list = doc.getElementById('routeActions');
     list.innerHTML = '';
@@ -410,21 +444,20 @@ export function createHud({
         action(icon, name, rule, reward, () => selectTacticalCard(game, id));
       }
     } else if (phase === 'supply') {
-      action('⚡', 'パルス回復', '最大残弾まで回復する。', '+5弾', () => resolveTacticalEvent(game, 'heal'));
-      action('▥', 'マガジン拡張', 'このランの最大残弾を増やす。', '+2枠',
+      action('⚡', t('route.supplyHealName'), t('route.supplyHealRule'), t('route.supplyHealReward'), () => resolveTacticalEvent(game, 'heal'));
+      action('▥', t('route.supplyCapName'), t('route.supplyCapRule'), t('route.supplyCapReward'),
         () => resolveTacticalEvent(game, 'capacity'), game.state.maxTaps >= MAX_TACTICAL_TAPS);
     } else if (phase === 'lab') {
       const rare = labRareAvailable(game).length;
       const bench = labBenchRelic(game);
-      action('⚗', 'レアレリックを取得', rare ? '未取得のレアから1つ取得。' : '未取得のレアがありません。',
-        '−3弾', () => resolveTacticalEvent(game, 'rare'), !rare || game.state.taps < 3);
-      action('◈', '控えを売却', bench ? bench.name + 'を手放す。' : '控えに売却できるレリックがありません。',
-        '+6 🪙', () => resolveTacticalEvent(game, 'sell'), !bench);
-      action('↩', '立ち去る', 'このカードを消化して戻る。', '', () => resolveTacticalEvent(game, 'leave'));
+      action('⚗', t('route.labRareName'), rare ? t('route.labRareRule') : t('route.labRareEmpty'),
+        t('route.labRareReward'), () => resolveTacticalEvent(game, 'rare'), !rare || game.state.taps < 3);
+      action('◈', t('route.labSellName'), bench ? t('route.labSellRule', { name: t(`relic.${bench.id}.name`) }) : t('route.labSellEmpty'),
+        t('route.labSellReward'), () => resolveTacticalEvent(game, 'sell'), !bench);
+      action('↩', t('route.labLeaveName'), t('route.labLeaveRule'), '', () => resolveTacticalEvent(game, 'leave'));
     } else if (phase === 'blessing') {
       for (const id of choices) {
-        const { name, rule } = TACTICAL_BLESSINGS[id];
-        action('✦', name, rule, '祝福', () => chooseTacticalBlessing(game, id));
+        action('✦', t(`blessing.${id}.name`), t(`blessing.${id}.rule`), t('route.blessingReward'), () => chooseTacticalBlessing(game, id));
       }
     }
   }
@@ -451,7 +484,7 @@ export function createHud({
       renderLoadout();
     } else {
       const card = route ? tacticalCard(game, route.active) : null;
-      const rules = tacticalTraits(game).map(id => TACTICAL_ANOMALIES[id].rule);
+      const rules = tacticalTraits(game).map(id => t(`anomaly.${id}.rule`));
       if (card) doc.getElementById('tacBoardMeta').textContent =
         `${card.icon} ${card.name} · ${rules.length ? rules.join(' / ') : card.rule}`;
       resizeCanvas();

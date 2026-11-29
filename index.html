@@ -18,11 +18,11 @@
       <button id="btnOvd" class="mode-btn" onclick="switchMode('overdrive')">OVERDRIVE</button>
     </div>
     <div class="top-actions">
-      <div class="coin-badge" id="coinBadge" title="所持コイン">🪙 <span id="valCoins">4</span></div>
-      <button class="icon-btn" id="btnHelp" onclick="openHelp()" title="遊び方ミニガイド" aria-label="遊び方ミニガイド">?</button>
-      <button class="icon-btn" id="btnTune" onclick="openTuning()" title="設定・チューニング" aria-label="設定・チューニング">⚙</button>
-      <button class="icon-btn" id="btnMute" onclick="toggleMute()" title="音声ミュート" aria-label="音声ミュート">🔊</button>
-      <button class="icon-btn" id="btnRestart" onclick="restartRun()" title="最初からやり直す" aria-label="最初からやり直す">↻</button>
+      <div class="coin-badge" id="coinBadge" data-i18n-title="top.coinsTitle" title="所持コイン">🪙 <span id="valCoins">4</span></div>
+      <button class="icon-btn" id="btnHelp" onclick="openHelp()" data-i18n-title="top.helpLabel" data-i18n-aria="top.helpLabel" title="遊び方ミニガイド" aria-label="遊び方ミニガイド">?</button>
+      <button class="icon-btn" id="btnTune" onclick="openTuning()" data-i18n-title="top.settingsLabel" data-i18n-aria="top.settingsLabel" title="設定" aria-label="設定">⚙</button>
+      <button class="icon-btn" id="btnMute" onclick="toggleMute()" data-i18n-title="top.muteLabel" data-i18n-aria="top.muteLabel" title="音声ミュート" aria-label="音声ミュート">🔊</button>
+      <button class="icon-btn" id="btnRestart" onclick="restartRun()" data-i18n-title="top.restartLabel" data-i18n-aria="top.restartLabel" title="最初からやり直す" aria-label="最初からやり直す">↻</button>
     </div>
   </div>
 
@@ -33,9 +33,10 @@
         <span class="stage-code" id="valStage">STAGE 01</span>
         <span class="stage-meta" id="subStage">6×6 · Lv.4</span>
         <span class="best-chip" id="hudBest" hidden></span>
+        <span class="tag-chip custom-badge" id="runModeBadge" hidden></span>
       </div>
       <div class="hud-right-meta">
-        <span class="score-readout" id="tacScoreReadout">残 <strong id="valRemCells">0</strong></span>
+        <span class="score-readout" id="tacScoreReadout"><span data-i18n="hud.remPrefix">残</span> <strong id="valRemCells">0</strong></span>
         <span id="stageBadgeWrap"></span>
       </div>
     </div>
@@ -44,7 +45,7 @@
     <div class="tac-gauge-row" id="tacGaugeRow">
       <div class="mag-wrap">
         <div class="mag-head">
-          <span>ENERGY PULSES</span>
+          <span data-i18n="hud.energyPulses">ENERGY PULSES</span>
           <span class="mag-val" id="valTapsTac">10 / 15</span>
         </div>
         <div class="mag-cells" id="magCells"></div>
@@ -66,7 +67,7 @@
           <div class="pressure-fill" id="pressureFill"></div>
         </div>
         <div class="ovd-taps-row" id="ovdTapsRow">
-          <span>PULSES</span>
+          <span data-i18n="hud.pulses">PULSES</span>
           <div id="ovdTapPips" style="display:flex;gap:3px;"></div>
           <span id="ovdTapNote" style="margin-left:auto;color:var(--cyan);"></span>
         </div>
@@ -90,7 +91,7 @@
   </div>
 
   <!-- Status Strip + Quantum Excitation Scale -->
-  <div class="status-strip" id="statusStrip" role="button" tabindex="0" aria-label="選択中のツールを解除" onclick="cancelArmedTool()">
+  <div class="status-strip" id="statusStrip" role="button" tabindex="0" data-i18n-aria="hud.statusCancelAria" aria-label="選択中のツールを解除" onclick="cancelArmedTool()">
     <span id="bannerLeft">電子雲を励起させ臨界から電離連鎖させろ</span>
     <span id="bannerRight"></span>
   </div>
@@ -98,21 +99,21 @@
   <!-- Board Canvas with Accelerator Chamber Bezel -->
   <div class="board-stage" id="boardWrap">
     <div class="board-chassis" id="boardChassis">
-      <canvas id="board" tabindex="0" aria-label="ゲーム盤面" aria-describedby="boardHelp boardCell tacBoardMeta"></canvas>
-      <span id="boardHelp" class="sr-only">矢印キーでセルを選択、Enter または Space で実行、Escape でツール解除。</span>
+      <canvas id="board" tabindex="0" data-i18n-aria="hud.boardAria" aria-label="ゲーム盤面" aria-describedby="boardHelp boardCell tacBoardMeta"></canvas>
+      <span id="boardHelp" class="sr-only" data-i18n="hud.boardHelp">矢印キーでセルを選択、Enter または Space で実行、Escape でツール解除。</span>
       <span id="boardCell" class="sr-only" role="status" aria-live="polite"></span>
     </div>
     <div id="cutin">WAVE 2!</div>
   </div>
 
-  <!-- Thumb Deck (Dynamic Tools & Active Skills + Relic Breach Bar) -->
+  <!-- Thumb Deck -->
   <div class="thumb-deck" id="thumbDeck">
     <div class="tool-row" id="toolBar"></div>
     <div class="relic-deck unlocked" id="relicDeck" role="button" tabindex="0" aria-controls="loadoutSheet" aria-expanded="false" onclick="toggleLoadoutSheet()">
       <div class="relic-deck-head">
         <span class="lock-state"><span class="lock-pin"></span><span id="lockLabel">UNLOCKED · タップで装備入替</span></span>
         <span class="deck-right-meta">
-          <span class="mut-inline" id="deckMutInline" title="OVERDRIVE 変異レベル（クロス / 黄金 / プリズム）" hidden></span>
+          <span class="mut-inline" id="deckMutInline" data-i18n-title="hud.mutInlineTitle" title="OVERDRIVE 変異レベル（クロス / 黄金 / プリズム）" hidden></span>
           <span class="bench-hint" id="slotSummary">装備 0/4 · 控え 0</span>
         </span>
       </div>
@@ -126,23 +127,22 @@
 <div class="half-sheet" id="loadoutSheet" inert>
   <div class="sheet-head">
     <div>
-      <div class="sheet-title">LOADOUT TRAY (<span id="eqCount">0/4</span>)</div>
-      <div class="sheet-sub" id="loadoutNote">盤面を見ながら装備⇔控えをワンタップ入替</div>
+      <div class="sheet-title"><span data-i18n="loadout.title">LOADOUT TRAY</span> (<span id="eqCount">0/4</span>)</div>
+      <div class="sheet-sub" id="loadoutNote" data-i18n="loadout.noteDefault">盤面を見ながら装備⇔控えをワンタップ入替</div>
     </div>
-    <button class="btn-ghost" id="btnCloseLoadout" onclick="closeLoadoutSheet()">閉じる</button>
+    <button class="btn-ghost" id="btnCloseLoadout" onclick="closeLoadoutSheet()" data-i18n="loadout.close">閉じる</button>
   </div>
   <div class="sheet-body">
     <div class="mut-bar" id="loadoutMutBar" hidden></div>
-    <div class="sec-lbl">装備中（クリックで控えへ）</div>
+    <div class="sec-lbl" data-i18n="loadout.secEquipped">装備中（クリックで控えへ）</div>
     <div class="card-grid" id="equippedList"></div>
-    <div class="sec-lbl">控えライブラリ（クリックで装備）</div>
+    <div class="sec-lbl" data-i18n="loadout.secBench">控えライブラリ（クリックで装備）</div>
     <div class="card-grid" id="benchList"></div>
   </div>
 </div>
-
 </div>
 
-<!-- Shop Modal (Original 72KB Unified Offer Structure) -->
+<!-- Shop Modal -->
 <div class="overlay" id="shopOverlay">
   <div class="modal">
     <div class="modal-head">
@@ -153,7 +153,7 @@
     <div class="mut-bar" id="shopMutBar" hidden></div>
     <div class="card-grid" id="shopItems"></div>
     <section id="shopUpgrades" class="upg-section" aria-labelledby="upgradeTitle" hidden>
-      <div class="sec-lbl" id="upgradeTitle">⚡ 電離エンジン強化 · 装備枠不要（重複購入可）</div>
+      <div class="sec-lbl" id="upgradeTitle" data-i18n="shop.upgradeTitle">⚡ 電離エンジン強化 · 装備枠不要（重複購入可）</div>
       <div class="card-grid" id="upgradeItems"></div>
     </section>
     <div class="shop-actions">
@@ -163,71 +163,98 @@
   </div>
 </div>
 
-<!-- Settings & Live Tuning Modal -->
+<!-- Settings Modal (Product Spec) -->
 <div class="overlay" id="tuneOverlay" role="dialog" aria-labelledby="tuneTitle">
   <div class="modal">
     <div class="modal-head">
-      <div class="modal-title" id="tuneTitle">⚙ 設定・チューニング</div>
-      <div style="display:flex;gap:5px;">
-        <button class="btn-ghost" id="btnPeek" onclick="toggleTunePeek()">👁 透過Peek</button>
-        <button class="btn-ghost" onclick="closeModal('tuneOverlay')">閉じる</button>
+      <div class="modal-title" id="tuneTitle" data-i18n="settings.title">⚙ 設定</div>
+      <button class="btn-ghost" id="btnSettingsClose" onclick="closeModal('tuneOverlay')" data-i18n="settings.close">閉じる</button>
+    </div>
+    <div class="pref-box">
+      <div class="sec-lbl" data-i18n="settings.secLang">言語 / Language</div>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="btn-ghost lang-btn" id="btnLangJa" onclick="setLanguage('ja')">日本語</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnLangEn" onclick="setLanguage('en')">English</button>
       </div>
     </div>
     <div class="pref-box">
-      <div class="sec-lbl">一般設定・アクセシビリティ</div>
-      <label class="pref-row"><input id="prefNumbers" type="checkbox">残耐久の数字を表示</label>
-      <label class="pref-row"><input id="prefMotion" type="checkbox">演出を軽減（端末設定を優先）</label>
-      <div><button class="btn-ghost" onclick="resetPreferences()">設定を初期化</button></div>
+      <div class="sec-lbl" data-i18n="settings.secGeneral">一般設定・アクセシビリティ</div>
+      <label class="pref-row"><input id="prefNumbers" type="checkbox"><span data-i18n="settings.showNumbers">残耐久の数字を表示</span></label>
+      <label class="pref-row"><input id="prefMotion" type="checkbox"><span data-i18n="settings.reduceMotion">演出を軽減（端末設定を優先）</span></label>
+      <label class="pref-row"><input id="prefMute" type="checkbox"><span data-i18n="settings.muteAudio">サウンドをミュート</span></label>
+      <div><button class="btn-ghost" onclick="resetPreferences()" data-i18n="settings.resetBtn">設定を初期化</button></div>
     </div>
-    <details class="tune-details" id="tuneDetails">
-      <summary>詳細バランス調整（スライダー・JSON）</summary>
-      <div class="tune-details-body">
-        <div class="tune-row">
-          <div class="tune-head"><span>TACTICAL 装備枠数</span><span id="tvTacSlots">4</span></div>
-          <input type="range" id="trTacSlots" min="2" max="12" step="1" oninput="applyTune()">
-        </div>
-        <div class="tune-row">
-          <div class="tune-head"><span>OVERDRIVE 装備枠数</span><span id="tvOdSlots">6</span></div>
-          <input type="range" id="trOdSlots" min="2" max="12" step="1" oninput="applyTune()">
-        </div>
-        <div class="tune-row">
-          <div class="tune-head"><span>OVERDRIVE 基本難易度（中盤から加速）</span><span id="tvCurve">4.5x</span></div>
-          <input type="range" id="trCurve" min="2.0" max="8.0" step="0.5" oninput="applyTune()">
-        </div>
-        <div class="tune-row">
-          <div class="tune-head"><span>確率レリック発動補正</span><span id="tvProb">1.0x</span></div>
-          <input type="range" id="trProb" min="0.5" max="2.0" step="0.1" oninput="applyTune()">
-        </div>
-        <div class="tune-row">
-          <div class="tune-head"><span>電子ビーム移動速度</span><span id="tvSpeed">1.0x</span></div>
-          <input type="range" id="trSpeed" min="0.5" max="2.5" step="0.1" oninput="applyTune()">
-        </div>
-        <div class="tune-row">
-          <div class="tune-head"><span>リフィル進路アシスト基準率</span><span id="tvAssist">65%</span></div>
-          <input type="range" id="trAssist" min="0" max="100" step="5" oninput="applyTune()">
-        </div>
-        <div class="tune-row">
-          <div class="tune-head"><span>初期電離Lv / リフィル上昇</span><span id="tvLv">Lv.4 / +1</span></div>
-          <div style="display:flex;gap:8px;">
-            <input type="range" id="trInitLv" min="3" max="5" step="1" oninput="applyTune()">
-            <input type="range" id="trLvInc" min="0" max="2" step="1" oninput="applyTune()">
-          </div>
-        </div>
-        <textarea id="jsonBox" aria-label="チューニング設定JSON" placeholder="設定JSON"></textarea>
-        <div style="display:flex;gap:6px;">
-          <button class="btn-ghost" onclick="exportTuneJson()">📋 JSON更新</button>
-          <button class="btn-primary" onclick="importTuneJson()">📥 JSON適用</button>
-        </div>
-      </div>
-    </details>
+    <div class="custom-entry-box">
+      <div class="sec-lbl" style="color:var(--amber);border-left-color:var(--amber);" data-i18n="settings.secCustom">カスタムルール（実験・調整用）</div>
+      <div class="custom-entry-desc" data-i18n="settings.customDesc">難易度やスロット数を自由に調整できるサンドボックス。有効時は公式自己ベストに記録されません。</div>
+      <button class="btn-amber" id="btnOpenCustom" onclick="openCustomRules()" data-i18n="settings.openCustomBtn">🧪 カスタムルールを開く</button>
+    </div>
     <div id="debugBench" hidden class="dev-bench">
-      <div class="sec-lbl" style="color:var(--amber);border-left-color:var(--amber);">DEV BENCH（デバッグ専用）</div>
+      <div class="sec-lbl" style="color:var(--amber);border-left-color:var(--amber);" data-i18n="dev.title">DEV BENCH（デバッグ専用 · 記録対象外）</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn-amber" onclick="debugUnlockAll()">🔓 全レリック解放</button>
-        <button class="btn-amber" onclick="debugAddCoins()">🪙 +50</button>
-        <button class="btn-ghost" onclick="debugSkipStage()">⏭ 次面へ</button>
-        <button class="btn-ghost" onclick="regenCurrentStage()">🎲 再生成</button>
+        <button class="btn-amber" onclick="debugUnlockAll()" data-i18n="dev.unlockAll">🔓 全レリック解放</button>
+        <button class="btn-amber" onclick="debugAddCoins()" data-i18n="dev.addCoins">🪙 +50</button>
+        <button class="btn-ghost" onclick="debugSkipStage()" data-i18n="dev.skipStage">⏭ 次面へ</button>
+        <button class="btn-ghost" onclick="regenCurrentStage()" data-i18n="dev.regenStage">🎲 再生成</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Rules (Sandbox) Modal -->
+<div class="overlay" id="customOverlay" role="dialog" aria-labelledby="customTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="customTitle" style="color:var(--amber);" data-i18n="custom.title">🧪 カスタムルール（Sandbox）</div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn-ghost" id="btnPeek" onclick="toggleTunePeek()" data-i18n="custom.peek">👁 透過Peek</button>
+        <button class="btn-ghost" onclick="closeModal('customOverlay')" data-i18n="custom.close">閉じる</button>
+      </div>
+    </div>
+    <div class="custom-warn" data-i18n="custom.warning">⚠ カスタムルール有効時は公式自己ベスト（および将来の実績・ランキング）に記録されません。</div>
+    <div class="custom-status" id="customRunStatus"></div>
+    <div class="tune-details-body" style="padding:0;">
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.tacSlots">TACTICAL 装備枠数</span><span id="tvTacSlots">4</span></div>
+        <input type="range" id="trTacSlots" min="2" max="12" step="1" oninput="applyTune()">
+      </div>
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.odSlots">OVERDRIVE 装備枠数</span><span id="tvOdSlots">6</span></div>
+        <input type="range" id="trOdSlots" min="2" max="12" step="1" oninput="applyTune()">
+      </div>
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.odCurve">OVERDRIVE 基本難易度（中盤から加速）</span><span id="tvCurve">4.5x</span></div>
+        <input type="range" id="trCurve" min="2.0" max="8.0" step="0.5" oninput="applyTune()">
+      </div>
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.probMult">確率レリック発動補正</span><span id="tvProb">1.0x</span></div>
+        <input type="range" id="trProb" min="0.5" max="2.0" step="0.1" oninput="applyTune()">
+      </div>
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.speedMult">電子ビーム移動速度</span><span id="tvSpeed">1.0x</span></div>
+        <input type="range" id="trSpeed" min="0.5" max="2.5" step="0.1" oninput="applyTune()">
+      </div>
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.assistRate">リフィル進路アシスト基準率</span><span id="tvAssist">65%</span></div>
+        <input type="range" id="trAssist" min="0" max="100" step="5" oninput="applyTune()">
+      </div>
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.lvPair">初期電離Lv / リフィル上昇</span><span id="tvLv">Lv.4 / +1</span></div>
+        <div style="display:flex;gap:8px;">
+          <input type="range" id="trInitLv" min="3" max="5" step="1" oninput="applyTune()">
+          <input type="range" id="trLvInc" min="0" max="2" step="1" oninput="applyTune()">
+        </div>
+      </div>
+      <textarea id="jsonBox" data-i18n-aria="custom.jsonAria" data-i18n-placeholder="custom.jsonPlaceholder" aria-label="カスタムルール設定JSON" placeholder="設定JSON"></textarea>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="exportTuneJson()" data-i18n="custom.exportJson">📋 JSON更新</button>
+        <button class="btn-ghost" onclick="importTuneJson()" data-i18n="custom.importJson">📥 JSON適用</button>
+        <button class="btn-ghost" onclick="resetCustomTuning()" data-i18n="custom.resetDefaults">公式デフォルトに戻す</button>
+      </div>
+    </div>
+    <div class="custom-actions">
+      <button class="btn-ghost" id="btnApplyCustomCurrent" onclick="applyCustomToCurrentRun()" data-i18n="custom.applyCurrent">このランをカスタム扱いで続行（記録対象外）</button>
+      <button class="btn-amber" id="btnStartCustomNew" onclick="startCustomRun()" data-i18n="custom.startNew">カスタム設定で新規ラン開始</button>
     </div>
   </div>
 </div>
@@ -236,47 +263,47 @@
 <div class="overlay" id="helpOverlay" role="dialog" aria-labelledby="helpTitle">
   <div class="modal help-modal">
     <div class="modal-head" style="padding-bottom:6px;">
-      <div class="modal-title" id="helpTitle">? QUICK GUIDE · 遊び方</div>
-      <button class="btn-ghost" id="btnHelpClose" onclick="closeModal('helpOverlay')">閉じる</button>
+      <div class="modal-title" id="helpTitle" data-i18n="help.title">? QUICK GUIDE · 遊び方</div>
+      <button class="btn-ghost" id="btnHelpClose" onclick="closeModal('helpOverlay')" data-i18n="help.close">閉じる</button>
     </div>
     <div class="help-block">
-      <div class="help-h"><span>1. 電子雲の色と励起段階</span><span style="color:var(--pink);font-size:10px;">臨界＋1発＝電離！</span></div>
-      <div class="help-p">タップや被弾で準位が上がり、<strong>臨界（ピンク白熱＋破線リング）</strong>に当てると電離して周囲4方向へ電子ビームを放出します。</div>
-      <div class="help-scale" aria-label="励起段階：残4シアン、残3緑、残2オレンジ、残1臨界ピンク">
-        <span class="help-step"><span class="leg-cloud" style="width:10px;height:10px;color:#00d8ff;"></span>残4</span>
+      <div class="help-h"><span data-i18n="help.h1">1. 電子雲の色と励起段階</span><span style="color:var(--pink);font-size:10px;" data-i18n="help.h1Sub">臨界＋1発＝電離！</span></div>
+      <div class="help-p" data-i18n-html="help.p1">タップや被弾で準位が上がり、<strong>臨界（ピンク白熱＋破線リング）</strong>に当てると電離して周囲4方向へ電子ビームを放出します。</div>
+      <div class="help-scale" data-i18n-aria="help.scaleAria" aria-label="励起段階：残4シアン、残3緑、残2オレンジ、残1臨界ピンク">
+        <span class="help-step"><span class="leg-cloud" style="width:10px;height:10px;color:#00d8ff;"></span><span data-i18n="help.step4">残4</span></span>
         <span>→</span>
-        <span class="help-step"><span class="leg-cloud" style="width:12px;height:12px;color:#00e58b;"></span>残3(2s環)</span>
+        <span class="help-step"><span class="leg-cloud" style="width:12px;height:12px;color:#00e58b;"></span><span data-i18n="help.step3">残3(2s環)</span></span>
         <span>→</span>
-        <span class="help-step"><span class="leg-cloud" style="width:14px;height:14px;color:#ff7a2b;"></span>残2(張出)</span>
+        <span class="help-step"><span class="leg-cloud" style="width:14px;height:14px;color:#ff7a2b;"></span><span data-i18n="help.step2">残2(張出)</span></span>
         <span>→</span>
-        <span class="help-step" style="color:#ff85b3;"><span class="leg-cloud" style="width:16px;height:16px;color:#ff2e7e;"></span>残1(臨界)</span>
+        <span class="help-step" style="color:#ff85b3;"><span class="leg-cloud" style="width:16px;height:16px;color:#ff2e7e;"></span><span data-i18n="help.step1">残1(臨界)</span></span>
       </div>
     </div>
     <div class="help-block">
-      <div class="help-h"><span>2. 軌道の向きと盤面ギミック</span><span style="color:var(--cyan);font-size:10px;">斜め4葉＝×方向</span></div>
-      <div class="help-p">
+      <div class="help-h"><span data-i18n="help.h2">2. 軌道の向きと盤面ギミック</span><span style="color:var(--cyan);font-size:10px;" data-i18n="help.h2Sub">斜め4葉＝×方向</span></div>
+      <div class="help-p" data-i18n-html="help.p2">
         <strong>通常球</strong>＝<kbd>＋</kbd>十字4方向 ／ <strong>斜め4葉雲</strong>＝<kbd>×</kbd>斜め4方向へ射出。<br>
         <strong>氷殻</strong>＝1発で解凍 ／ <strong>装甲板</strong>＝板側の被弾を遮断 ／ <strong>偏向板</strong>（<code>/</code> <code>\</code>）＝90°屈折。
       </div>
     </div>
     <div class="help-block amber-accent">
-      <div class="help-h"><span>3. 0タップ前の装備入替（ハーフシート）</span><span style="color:var(--amber);font-size:10px;">UNLOCKED</span></div>
-      <div class="help-p">各ステージの<strong>最初の1タップ前</strong>なら、下部バーから盤面を見たまま装備と控えレリックを自由に入替可能。初弾タップで <strong>LOCKED</strong> 締結されます。</div>
+      <div class="help-h"><span data-i18n="help.h3">3. 0タップ前の装備入替（ハーフシート）</span><span style="color:var(--amber);font-size:10px;" data-i18n="help.h3Sub">UNLOCKED</span></div>
+      <div class="help-p" data-i18n-html="help.p3">各ステージの<strong>最初の1タップ前</strong>なら、下部バーから盤面を見たまま装備と控えレリックを自由に入替可能。初弾タップで <strong>LOCKED</strong> 締結されます。</div>
     </div>
     <div class="help-block ovd-accent">
-      <div class="help-h"><span>4. 2つのゲームモード</span></div>
+      <div class="help-h"><span data-i18n="help.h4">4. 2つのゲームモード</span></div>
       <div class="help-modes">
         <div class="help-mode-card">
           <strong style="color:var(--cyan);">TACTICAL</strong>
-          3枚から次のカードを選択。戦闘は6×6の全消しでクリアし、残弾を次へ引き継ぐ。異常盤面のルールは戦闘前に確認でき、初弾前まで装備を入替できる。
+          <span data-i18n="help.tacDesc">3枚から次のカードを選択。戦闘は6×6の全消しでクリアし、残弾を次へ引き継ぐ。異常盤面のルールは戦闘前に確認でき、初弾前まで装備を入替できる。</span>
         </div>
         <div class="help-mode-card">
           <strong style="color:var(--pink);">OVERDRIVE</strong>
-          利子と倹約ボーナスでGOLDを貯め、高額なミシックを狙う。パルス内に目標スコアを突破。連鎖中は盤面長押しで3倍速。
+          <span data-i18n="help.ovdDesc">利子と倹約ボーナスでGOLDを貯め、高額なミシックを狙う。パルス内に目標スコアを突破。連鎖中は盤面長押しで3倍速。</span>
         </div>
       </div>
     </div>
-    <button class="btn-primary" style="width:100%;padding:7px;" onclick="closeModal('helpOverlay')">了解してプレイに戻る</button>
+    <button class="btn-primary" style="width:100%;padding:7px;" onclick="closeModal('helpOverlay')" data-i18n="help.done">了解してプレイに戻る</button>
   </div>
 </div>
 
@@ -286,8 +313,8 @@
     <div class="modal-title" id="resTitle" style="color:var(--pink);">💥 RUN ENDED</div>
     <div id="resBody" style="font-size:13px;color:var(--ink2);line-height:1.6;"></div>
     <div class="res-actions">
-      <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()">📋 戦績をコピー</button>
-      <button class="btn-primary" onclick="restartRun()">もう一度挑戦する</button>
+      <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()" data-i18n="result.copyBtn">📋 戦績をコピー</button>
+      <button class="btn-primary" onclick="restartRun()" data-i18n="result.retryBtn">もう一度挑戦する</button>
     </div>
   </div>
 </div>

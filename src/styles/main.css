@@ -1191,3 +1191,108 @@ body.reduce-motion .pulse-beat, body.reduce-motion .relic-slot.proc { transform:
 .card.rarity-mythic { border-color: #bc81ff; background: #211730; }
 .card-title-row { flex-wrap: wrap; }
 .card-info { min-width: 0; }
+
+/* Phase 2B: i18n, Custom Rules Sandbox & 360px Mobile Layout Resilience */
+.lang-switch {
+  display: flex;
+  gap: 6px;
+}
+.lang-btn {
+  flex: 1;
+  text-align: center;
+}
+.lang-btn.active-lang {
+  background: rgba(0, 229, 255, 0.16);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  font-weight: 800;
+}
+.tag-chip.custom-badge {
+  background: rgba(255, 176, 32, 0.18);
+  border-color: var(--amber);
+  color: var(--amber);
+  font-weight: 800;
+}
+.tag-chip.dev-badge {
+  background: rgba(255, 46, 126, 0.18);
+  border-color: var(--pink);
+  color: var(--pink);
+  font-weight: 800;
+}
+.custom-entry-box {
+  background: rgba(255, 176, 32, 0.06);
+  border: 1px solid rgba(255, 176, 32, 0.32);
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.custom-entry-desc {
+  font-size: 11px;
+  color: var(--ink2);
+  line-height: 1.45;
+}
+.custom-warn {
+  background: rgba(255, 176, 32, 0.12);
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--amber);
+  line-height: 1.45;
+}
+.custom-status {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--emerald);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(0, 229, 139, 0.08);
+  border: 1px solid rgba(0, 229, 139, 0.25);
+}
+.custom-status.is-custom {
+  color: var(--amber);
+  background: rgba(255, 176, 32, 0.10);
+  border-color: rgba(255, 176, 32, 0.35);
+}
+.custom-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.custom-actions button {
+  width: 100%;
+  padding: 8px 10px;
+}
+.res-unranked-note {
+  background: rgba(255, 176, 32, 0.12);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+.hud-top-line, .stage-cluster, .hud-right-meta, .relic-deck-head, .shop-actions, .res-actions {
+  min-width: 0;
+}
+.stage-cluster {
+  flex-wrap: wrap;
+}
+.relic-deck-head {
+  gap: 6px;
+}
+.lock-state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-actions button, .res-actions button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

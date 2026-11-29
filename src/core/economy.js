@@ -78,24 +78,22 @@ export function generateShopOffers(game) {
     const m = MUTATIONS[Math.floor(game.rng() * MUTATIONS.length)];
     game.shopOffers.push({ kind: 'mutation', item: m, bought: false });
   } else {
-    game.shopOffers.push({
-      kind: 'taps',
-      item: { id: 'buy_taps', name: '残弾補給 (+3 TAP)', cost: 3, desc: '次のステージへ持ち越すタップ数を+3回復。' },
-      bought: false
-    });
+    game.shopOffers.push({ kind: 'taps', item: { id: 'buy_taps', cost: 3 }, bought: false });
   }
   const t = TOOLS[Math.floor(game.rng() * TOOLS.length)];
   game.shopOffers.push({ kind: 'tool', item: t, bought: false });
 }
 
 export function acquireRelic(game, relic) {
+  const t = game.hooks.t;
   const inv = curInv(game);
   inv.owned.push(relic.id);
+  const name = t(`relic.${relic.id}.name`);
   if (inv.equipped.length < maxSlots(game)) {
     inv.equipped.push(relic.id);
-    game.hooks.toast(`${relic.name} を即装備しました`, '#00e58b');
+    game.hooks.toast(t('toast.relicEquipped', { name }), '#00e58b');
   } else {
-    game.hooks.toast(`${relic.name} を控えライブラリへ格納`, '#00e5ff');
+    game.hooks.toast(t('toast.relicBenched', { name }), '#00e5ff');
   }
 }
 
@@ -135,7 +133,9 @@ export function syncOpeningEconomy(game) {
   if (hasRelic(game, 'risk_fund') && !economy.fundPrincipal) {
     economy.fundPrincipal = Math.floor(game.state.coins / 5);
     game.state.coins -= economy.fundPrincipal;
-    if (economy.fundPrincipal) game.hooks.toast(`リスクファンド 投資 −${economy.fundPrincipal}🪙`, '#ffb020');
+    if (economy.fundPrincipal) {
+      game.hooks.toast(game.hooks.t('toast.riskFundInvest', { amount: economy.fundPrincipal }), '#ffb020');
+    }
   } else if (!hasRelic(game, 'risk_fund') && economy.fundPrincipal) {
     game.state.coins += economy.fundPrincipal;
     economy.fundPrincipal = 0;

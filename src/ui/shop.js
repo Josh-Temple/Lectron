@@ -21,22 +21,40 @@ export function createShop({
   game,
   doc,
   audio,
+  t,
   showToast,
   pulseCoin,
   renderMutationStatus,
   updateUI,
   closeModal
 }) {
+  function offerName(o) {
+    if (o.kind === 'relic') return t(`relic.${o.item.id}.name`);
+    if (o.kind === 'mutation') return t(`mut.${o.item.id}.name`);
+    if (o.kind === 'tool') return t(`tool.${o.item.id}.name`);
+    return t('shop.buyTapsName');
+  }
+
+  function offerDesc(o) {
+    if (o.kind === 'relic') return t(`relic.${o.item.id}.desc`);
+    if (o.kind === 'mutation') return t(`mut.${o.item.id}.desc`);
+    if (o.kind === 'tool') return t(`tool.${o.item.id}.desc`);
+    return t('shop.buyTapsDesc');
+  }
+
   function updateShopHeading() {
     const { state } = game;
     const tactical = game.mode === 'tactical';
-    doc.getElementById('shopExit').textContent = tactical ? '立ち去る' : '次のステージへ ▶';
+    doc.getElementById('shopExit').textContent = tactical ? t('shop.exitTac') : t('shop.exitOvd', { saving: '' });
     doc.getElementById('shopTitle').textContent = tactical
-      ? '◈ 量子ショップ' : `STAGE ${String(state.stage).padStart(2, '0')} CLEAR · SHOP`;
+      ? t('shop.titleTac')
+      : t('shop.titleOvd', { num: String(state.stage).padStart(2, '0') });
     doc.getElementById('shopSummary').textContent = tactical
-      ? (blessingRank(game, 'discount') ? `量子優待 ×${blessingRank(game, 'discount')} 適用中` : '購入・リロール後も「立ち去る」で進行に戻れます。')
-      : `クリア報酬 +${state.shopBaseReward}🪙` + (state.shopTapBonus ? ` / 残タップボーナス +${state.shopTapBonus}🪙` : '') +
-        ' · 獲得レリックは控えにも保存され次ステージ前に自由に付け替え可能';
+      ? (blessingRank(game, 'discount') ? t('shop.summaryTacDiscount', { rank: blessingRank(game, 'discount') }) : t('shop.summaryTacDefault'))
+      : t('shop.summaryOvdInit', {
+        base: state.shopBaseReward,
+        tapPart: state.shopTapBonus ? t('shop.summaryOvdInitTap', { bonus: state.shopTapBonus }) : ''
+      });
   }
 
   function renderUpgrades() {
@@ -53,14 +71,16 @@ export function createShop({
       const price = shopPrice(game, { item: { cost: calcUpgradeCost(u.id, lv) } });
       const card = doc.createElement('div');
       card.className = 'card kind-upgrade upgrade-card';
-      const deltaText = maxed ? `Lv.${lv} (MAX)` : formatUpgradeDelta(u.id, lv, tuning.probMult);
+      const uName = t(`upg.${u.id}.name`);
+      const uDesc = t(`upg.${u.id}.desc`);
+      const deltaText = maxed ? t('upg.delta.max', { lv }) : formatUpgradeDelta(u.id, lv, tuning.probMult, t);
       card.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;color:var(--cyan);">${u.icon}</div>
         <div class="card-info">
-          <div class="card-title-row"><span class="card-name">${u.name}</span>${roleBadgeHtml('upgrade', u)}</div>
+          <div class="card-title-row"><span class="card-name">${uName}</span>${roleBadgeHtml('upgrade', u, t)}</div>
           <div class="upg-delta">${deltaText}</div>
-          <div class="card-desc">${u.desc}</div>
+          <div class="card-desc">${uDesc}</div>
         </div>
-        <button class="btn-amber" data-upg-id="${u.id}" aria-label="${u.name} ${maxed ? '上限' : formatGold(price) + ' GOLD'}" ${maxed || state.coins < price ? 'disabled' : ''}>${maxed ? 'MAX' : formatGold(price) + '🪙'}</button>`;
+        <button class="btn-amber" data-upg-id="${u.id}" aria-label="${uName} ${maxed ? t('shop.maxAria') : formatGold(price) + ' GOLD'}" ${maxed || state.coins < price ? 'disabled' : ''}>${maxed ? t('shop.max') : formatGold(price) + '🪙'}</button>`;
       card.querySelector('button').onclick = () => {
         if (!doc.getElementById('shopOverlay').classList.contains('open')) return;
         if (buyOverdriveUpgrade(game, u.id)) {
@@ -75,18 +95,21 @@ export function createShop({
     const { state } = game;
     doc.getElementById('shopCoins').textContent = formatGold(state.coins);
     if (game.mode === 'overdrive') {
-      const rewards = [`クリア報酬 +${state.shopBaseReward}🪙`, `累計支出 ${formatGold(state.odEconomy.spent)}🪙`];
-      rewards.push(`利子 +${state.shopInterest}🪙`);
-      if (state.shopTapBonus) rewards.push(`残パルス換金 +${state.shopTapBonus}🪙`);
-      if (state.odEconomy.fundReturn) rewards.push(`投資返還 +${formatGold(state.odEconomy.fundReturn)}🪙`);
-      if (state.shopMarkup) rewards.push('ブラックマーケット 価格+25%');
+      const rewards = [
+        t('shop.summaryOvdBase', { base: state.shopBaseReward }),
+        t('shop.summaryOvdSpent', { spent: formatGold(state.odEconomy.spent) }),
+        t('shop.summaryOvdInterest', { interest: state.shopInterest })
+      ];
+      if (state.shopTapBonus) rewards.push(t('shop.summaryOvdTapBonus', { bonus: state.shopTapBonus }));
+      if (state.odEconomy.fundReturn) rewards.push(t('shop.summaryOvdFundReturn', { amount: formatGold(state.odEconomy.fundReturn) }));
+      if (state.shopMarkup) rewards.push(t('shop.summaryOvdMarkup'));
       doc.getElementById('shopSummary').textContent = rewards.join(' / ');
-      const saving = !state.shopSpent ? `（倹約 +${state.shopSavingBonus}🪙）` : '';
-      doc.getElementById('shopExit').textContent = `次のステージへ${saving} ▶`;
+      const saving = !state.shopSpent ? t('shop.savingTag', { amount: state.shopSavingBonus }) : '';
+      doc.getElementById('shopExit').textContent = t('shop.exitOvd', { saving });
     }
     renderMutationStatus();
     const rrBtn = doc.getElementById('btnReroll');
-    rrBtn.textContent = `🎲 リロール (${formatGold(state.rerollCost)}🪙)`;
+    rrBtn.textContent = t('shop.reroll', { cost: formatGold(state.rerollCost) });
     rrBtn.disabled = state.coins < state.rerollCost;
     const list = doc.getElementById('shopItems');
     list.innerHTML = '';
@@ -98,12 +121,12 @@ export function createShop({
         ? relicIcon(o.item.id)
         : (o.kind === 'tool' ? o.item.icon : (o.kind === 'mutation' ? '✦' : '+3'));
       div.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;">${iconHtml}</div>
-        <div class="card-info"><div class="card-title-row"><span class="card-name">${o.item.name}</span>${roleBadgeHtml(o.kind, o.item)}</div><div class="card-desc">${o.item.desc}</div></div>
-        <button class="btn-amber" ${o.bought || state.coins < price ? 'disabled' : ''}>${o.bought ? '済' : price + '🪙'}</button>`;
+        <div class="card-info"><div class="card-title-row"><span class="card-name">${offerName(o)}</span>${roleBadgeHtml(o.kind, o.item, t)}</div><div class="card-desc">${offerDesc(o)}</div></div>
+        <button class="btn-amber" ${o.bought || state.coins < price ? 'disabled' : ''}>${o.bought ? t('shop.bought') : price + '🪙'}</button>`;
       div.querySelector('button').onclick = () => {
         if (o.bought || state.coins < price) return;
         if (o.kind === 'tool' && curInv(game).tools.length >= 3) {
-          showToast('ツール枠（最大3枠）がいっぱいです', '#ff2e7e');
+          showToast(t('toast.toolFull'), '#ff2e7e');
           return;
         }
         spendShopGold(game, price);
@@ -159,7 +182,7 @@ export function createShop({
     if (!doc.getElementById('shopOverlay').classList.contains('open')) return;
     if (game.mode === 'overdrive' && !state.shopSpent) {
       state.coins += state.shopSavingBonus;
-      showToast(`倹約ボーナス +${state.shopSavingBonus}🪙`, '#ffb020');
+      showToast(t('toast.savingBonus', { amount: state.shopSavingBonus }), '#ffb020');
       pulseCoin();
     }
     audio.mechClick('equip');
