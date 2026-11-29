@@ -9,7 +9,7 @@ const { bootApp } = await import('../src/main.js');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
-function launch({ search = '', saved = new Map(), blocked = false, reduced = false, rng = () => 0.5 } = {}) {
+function launch({ search = '', saved = new Map(), blocked = false, reduced = false, rng = () => 0.5, navLang = 'ja-JP' } = {}) {
   const byId = new Map();
   let document;
   let clip = '';
@@ -32,6 +32,7 @@ function launch({ search = '', saved = new Map(), blocked = false, reduced = fal
       addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
       emit(type, e = {}) { for (const fn of listeners[type] || []) fn({ preventDefault() {}, ...e }); },
       setAttribute(k, v) { this.attributes[k] = v; },
+      getAttribute(k) { return this.attributes[k] ?? null; },
       appendChild(c) { this.children.push(c); },
       querySelector() { return this.button ??= element(); },
       contains(x) { return this === x || this.children.includes(x); },
@@ -46,12 +47,15 @@ function launch({ search = '', saved = new Map(), blocked = false, reduced = fal
   }
   for (const m of html.matchAll(/\bid="([^"]+)"/g)) byId.set(m[1], element(m[1]));
   document = {
+    documentElement: { lang: 'ja' },
+    title: 'Lectron',
     body: element('body'),
     activeElement: null,
     readyState: 'complete',
     getElementById: id => { assert.ok(byId.has(id), 'Missing element: ' + id); return byId.get(id); },
     createElement: () => element(),
     querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener() {}
   };
   const w = {
@@ -61,7 +65,10 @@ function launch({ search = '', saved = new Map(), blocked = false, reduced = fal
     innerWidth: 390,
     innerHeight: 800,
     devicePixelRatio: 2,
-    navigator: { clipboard: { writeText: txt => { clip = txt; return { then: fn => fn() }; } } },
+    navigator: {
+      language: navLang,
+      clipboard: { writeText: txt => { clip = txt; return { then: fn => fn() }; } }
+    },
     URLSearchParams: globalThis.URLSearchParams,
     matchMedia: () => ({ matches: reduced, addEventListener() {} }),
     addEventListener() {},
@@ -111,9 +118,12 @@ assert.equal(a.t.state.taps, 5);
 assert.equal(a.t.state.targetScore, 420);
 a.el('jsonBox').value = '{"probMult":"no","odCurve":99,"tacSlots":"7","unknown":1}';
 a.w.importTuneJson();
-assert.equal(a.t.tuning.odCurve, 8);
-assert.equal(a.t.tuning.probMult, 1);
-assert.equal(a.t.tuning.tacSlots, 7);
+// Custom JSON updates customTuning draft without polluting official run tuning
+assert.equal(a.t.customTuning.odCurve, 8);
+assert.equal(a.t.customTuning.probMult, 1);
+assert.equal(a.t.customTuning.tacSlots, 7);
+assert.equal(a.t.tuning.odCurve, 4.5);
+assert.equal(a.t.state.isCustomRun, false);
 assert.ok(a.el('toast').textContent.includes('無視 2件'));
 assert.ok(a.el('toast').textContent.includes('補正 1件'));
 a.el('jsonBox').value = '[';
@@ -126,8 +136,11 @@ a.w.toggleMute();
 a.el('prefNumbers').emit('change', { target: { checked: true } });
 a.el('prefMotion').emit('change', { target: { checked: true } });
 const restored = launch({ saved: a.saved });
-assert.equal(restored.t.tuning.odCurve, 8);
-assert.equal(restored.t.tuning.tacSlots, 7);
+assert.equal(restored.t.customTuning.odCurve, 8);
+assert.equal(restored.t.customTuning.tacSlots, 7);
+// Official run on reload remains isolated from saved customTuning
+assert.equal(restored.t.tuning.odCurve, 4.5);
+assert.equal(restored.t.tuning.tacSlots, 4);
 assert.equal(restored.t.AudioSys.muted, true);
 assert.equal(restored.t.preferences.numbers, true);
 assert.equal(restored.t.preferences.reduceMotion, true);
@@ -135,7 +148,7 @@ assert.equal(restored.t.state.stage, 1);
 assert.equal(restored.t.state.taps, 10);
 restored.t.drawBoard(2000);
 restored.w.resetPreferences();
-assert.equal(restored.t.tuning.odCurve, 4.5);
+assert.equal(restored.t.customTuning.odCurve, 4.5);
 assert.equal(restored.t.preferences.numbers, false);
 const blocked = launch({ blocked: true });
 blocked.w.toggleMute();
@@ -147,6 +160,7 @@ const debug = launch({ search: '?debug=1' });
 assert.equal(debug.el('debugBench').hidden, false);
 debug.w.debugAddCoins();
 assert.equal(debug.t.state.coins, 54);
+assert.equal(debug.t.state.isDebugUsed, true);
 debug.w.debugUnlockAll();
 assert.equal(debug.t.state.inv.tactical.owned.length, 8);
 debug.w.debugSkipStage();
@@ -157,12 +171,15 @@ const resumed = launch({ saved: debug.saved });
 assert.equal(resumed.t.state.stage, 2);
 assert.equal(resumed.t.state.coins, 54);
 assert.equal(resumed.t.state.inv.tactical.owned.length, 8);
+assert.equal(resumed.t.state.isDebugUsed, true);
 resumed.w.restartRun();
 const afterReset = launch({ saved: resumed.saved });
 assert.equal(afterReset.t.state.stage, 1);
 assert.equal(afterReset.t.state.coins, 4);
+assert.equal(afterReset.t.state.isDebugUsed, false);
 
 debug.w.switchMode('overdrive');
+assert.equal(debug.t.state.isDebugUsed, false);
 for (const [wave, size, lv, mult] of [[2, 6, 5, 2.5], [3, 7, 5, 5], [4, 7, 6, 10], [5, 8, 8, 20], [6, 8, 10, 40]]) {
   debug.t.triggerEscalationRefill();
   assert.deepEqual([debug.t.state.wave, debug.t.state.gridSize, debug.t.state.burstLv, debug.t.state.waveMult], [wave, size, lv, mult]);
@@ -607,7 +624,7 @@ const ordinaryCatalog = overdrive().t;
 assert.equal(marketCatalog.length, 36);
 for (const item of marketCatalog) {
   const [min, max] = { common: [5, 8], rare: [18, 28], epic: [50, 75], mythic: [120, 200] }[item.rarity];
-  assert.ok(item.cost >= min && item.cost <= max && item.role);
+  assert.ok(item.cost >= min && item.cost <= max && item.roleKey);
 }
 for (const [roll, expected] of [[0.011, true], [0.012, false], [0.02, false]]) {
   assert.equal(ordinaryCatalog.rollOverdriveRelics(marketCatalog, () => roll).some(r => r.rarity === 'mythic'), expected);
@@ -920,3 +937,135 @@ assert.equal(coolingGrid[5][5].lv, 3);
 coolingMany.t.activateCell(0, 0);
 assert.equal(coolingGrid[0][0], null, 'the cooled cell can ionize while other cells remain');
 console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, autosave and multi-cell cooling');
+
+// Phase 2B: i18n auto-detection, live ja<->en switching without breaking state/autosave, and Official vs Custom/DEV record protection
+{
+  // 1. Auto-detect navigator.language
+  const enAuto = launch({ navLang: 'en-US' });
+  assert.equal(enAuto.t.i18n.getLang(), 'en');
+  assert.match(enAuto.el('routeMeta').textContent, /Cards Left/);
+  const frAuto = launch({ navLang: 'fr-FR' });
+  assert.equal(frAuto.t.i18n.getLang(), 'en');
+  const jaAuto = launch({ navLang: 'ja' });
+  assert.equal(jaAuto.t.i18n.getLang(), 'ja');
+
+  // 2. Live language switch preserves board, taps, 0-tap lock, shop, and autosave
+  const live = launch({ navLang: 'ja-JP' });
+  live.w.switchMode('overdrive');
+  live.t.state.coins = 30;
+  live.t.saveRunState('stage');
+  const gridBefore = JSON.stringify(live.t.getGrid());
+  const tapsBefore = live.t.state.taps;
+  live.w.setLanguage('en');
+  assert.equal(live.t.i18n.getLang(), 'en');
+  assert.equal(JSON.stringify(live.t.getGrid()), gridBefore);
+  assert.equal(live.t.state.taps, tapsBefore);
+  assert.equal(live.t.state.tappedThisStage, false);
+  assert.match(live.el('lockLabel').textContent, /Swap Loadout/);
+  // Open shop in English, switch to Japanese and back without losing offers
+  live.t.state.stageCleared = true;
+  live.t.openShop(4, 0, 5);
+  assert.match(live.el('btnReroll').textContent, /Reroll/);
+  const offersBefore = live.t.getOffers().map(o => o.item.id);
+  live.w.setLanguage('ja');
+  assert.match(live.el('btnReroll').textContent, /リロール/);
+  assert.deepEqual(live.t.getOffers().map(o => o.item.id), offersBefore);
+  // Persisted language restores on reload
+  live.w.setLanguage('en');
+  const langReload = launch({ saved: live.saved, navLang: 'ja-JP' });
+  assert.equal(langReload.t.i18n.getLang(), 'en');
+  langReload.t.state.runScore = 777;
+  langReload.t.state.maxChainRun = 9;
+  langReload.t.onGameOver();
+  langReload.w.copyRunShare();
+  assert.match(langReload.getClip(), /Reached:.*Score: 777/);
+  langReload.w.setLanguage('ja');
+  langReload.w.copyRunShare();
+  assert.match(langReload.getClip(), /到達:.*スコア: 777/);
+
+  // 3. Official vs Custom Rules isolation & record protection
+  const recKey = 'lectron.records.v1:/Lectron/';
+  const prefKey = 'lectron.preferences.v1:/Lectron/';
+  const legacyPrefs = JSON.stringify({
+    version: 1,
+    tuning: { odCurve: 2.0, odSlots: 12, speedMult: 2.0 },
+    muted: false,
+    preferences: { numbers: false, reduceMotion: false }
+  });
+  const seedRecords = JSON.stringify({
+    version: 1,
+    tactical: { stage: 3, score: 500, chain: 6 },
+    overdrive: { stage: 2, score: 1000, chain: 10 }
+  });
+  // Official run ignores legacy saved `tuning`, migrates it to customTuning, and updates official records
+  const official = launch({ saved: new Map([[prefKey, legacyPrefs], [recKey, seedRecords]]) });
+  official.w.switchMode('overdrive');
+  assert.equal(official.t.customTuning.odCurve, 2.0);
+  assert.equal(official.t.customTuning.odSlots, 12);
+  assert.equal(official.t.tuning.odCurve, 4.5);
+  assert.equal(official.t.tuning.odSlots, 6);
+  assert.equal(official.t.state.isCustomRun, false);
+  assert.equal(official.el('runModeBadge').hidden, true);
+  official.t.state.stage = 4;
+  official.t.state.runScore = 2500;
+  official.t.state.maxChainRun = 15;
+  official.t.onGameOver();
+  assert.equal(official.t.records.overdrive.stage, 4);
+  assert.equal(official.t.records.overdrive.score, 2500);
+  assert.equal(official.t.records.overdrive.chain, 15);
+  assert.ok(official.el('resBody').innerHTML.includes('NEW BEST'));
+
+  // Custom run: startCustomRun applies customTuning, displays CUSTOM badge, and NEVER overwrites official records
+  const customRun = launch({ saved: official.saved });
+  customRun.w.switchMode('overdrive');
+  customRun.w.startCustomRun();
+  assert.equal(customRun.t.state.isCustomRun, true);
+  assert.equal(customRun.t.tuning.odCurve, 2.0);
+  assert.equal(customRun.t.tuning.odSlots, 12);
+  assert.equal(customRun.el('runModeBadge').hidden, false);
+  assert.equal(customRun.el('runModeBadge').textContent, 'CUSTOM');
+  customRun.t.state.stage = 99;
+  customRun.t.state.runScore = 999999;
+  customRun.t.state.maxChainRun = 99;
+  customRun.t.onGameOver();
+  assert.equal(customRun.t.records.overdrive.stage, 4);
+  assert.equal(customRun.t.records.overdrive.score, 2500);
+  assert.equal(customRun.t.records.overdrive.chain, 15);
+  assert.ok(!customRun.el('resBody').innerHTML.includes('NEW BEST'));
+  customRun.w.copyRunShare();
+  assert.ok(customRun.getClip().includes('[CUSTOM]'));
+
+  // Apply custom mid-run marks run as unranked and protects official records
+  const midCustom = launch({ saved: official.saved });
+  midCustom.w.switchMode('overdrive');
+  assert.equal(midCustom.t.state.isCustomRun, false);
+  midCustom.w.applyCustomToCurrentRun();
+  assert.equal(midCustom.t.state.isCustomRun, true);
+  assert.equal(midCustom.t.tuning.odCurve, 2.0);
+  const midResumed = launch({ saved: midCustom.saved });
+  assert.equal(midResumed.t.state.isCustomRun, true);
+  assert.equal(midResumed.t.tuning.odCurve, 2.0);
+  midResumed.t.state.runScore = 888888;
+  midResumed.t.onGameOver();
+  assert.equal(midResumed.t.records.overdrive.score, 2500);
+
+  // DEV BENCH usage (?debug=1) sets isDebugUsed, displays DEV badge, and protects official records
+  const devRun = launch({ search: '?debug=1', saved: official.saved });
+  devRun.w.switchMode('overdrive');
+  devRun.w.debugAddCoins();
+  assert.equal(devRun.t.state.isDebugUsed, true);
+  assert.equal(devRun.el('runModeBadge').hidden, false);
+  assert.equal(devRun.el('runModeBadge').textContent, 'DEV');
+  devRun.t.state.stage = 50;
+  devRun.t.state.runScore = 777777;
+  devRun.t.state.maxChainRun = 50;
+  devRun.t.onGameOver();
+  assert.equal(devRun.t.records.overdrive.stage, 4);
+  assert.equal(devRun.t.records.overdrive.score, 2500);
+  assert.equal(devRun.t.records.overdrive.chain, 15);
+  assert.ok(!devRun.el('resBody').innerHTML.includes('NEW BEST'));
+  devRun.w.copyRunShare();
+  assert.ok(devRun.getClip().includes('[DEV]'));
+
+  console.log('PASS: Phase 2B i18n auto-detect, live ja<->en switching, Custom Rules isolation, DEV record protection, and legacy migration');
+}

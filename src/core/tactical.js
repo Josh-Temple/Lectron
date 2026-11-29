@@ -73,20 +73,28 @@ export function tacticalTraits(game) {
 }
 
 export function tacticalCard(game, id) {
+  const t = game.hooks.t;
   if (id === 'boss') {
     const boss = tacticalBoss(game);
     return {
       icon: '⚠',
-      name: boss.name,
-      rule: boss.traits.map(trait => TACTICAL_ANOMALIES[trait].name).join(' ＋ '),
-      reward: '+10 🪙・祝福'
+      name: t(`tacBoss.${boss.id}.name`),
+      rule: boss.traits.map(trait => t(`anomaly.${trait}.name`)).join(t('route.bossTraitsJoin')),
+      reward: t('route.cardBossReward')
     };
   }
-  if (Object.hasOwn(TACTICAL_ANOMALIES, id)) return { ...TACTICAL_ANOMALIES[id], reward: '+6 🪙' };
-  if (id === 'shop') return { icon: '◈', name: '量子ショップ', rule: 'レリック・ツール・補給を購入。', reward: '購入・リロール' };
-  if (id === 'supply') return { icon: '⚡', name: 'パルス補給', rule: '残弾を回復するか、最大残弾を増やす。', reward: '残弾 +5 ／ 上限 +2' };
-  if (id === 'lab') return { icon: '⚗', name: '量子ラボ', rule: '残弾を使ってレアを得るか、控えを売却。', reward: 'レア ／ +6 🪙' };
-  return { icon: '▦', name: '通常盤面', rule: '標準6×6。すべての原子を電離させる。', reward: '+3 🪙・+2弾' };
+  if (Object.hasOwn(TACTICAL_ANOMALIES, id)) {
+    return {
+      icon: TACTICAL_ANOMALIES[id].icon,
+      name: t(`anomaly.${id}.name`),
+      rule: t(`anomaly.${id}.rule`),
+      reward: t('route.cardAnomalyReward')
+    };
+  }
+  if (id === 'shop') return { icon: '◈', name: t('route.cardShopName'), rule: t('route.cardShopRule'), reward: t('route.cardShopReward') };
+  if (id === 'supply') return { icon: '⚡', name: t('route.cardSupplyName'), rule: t('route.cardSupplyRule'), reward: t('route.cardSupplyReward') };
+  if (id === 'lab') return { icon: '⚗', name: t('route.cardLabName'), rule: t('route.cardLabRule'), reward: t('route.cardLabReward') };
+  return { icon: '▦', name: t('route.cardNormalName'), rule: t('route.cardNormalRule'), reward: t('route.cardNormalReward') };
 }
 
 export function enterTacticalRoute(game, focus = true) {
@@ -146,6 +154,7 @@ export function labBenchRelic(game) {
 
 export function resolveTacticalEvent(game, choice) {
   if (game.mode !== 'tactical') return;
+  const t = game.hooks.t;
   if (game.tacticalRoute.phase === 'supply') {
     if (choice === 'heal') game.state.taps = Math.min(game.state.maxTaps, game.state.taps + 5);
     else if (choice === 'capacity' && game.state.maxTaps < MAX_TACTICAL_TAPS) game.state.maxTaps = Math.min(MAX_TACTICAL_TAPS, game.state.maxTaps + 2);
@@ -158,18 +167,19 @@ export function resolveTacticalEvent(game, choice) {
       const relic = shuffle(available, game.rng)[0];
       const inv = curInv(game);
       inv.owned.push(relic.id);
+      const name = t(`relic.${relic.id}.name`);
       if (inv.equipped.length < maxSlots(game)) {
         inv.equipped.push(relic.id);
-        game.hooks.toast(`${relic.name} を即装備しました`, '#00e58b');
+        game.hooks.toast(t('toast.relicEquipped', { name }), '#00e58b');
       } else {
-        game.hooks.toast(`${relic.name} を控えライブラリへ格納`, '#00e5ff');
+        game.hooks.toast(t('toast.relicBenched', { name }), '#00e5ff');
       }
     } else if (choice === 'sell') {
       const relic = labBenchRelic(game);
       if (!relic) return;
       curInv(game).owned = curInv(game).owned.filter(id => id !== relic.id);
       game.state.coins += 6;
-      game.hooks.toast(`${relic.name} を売却 +6🪙`, '#ffb020');
+      game.hooks.toast(t('toast.relicSold', { name: t(`relic.${relic.id}.name`) }), '#ffb020');
     } else if (choice !== 'leave') return;
   } else return;
   completeTacticalCard(game);

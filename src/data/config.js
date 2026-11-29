@@ -7,30 +7,38 @@ export const MAX_REACTOR_PROCS_PER_TURN = 6;
 export const MAX_DROPLETS = 80;
 
 export const MUTATIONS = [
-  { id: 'cross', name: 'クロス変異', cost: 4, desc: '次ステージ以降、斜め4方向オービタル原子の出現率が+12%。' },
-  { id: 'golden', name: 'ゴールデン変異', cost: 4, desc: '電離で+1コイン＆基礎点2倍の黄金同位体の出現率+10%。' },
-  { id: 'prism', name: 'プリズム変異', cost: 5, desc: '1発命中で貫通ビームを放つプリズム出現率+8%。' }
+  { id: 'cross', cost: 4 },
+  { id: 'golden', cost: 4 },
+  { id: 'prism', cost: 5 }
 ];
 
 export const TOOLS = [
-  { id: 'swap', name: 'スワップ', icon: '⇄', cost: 3, desc: '任意の2マスの原子を入れ替える。' },
-  { id: 'blast', name: 'ピンポイント爆破', icon: '✹', cost: 3, desc: '指定1マスを耐久無視で即座に電離させる。' },
-  { id: 'mirror', name: 'ミラーシールド', icon: '◈', cost: 3, desc: '次の1タップの間、画面端が2回反射壁になる。' }
+  { id: 'swap', icon: '⇄', cost: 3 },
+  { id: 'blast', icon: '✹', cost: 3 },
+  { id: 'mirror', icon: '◈', cost: 3 }
 ];
 
 export const TUNING_SCHEMA = Object.freeze({
-  tacSlots: [4, 2, 12, 1, 'trTacSlots', 'TACTICAL 装備枠数'],
-  odSlots: [6, 2, 12, 1, 'trOdSlots', 'OVERDRIVE 装備枠数'],
-  odCurve: [4.5, 2, 8, 0.5, 'trCurve', 'OVERDRIVE 難易度カーブ'],
-  probMult: [1, 0.5, 2, 0.1, 'trProb', '確率レリック発動補正'],
-  speedMult: [1, 0.5, 2.5, 0.1, 'trSpeed', '電子ビーム移動速度'],
-  assistRate: [65, 0, 100, 5, 'trAssist', 'リフィル進路アシスト率'],
-  initBurstLv: [4, 3, 5, 1, 'trInitLv', '初期電離Lv'],
-  refillLvInc: [1, 0, 2, 1, 'trLvInc', 'リフィル上昇']
+  tacSlots: [4, 2, 12, 1, 'trTacSlots', 'tune.tacSlots'],
+  odSlots: [6, 2, 12, 1, 'trOdSlots', 'tune.odSlots'],
+  odCurve: [4.5, 2, 8, 0.5, 'trCurve', 'tune.odCurve'],
+  probMult: [1, 0.5, 2, 0.1, 'trProb', 'tune.probMult'],
+  speedMult: [1, 0.5, 2.5, 0.1, 'trSpeed', 'tune.speedMult'],
+  assistRate: [65, 0, 100, 5, 'trAssist', 'tune.assistRate'],
+  initBurstLv: [4, 3, 5, 1, 'trInitLv', 'tune.initBurstLv'],
+  refillLvInc: [1, 0, 2, 1, 'trLvInc', 'tune.refillLvInc']
 });
 
 export function defaultTuning() {
   return Object.fromEntries(Object.entries(TUNING_SCHEMA).map(([k, v]) => [k, v[0]]));
+}
+
+export function isTuningCustom(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  for (const [key, [initial]] of Object.entries(TUNING_SCHEMA)) {
+    if (obj[key] !== undefined && obj[key] !== initial) return true;
+  }
+  return false;
 }
 
 export function validateTuning(obj) {

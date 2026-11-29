@@ -7,6 +7,7 @@ import {
 } from './data/config.js';
 import { OVERDRIVE_RELICS } from './data/relics.js';
 import { calcUpgradeCost, calcUpgradeStats } from './data/upgrades.js';
+import { createI18n, detectInitialLang } from './i18n/index.js';
 import {
   clearRunSave,
   createGameContext,
@@ -68,10 +69,15 @@ export function bootApp(win = globalThis.window, opts = {}) {
   const motionQuery = win.matchMedia('(prefers-reduced-motion: reduce)');
   const rng = opts.rng || (() => (win.Math || Math).random());
 
+  const initialLang = detectInitialLang(opts.lang ?? win.navigator?.language);
+  const i18n = createI18n(initialLang);
+  const t = (key, params) => i18n.t(key, params);
+
   const game = createGameContext({
     pathname: win.location.pathname,
     storage: win.localStorage,
-    rng
+    rng,
+    initialLang
   });
 
   const reducedMotion = () => game.preferences.reduceMotion || motionQuery.matches;
@@ -80,7 +86,6 @@ export function bootApp(win = globalThis.window, opts = {}) {
   let shopTimer = null;
   let lastTs = 0;
 
-  // Late-bound UI modules so there are zero circular imports
   let hud;
   let loadout;
   let shop;
@@ -111,12 +116,59 @@ export function bootApp(win = globalThis.window, opts = {}) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function applyStaticTranslations() {
+    if (doc.documentElement) doc.documentElement.lang = i18n.getLang();
+    if ('title' in doc) doc.title = t('app.title');
+    if (typeof doc.querySelectorAll === 'function') {
+      for (const el of doc.querySelectorAll('[data-i18n]')) {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      }
+      for (const el of doc.querySelectorAll('[data-i18n-html]')) {
+        el.innerHTML = t(el.getAttribute('data-i18n-html'));
+      }
+      for (const el of doc.querySelectorAll('[data-i18n-title]')) {
+        el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+      }
+      for (const el of doc.querySelectorAll('[data-i18n-aria]')) {
+        el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+      }
+      for (const el of doc.querySelectorAll('[data-i18n-placeholder]')) {
+        el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+      }
+    }
+    for (const [, , , , id, labelKey] of Object.values(TUNING_SCHEMA)) {
+      const inputEl = doc.getElementById(id);
+      inputEl?.setAttribute('aria-label', t(labelKey));
+    }
+  }
+
+  function onLanguageChanged() {
+    applyStaticTranslations();
+    modals.syncPreferencesUI();
+    modals.syncTuningUI();
+    hud.updateUI();
+    if (game.mode === 'tactical' && game.tacticalRoute) {
+      if (game.tacticalRoute.phase !== 'stage') hud.renderTacticalRoute();
+      else hud.syncTacticalScreen();
+    }
+    if (doc.getElementById('loadoutSheet').classList.contains('open')) loadout.renderLoadout();
+    if (doc.getElementById('shopOverlay').classList.contains('open')) {
+      shop.updateShopHeading();
+      shop.renderShop();
+    }
+    if (doc.getElementById('resultOverlay').classList.contains('open')) {
+      modals.renderResultModal();
+    }
+    if (doc.activeElement === canvas) input.describeKeyboardCell();
+  }
+
   hud = createHud({
     game,
     doc,
     win,
     canvas,
     audio,
+    t,
     reducedMotion,
     resizeCanvas,
     renderLoadout: () => loadout.renderLoadout(),
@@ -127,6 +179,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     game,
     doc,
     audio,
+    t,
     renderMutationStatus: () => hud.renderMutationStatus(),
     renderTacticalRoute: () => hud.renderTacticalRoute(),
     updateUI: () => hud.updateUI()
@@ -136,6 +189,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     game,
     doc,
     audio,
+    t,
     showToast: (m, c) => hud.showToast(m, c),
     pulseCoin: () => hud.pulseCoin(),
     renderMutationStatus: () => hud.renderMutationStatus(),
@@ -148,13 +202,15 @@ export function bootApp(win = globalThis.window, opts = {}) {
     doc,
     win,
     audio,
+    i18n,
     debugEnabled,
     reducedMotion,
     showToast: (m, c) => hud.showToast(m, c),
     pulseCoin: () => hud.pulseCoin(),
     updateUI: () => hud.updateUI(),
     renderShop: () => shop.renderShop(),
-    closeLoadoutSheet: () => loadout.closeLoadoutSheet()
+    closeLoadoutSheet: () => loadout.closeLoadoutSheet(),
+    onLanguageChanged
   });
 
   input = createInput({
@@ -163,12 +219,14 @@ export function bootApp(win = globalThis.window, opts = {}) {
     win,
     canvas,
     audio,
+    t,
     updateUI: () => hud.updateUI(),
     closeModal: id => modals.closeModal(id),
     closeLoadoutSheet: () => loadout.closeLoadoutSheet()
   });
 
   Object.assign(game.hooks, {
+    t,
     isReducedMotion: reducedMotion,
     audio: (method, ...args) => audio[method]?.(...args),
     toast: (msg, color) => hud.showToast(msg, color),
@@ -195,12 +253,13 @@ export function bootApp(win = globalThis.window, opts = {}) {
       doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
     },
     onGameOver: () => modals.onGameOver(),
-    startStage: newRun => startStage(game, newRun),
+    startStage: (newRun, startOpts) => startStage(game, newRun, startOpts),
     scheduleShop: (fn, ms) => { shopTimer = win.setTimeout(fn, ms); },
     clearShopTimer: () => { win.clearTimeout(shopTimer); },
     clearPointers: () => input.clearPointers(),
     getMuted: () => audio.muted,
-    setMuted: v => { audio.muted = v; }
+    setMuted: v => { audio.muted = v; },
+    onLangRestored: lang => { i18n.setLang(lang); }
   });
 
   function renderFrame(ts) {
@@ -255,9 +314,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
     clearRunSave(game);
     modals.closeModal('resultOverlay');
     modals.closeModal('shopOverlay');
+    modals.closeModal('customOverlay');
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
-    startStage(game, true);
+    startStage(game, true, { custom: false });
   }
 
   function switchMode(m) {
@@ -269,22 +329,27 @@ export function bootApp(win = globalThis.window, opts = {}) {
     doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
     modals.closeModal('resultOverlay');
     modals.closeModal('shopOverlay');
+    modals.closeModal('customOverlay');
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
-    startStage(game, true);
+    startStage(game, true, { custom: false });
     resizeCanvas();
   }
 
-  // Expose handlers on window for inline HTML onclicks and compatibility
   Object.assign(win, {
     switchMode,
     restartRun,
     toggleMute: modals.toggleMute,
+    setLanguage: modals.setLanguage,
     openHelp: modals.openHelp,
     closeModal: modals.closeModal,
     openTuning: modals.openTuning,
+    openCustomRules: modals.openCustomRules,
     toggleTunePeek: modals.toggleTunePeek,
     applyTune: modals.applyTune,
+    resetCustomTuning: modals.resetCustomTuning,
+    applyCustomToCurrentRun: modals.applyCustomToCurrentRun,
+    startCustomRun: modals.startCustomRun,
     exportTuneJson: modals.exportTuneJson,
     importTuneJson: modals.importTuneJson,
     resetPreferences: modals.resetPreferences,
@@ -303,12 +368,12 @@ export function bootApp(win = globalThis.window, opts = {}) {
   // Boot sequence
   loadPreferences(game);
   loadRecords(game);
-  for (const [, min, max, step, id, label] of Object.values(TUNING_SCHEMA)) {
+  for (const [, min, max, step, id, labelKey] of Object.values(TUNING_SCHEMA)) {
     const inputEl = doc.getElementById(id);
     inputEl.min = min;
     inputEl.max = max;
     inputEl.step = step;
-    inputEl.setAttribute('aria-label', label);
+    inputEl.setAttribute('aria-label', t(labelKey));
   }
   doc.getElementById('debugBench').hidden = !debugEnabled;
   for (const [id, key] of [['prefNumbers', 'numbers'], ['prefMotion', 'reduceMotion']]) {
@@ -318,8 +383,16 @@ export function bootApp(win = globalThis.window, opts = {}) {
       modals.saveOrWarn();
     });
   }
+  const prefMute = doc.getElementById('prefMute');
+  prefMute?.addEventListener('change', e => {
+    audio.muted = e.target.checked;
+    modals.syncPreferencesUI();
+    if (!audio.muted) audio.mechClick('equip');
+    modals.saveOrWarn();
+  });
   motionQuery.addEventListener?.('change', modals.syncPreferencesUI);
   input.bindEvents();
+  applyStaticTranslations();
   modals.syncPreferencesUI();
   modals.syncTuningUI();
   resizeCanvas();
@@ -332,7 +405,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     initializeOverdrivePool,
     generateShopOffers
   };
-  if (!restoreRunState(game, restoreDeps)) startStage(game, true);
+  if (!restoreRunState(game, restoreDeps)) startStage(game, true, { custom: false });
 
   win.addEventListener('resize', resizeCanvas);
   win.addEventListener('load', resizeCanvas);
@@ -340,8 +413,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
 
   return {
     game,
+    i18n,
     state: game.state,
     tuning: game.tuning,
+    customTuning: game.customTuning,
     preferences: game.preferences,
     records: game.records,
     AudioSys: audio,
@@ -374,7 +449,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     activateCell: (r, c) => activateCell(game, r, c),
     applyTacticalAnomalies: () => applyTacticalAnomalies(game),
     saveRunState: phase => saveRunState(game, phase),
-    startStage: newRun => startStage(game, newRun),
+    startStage: (newRun, startOpts) => startStage(game, newRun, startOpts),
     stepChain: (dt, simDt) => stepChain(game, dt, simDt),
     playbackTempo: input.playbackTempo,
     rollOverdriveRelics: (catalog, customRng) => rollOverdriveRelics(game, catalog, customRng),

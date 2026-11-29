@@ -90,14 +90,14 @@ export function settleTacticalAnomalies(game) {
     if (drop) {
       drop.lv--;
       drop.cooled = true;
-      game.hooks.flashAnomaly('冷却 1セル · 残1→2');
+      game.hooks.flashAnomaly(game.hooks.t('anomaly.cooled'));
     }
   }
   if (game.state.spentPulseThisTurn && traits.includes('freeze')) {
     const drop = game.grid.flat().find(cell => cell && !cell.frozen);
     if (drop) {
       drop.frozen = true;
-      game.hooks.flashAnomaly('再凍結 1セル');
+      game.hooks.flashAnomaly(game.hooks.t('anomaly.refrozen'));
     }
   }
 }

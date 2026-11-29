@@ -1,9 +1,11 @@
+import { t as defaultT } from '../i18n/index.js';
+
 export const OVERDRIVE_UPGRADES = [
-  { id: 'pre_charge', name: '初期励起', icon: '⚡', role: '電離', roleCls: 'role-ion', baseCost: 3, costRate: 1.45, desc: '開始時・リフィル直後に未臨界セルへ事前励起（最大でも臨界止め）。' },
-  { id: 'over_excite', name: '過励起', icon: '✦', role: '貫通', roleCls: 'role-pierce', baseCost: 4, costRate: 1.50, desc: 'タップ・ビーム着弾時、確率で励起量が+1ではなく+2準位になる。' },
-  { id: 'resonance_arc', name: '共鳴放電', icon: '↯', role: '連鎖', roleCls: 'role-chain', baseCost: 4, costRate: 1.50, desc: '一定電離ごとに臨界優先の未消去セルへ自動で追撃パルスを放電。' },
-  { id: 'refill_surge', name: 'リフィル余波', icon: '✴', role: '誘爆', roleCls: 'role-surge', baseCost: 4, costRate: 1.48, desc: '全消しリフィル完了直後、新盤面へ自動で励起パルスを撃ち込む。' },
-  { id: 'pulse_recycle', name: 'パルス還流', icon: '↻', role: '補給', roleCls: 'role-taps', baseCost: 5, costRate: 1.55, desc: 'ステージ累計電離で残パルスを+1回復（同面回復ごとに必要数+4）。' }
+  { id: 'pre_charge', icon: '⚡', roleKey: 'role.ion', roleCls: 'role-ion', baseCost: 3, costRate: 1.45 },
+  { id: 'over_excite', icon: '✦', roleKey: 'role.pierce', roleCls: 'role-pierce', baseCost: 4, costRate: 1.50 },
+  { id: 'resonance_arc', icon: '↯', roleKey: 'role.chain', roleCls: 'role-chain', baseCost: 4, costRate: 1.50 },
+  { id: 'refill_surge', icon: '✴', roleKey: 'role.surge', roleCls: 'role-surge', baseCost: 4, costRate: 1.48 },
+  { id: 'pulse_recycle', icon: '↻', roleKey: 'role.taps', roleCls: 'role-taps', baseCost: 5, costRate: 1.55 }
 ];
 
 export const OVERDRIVE_UPGRADE_MAP = Object.fromEntries(OVERDRIVE_UPGRADES.map(u => [u.id, u]));
@@ -47,20 +49,21 @@ export function calcUpgradeStats(id, lv, probMult = 1) {
   return {};
 }
 
-export function formatUpgradeDelta(id, lv, probMult = 1) {
+export function formatUpgradeDelta(id, lv, probMult = 1, t = defaultT) {
   const cur = calcUpgradeStats(id, lv, probMult);
   const nxt = calcUpgradeStats(id, lv + 1, probMult);
   const pct = v => `${Math.round(v * 100)}%`;
-  if (id === 'pre_charge') return `Lv.${lv} → Lv.${lv + 1} / 事前励起 ${cur.charges}回 → ${nxt.charges}回`;
-  if (id === 'over_excite') return `Lv.${lv} → Lv.${lv + 1} / 発動率 ${pct(cur.prob)} → ${pct(nxt.prob)}`;
+  const next = lv + 1;
+  if (id === 'pre_charge') return t('upg.delta.pre_charge', { lv, next, cur: cur.charges, nxt: nxt.charges });
+  if (id === 'over_excite') return t('upg.delta.over_excite', { lv, next, cur: pct(cur.prob), nxt: pct(nxt.prob) });
   if (id === 'resonance_arc') {
-    const curStr = lv <= 0 ? '未解放' : `${cur.threshold}電離ごと${cur.bolts}発`;
-    return `Lv.${lv} → Lv.${lv + 1} / ${curStr} → ${nxt.threshold}電離ごと${nxt.bolts}発`;
+    const curStr = lv <= 0 ? t('upg.delta.locked') : t('upg.delta.resonance_arc_cur', { threshold: cur.threshold, bolts: cur.bolts });
+    return t('upg.delta.resonance_arc', { lv, next, cur: curStr, nxtThreshold: nxt.threshold, nxtBolts: nxt.bolts });
   }
-  if (id === 'refill_surge') return `Lv.${lv} → Lv.${lv + 1} / 誘爆 ${cur.pulses}発 → ${nxt.pulses}発`;
+  if (id === 'refill_surge') return t('upg.delta.refill_surge', { lv, next, cur: cur.pulses, nxt: nxt.pulses });
   if (id === 'pulse_recycle') {
-    const curStr = lv <= 0 ? '未解放' : `${cur.req}電離(上限+${cur.stageCap})`;
-    return `Lv.${lv} → Lv.${lv + 1} / ${curStr} → ${nxt.req}電離(上限+${nxt.stageCap})`;
+    const curStr = lv <= 0 ? t('upg.delta.locked') : t('upg.delta.pulse_recycle_cur', { req: cur.req, cap: cur.stageCap });
+    return t('upg.delta.pulse_recycle', { lv, next, cur: curStr, nxtReq: nxt.req, nxtCap: nxt.stageCap });
   }
-  return `Lv.${lv} → Lv.${lv + 1}`;
+  return `Lv.${lv} → Lv.${next}`;
 }

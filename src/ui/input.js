@@ -7,6 +7,7 @@ export function createInput({
   win,
   canvas,
   audio,
+  t,
   updateUI,
   closeModal,
   closeLoadoutSheet
@@ -28,10 +29,13 @@ export function createInput({
     clampKeyboardCell();
     const { r, c } = keyboardCell;
     const d = game.grid[r]?.[c];
+    const coords = t('a11y.cellCoords', { row: r + 1, col: c + 1 });
     const content = d
-      ? '残耐久 ' + Math.max(1, d.burstLv - d.lv) + '、' + d.type + (d.frozen ? '、凍結' : '') + (d.armor ? '、装甲 ' + d.armor : '')
-      : game.bumpers[r]?.[c] ? '偏向板 ' + game.bumpers[r][c] : '空き';
-    doc.getElementById('boardCell').textContent = (r + 1) + '行 ' + (c + 1) + '列、' + content + (game.state.busy ? '、連鎖中' : '');
+      ? t('a11y.cellDrop', { rem: Math.max(1, d.burstLv - d.lv), type: d.type }) +
+        (d.frozen ? t('a11y.cellFrozen') : '') +
+        (d.armor ? t('a11y.cellArmor', { armor: d.armor }) : '')
+      : game.bumpers[r]?.[c] ? t('a11y.cellBumper', { bumper: game.bumpers[r][c] }) : t('a11y.cellEmpty');
+    doc.getElementById('boardCell').textContent = `${coords}, ${content}${game.state.busy ? t('a11y.cellBusy') : ''}`;
   }
 
   function playbackTempo() {
@@ -113,13 +117,13 @@ export function createInput({
       activateCell(game, r, c);
     });
 
-    for (const modalId of ['tuneOverlay', 'helpOverlay']) {
+    for (const modalId of ['tuneOverlay', 'customOverlay', 'helpOverlay']) {
       const ov = doc.getElementById(modalId);
       ov.addEventListener('keydown', e => {
         if (e.key === 'Escape') { e.preventDefault(); closeModal(modalId); }
       });
       ov.addEventListener('click', e => {
-        if (e.target === ov && !(modalId === 'tuneOverlay' && game.state.peekMode)) closeModal(modalId);
+        if (e.target === ov && !(modalId === 'customOverlay' && game.state.peekMode)) closeModal(modalId);
       });
     }
 
@@ -127,6 +131,8 @@ export function createInput({
       if (e.key !== 'Escape') return;
       if (doc.getElementById('helpOverlay').classList.contains('open')) {
         e.preventDefault(); closeModal('helpOverlay');
+      } else if (doc.getElementById('customOverlay').classList.contains('open')) {
+        e.preventDefault(); closeModal('customOverlay');
       } else if (doc.getElementById('tuneOverlay').classList.contains('open')) {
         e.preventDefault(); closeModal('tuneOverlay');
       } else if (doc.getElementById('loadoutSheet').classList.contains('open') &&

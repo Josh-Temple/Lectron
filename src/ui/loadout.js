@@ -13,6 +13,7 @@ export function createLoadout({
   game,
   doc,
   audio,
+  t,
   renderMutationStatus,
   renderTacticalRoute,
   updateUI
@@ -35,8 +36,8 @@ export function createLoadout({
     sheet.classList.toggle('locked-sheet', !canEdit);
     doc.getElementById('eqCount').textContent = `${inv.equipped.length}/${maxSlots(game)}`;
     doc.getElementById('loadoutNote').textContent = canEdit
-      ? 'UNLOCKED · 上の盤面を見ながらワンタップで装備⇔控えを入替可能'
-      : 'LOCKED · すでにタップ済みのため、次のステージ開始時に組み替え可能';
+      ? t('loadout.noteUnlocked')
+      : t('loadout.noteLocked');
     renderMutationStatus();
 
     const eqBox = doc.getElementById('equippedList');
@@ -50,8 +51,8 @@ export function createLoadout({
       const div = doc.createElement('div');
       div.className = 'card equipped' + (game.mode === 'overdrive' && r.rarity ? ' rarity-' + r.rarity : '');
       div.innerHTML = `<div class="card-icon">${relicIcon(r.id)}</div>
-        <div class="card-info"><div class="card-title-row"><span class="card-name">${r.name}</span>${roleBadgeHtml('relic', r)}</div><div class="card-desc">${r.desc}</div></div>
-        <button class="btn-ghost" ${!canEdit ? 'disabled' : ''}>外す</button>`;
+        <div class="card-info"><div class="card-title-row"><span class="card-name">${t(`relic.${r.id}.name`)}</span>${roleBadgeHtml('relic', r, t)}</div><div class="card-desc">${t(`relic.${r.id}.desc`)}</div></div>
+        <button class="btn-ghost" ${!canEdit ? 'disabled' : ''}>${t('loadout.unequip')}</button>`;
       div.querySelector('button').onclick = () => {
         if (!canEdit) return;
         inv.equipped = inv.equipped.filter(x => x !== id);
@@ -67,7 +68,7 @@ export function createLoadout({
       };
       eqBox.appendChild(div);
     });
-    if (inv.equipped.length === 0) eqBox.innerHTML = '<div style="font-size:11px;color:var(--mute)">装備中のレリックはありません</div>';
+    if (inv.equipped.length === 0) eqBox.innerHTML = `<div style="font-size:11px;color:var(--mute)">${t('loadout.emptyEquipped')}</div>`;
 
     const bench = inv.owned.filter(id => !inv.equipped.includes(id));
     bench.forEach(id => {
@@ -76,8 +77,8 @@ export function createLoadout({
       const div = doc.createElement('div');
       div.className = 'card' + (game.mode === 'overdrive' && r.rarity ? ' rarity-' + r.rarity : '');
       div.innerHTML = `<div class="card-icon">${relicIcon(r.id)}</div>
-        <div class="card-info"><div class="card-title-row"><span class="card-name">${r.name}</span>${roleBadgeHtml('relic', r)}</div><div class="card-desc">${r.desc}</div></div>
-        <button class="btn-primary" ${(!canEdit || inv.equipped.length >= maxSlots(game)) ? 'disabled' : ''}>装備</button>`;
+        <div class="card-info"><div class="card-title-row"><span class="card-name">${t(`relic.${r.id}.name`)}</span>${roleBadgeHtml('relic', r, t)}</div><div class="card-desc">${t(`relic.${r.id}.desc`)}</div></div>
+        <button class="btn-primary" ${(!canEdit || inv.equipped.length >= maxSlots(game)) ? 'disabled' : ''}>${t('loadout.equip')}</button>`;
       div.querySelector('button').onclick = () => {
         if (!canEdit || inv.equipped.length >= maxSlots(game)) return;
         inv.equipped.push(id);
@@ -93,7 +94,7 @@ export function createLoadout({
       };
       bnBox.appendChild(div);
     });
-    if (bench.length === 0) bnBox.innerHTML = '<div style="font-size:11px;color:var(--mute)">控えなし（ショップで追加）</div>';
+    if (bench.length === 0) bnBox.innerHTML = `<div style="font-size:11px;color:var(--mute)">${t('loadout.emptyBench')}</div>`;
   }
 
   function toggleLoadoutSheet() {

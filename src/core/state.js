@@ -7,6 +7,7 @@ import {
   TOOLS,
   calcOverdriveTarget,
   defaultTuning,
+  isTuningCustom,
   validateTuning
 } from '../data/config.js';
 import { OVERDRIVE_RELICS, TACTICAL_RELICS } from '../data/relics.js';
@@ -17,6 +18,7 @@ import {
   defaultUpgrades
 } from '../data/upgrades.js';
 import { BOSS_MODS } from '../data/anomalies.js';
+import { normalizeLang } from '../i18n/index.js';
 
 export function newOverdriveEconomy() {
   return {
@@ -93,6 +95,8 @@ export function createInitialState() {
     pendingRefill: false,
     stageCleared: false,
     runOver: false,
+    isCustomRun: false,
+    isDebugUsed: false,
     peekMode: false,
     lastShareText: '',
     startBest: { stage: 0, score: 0, chain: 0 },
@@ -106,6 +110,7 @@ export function createInitialState() {
 export function createDefaultHooks() {
   const noop = () => {};
   return {
+    t: key => key,
     isReducedMotion: () => false,
     audio: noop,
     toast: noop,
@@ -133,17 +138,20 @@ export function createDefaultHooks() {
     clearShopTimer: noop,
     clearPointers: noop,
     getMuted: () => false,
-    setMuted: noop
+    setMuted: noop,
+    onLangRestored: noop
   };
 }
 
 export function createGameContext(options = {}) {
   const pathname = options.pathname ?? '/';
+  const initialLang = normalizeLang(options.initialLang) || 'ja';
   return {
     mode: 'tactical',
     tacticalRoute: null,
     tuning: defaultTuning(),
-    preferences: { numbers: false, reduceMotion: false },
+    customTuning: defaultTuning(),
+    preferences: { numbers: false, reduceMotion: false, lang: initialLang },
     records: {
       tactical: { stage: 0, score: 0, chain: 0 },
       overdrive: { stage: 0, score: 0, chain: 0 }
@@ -256,10 +264,17 @@ export function loadPreferences(game) {
   try {
     const saved = JSON.parse(game.storage.getItem(game.storageKey) || 'null');
     if (!saved || saved.version !== 1) return;
-    Object.assign(game.tuning, validateTuning(saved.tuning).values);
+    // Migrate legacy `tuning` or load `customTuning` strictly into customTuning (never official `game.tuning`).
+    const rawCustom = saved.customTuning ?? saved.tuning;
+    if (rawCustom) Object.assign(game.customTuning, validateTuning(rawCustom).values);
     if (typeof saved.muted === 'boolean') game.hooks.setMuted(saved.muted);
-    for (const key of Object.keys(game.preferences)) {
+    for (const key of ['numbers', 'reduceMotion']) {
       if (typeof saved.preferences?.[key] === 'boolean') game.preferences[key] = saved.preferences[key];
+    }
+    const savedLang = normalizeLang(saved.lang ?? saved.preferences?.lang);
+    if (savedLang) {
+      game.preferences.lang = savedLang;
+      game.hooks.onLangRestored(savedLang);
     }
   } catch (_) { /* Storage unavailable or malformed; defaults remain usable. */ }
 }
@@ -269,9 +284,14 @@ export function savePreferences(game) {
   try {
     game.storage.setItem(game.storageKey, JSON.stringify({
       version: 1,
-      tuning: game.tuning,
+      lang: game.preferences.lang,
+      customTuning: game.customTuning,
       muted: game.hooks.getMuted(),
-      preferences: game.preferences
+      preferences: {
+        numbers: game.preferences.numbers,
+        reduceMotion: game.preferences.reduceMotion,
+        lang: game.preferences.lang
+      }
     }));
     return true;
   } catch (_) { return false; }
@@ -300,6 +320,7 @@ export function saveRecords(game) {
 }
 
 export function commitBestRecords(game) {
+  if (game.state.isCustomRun || game.state.isDebugUsed) return;
   const rec = game.records[game.mode];
   let changed = false;
   if (game.state.stage > rec.stage) { rec.stage = game.state.stage; changed = true; }
@@ -322,7 +343,7 @@ export function shouldAutosaveStage(game) {
   const mut = inv.mutations;
   const hasUpg = game.mode === 'overdrive' && Object.values(inv.upgrades || {}).some(v => v > 0);
   return game.state.stage > 1 || inv.owned.length > 0 || game.state.coins !== 4 ||
-    mut.cross > 0 || mut.golden > 0 || mut.prism > 0 || hasUpg;
+    mut.cross > 0 || mut.golden > 0 || mut.prism > 0 || hasUpg || game.state.isCustomRun || game.state.isDebugUsed;
 }
 
 export function serializeGrid(game) {
@@ -344,6 +365,9 @@ export function saveRunState(game, phase = 'stage') {
       version: 1,
       mode,
       phase,
+      isCustomRun: !!state.isCustomRun,
+      isDebugUsed: !!state.isDebugUsed,
+      runTuning: state.isCustomRun ? { ...game.tuning } : null,
       tacticalRoute: mode === 'tactical' ? game.tacticalRoute : null,
       stage: state.stage,
       taps: state.taps,
@@ -454,6 +478,17 @@ export function restoreRunState(game, deps) {
     const savedRoute = saved.mode === 'tactical' ? deps.restoreTacticalRoute(game, saved.tacticalRoute, saved.phase) : null;
     game.mode = saved.mode;
     game.tacticalRoute = savedRoute;
+
+    // Restore custom/debug flags and isolate official runs from customTuning
+    Object.assign(game.tuning, defaultTuning());
+    state.isCustomRun = saved.isCustomRun === true;
+    state.isDebugUsed = saved.isDebugUsed === true;
+    if (state.isCustomRun && saved.runTuning) {
+      Object.assign(game.tuning, validateTuning(saved.runTuning).values);
+    } else if (isTuningCustom(game.tuning)) {
+      Object.assign(game.tuning, defaultTuning());
+    }
+
     game.hooks.onModeRestored(game.mode);
 
     state.inv.tactical = sanitizeSavedInv(game, saved.inv?.tactical, 'tactical');
@@ -573,7 +608,7 @@ export function restoreRunState(game, deps) {
           if (o.kind === 'relic') item = cat.find(r => r.id === o.id);
           else if (o.kind === 'mutation') item = MUTATIONS.find(m => m.id === o.id);
           else if (o.kind === 'tool') item = TOOLS.find(t => t.id === o.id);
-          else if (o.kind === 'taps') item = { id: 'buy_taps', name: '残弾補給 (+3 TAP)', cost: 3, desc: '次のステージへ持ち越すタップ数を+3回復。' };
+          else if (o.kind === 'taps') item = { id: 'buy_taps', cost: 3 };
           if (item) game.shopOffers.push({ kind: o.kind, item, bought: !!o.bought });
         });
       }
@@ -589,7 +624,7 @@ export function restoreRunState(game, deps) {
     game.hooks.syncTacticalScreen();
     game.hooks.clampKeyboardCell();
     game.hooks.updateUI();
-    game.hooks.toast('💾 前回のランを途中再開しました', '#00e5ff');
+    game.hooks.toast(game.hooks.t('toast.resumed'), '#00e5ff');
     return true;
   } catch (_) {
     clearRunSave(game);

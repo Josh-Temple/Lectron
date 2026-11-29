@@ -2,6 +2,7 @@ import {
   TUNING_SCHEMA,
   calcOverdriveTarget,
   defaultTuning,
+  isTuningCustom,
   validateTuning
 } from '../data/config.js';
 import {
@@ -10,7 +11,9 @@ import {
   curInv,
   maxSlots,
   relicCatalog,
-  savePreferences
+  savePreferences,
+  saveRunState,
+  shouldAutosaveStage
 } from '../core/state.js';
 import { enterTacticalRoute } from '../core/tactical.js';
 import { startStage } from '../core/simulation.js';
@@ -20,59 +23,95 @@ export function createModals({
   doc,
   win,
   audio,
+  i18n,
   debugEnabled,
   reducedMotion,
   showToast,
   pulseCoin,
   updateUI,
   renderShop,
-  closeLoadoutSheet
+  closeLoadoutSheet,
+  onLanguageChanged
 }) {
+  const t = (key, params) => i18n.t(key, params);
+
   function syncPreferencesUI() {
     doc.getElementById('prefNumbers').checked = game.preferences.numbers;
     doc.getElementById('prefMotion').checked = game.preferences.reduceMotion;
+    const prefMute = doc.getElementById('prefMute');
+    if (prefMute) prefMute.checked = audio.muted;
     doc.getElementById('btnMute').textContent = audio.muted ? '🔇' : '🔊';
     doc.getElementById('btnMute').setAttribute('aria-pressed', String(audio.muted));
     doc.body.classList.toggle('reduce-motion', reducedMotion());
+    const lang = i18n.getLang();
+    const btnJa = doc.getElementById('btnLangJa');
+    const btnEn = doc.getElementById('btnLangEn');
+    if (btnJa) {
+      btnJa.classList.toggle('active-lang', lang === 'ja');
+      btnJa.setAttribute('aria-pressed', String(lang === 'ja'));
+    }
+    if (btnEn) {
+      btnEn.classList.toggle('active-lang', lang === 'en');
+      btnEn.setAttribute('aria-pressed', String(lang === 'en'));
+    }
   }
 
   function saveOrWarn() {
-    if (!savePreferences(game)) showToast('設定を端末に保存できません（このページ内では適用済み）', '#ffb020');
+    if (!savePreferences(game)) showToast(t('toast.prefSaveFailed'), '#ffb020');
   }
 
   function syncTuningUI() {
-    const { tuning } = game;
-    doc.getElementById('trTacSlots').value = tuning.tacSlots;
-    doc.getElementById('tvTacSlots').textContent = tuning.tacSlots;
-    doc.getElementById('trOdSlots').value = tuning.odSlots;
-    doc.getElementById('tvOdSlots').textContent = tuning.odSlots;
-    doc.getElementById('trCurve').value = tuning.odCurve;
-    doc.getElementById('tvCurve').textContent = tuning.odCurve + 'x';
-    doc.getElementById('trProb').value = tuning.probMult;
-    doc.getElementById('tvProb').textContent = tuning.probMult.toFixed(1) + 'x';
-    doc.getElementById('trSpeed').value = tuning.speedMult;
-    doc.getElementById('tvSpeed').textContent = tuning.speedMult.toFixed(1) + 'x';
-    doc.getElementById('trAssist').value = tuning.assistRate;
-    doc.getElementById('tvAssist').textContent = tuning.assistRate + '%';
-    doc.getElementById('trInitLv').value = tuning.initBurstLv;
-    doc.getElementById('trLvInc').value = tuning.refillLvInc;
-    doc.getElementById('tvLv').textContent = `初期Lv.${tuning.initBurstLv} / 基準+${tuning.refillLvInc}`;
-    doc.getElementById('jsonBox').value = JSON.stringify(tuning, null, 2);
+    const ct = game.customTuning;
+    doc.getElementById('trTacSlots').value = ct.tacSlots;
+    doc.getElementById('tvTacSlots').textContent = ct.tacSlots;
+    doc.getElementById('trOdSlots').value = ct.odSlots;
+    doc.getElementById('tvOdSlots').textContent = ct.odSlots;
+    doc.getElementById('trCurve').value = ct.odCurve;
+    doc.getElementById('tvCurve').textContent = ct.odCurve + 'x';
+    doc.getElementById('trProb').value = ct.probMult;
+    doc.getElementById('tvProb').textContent = ct.probMult.toFixed(1) + 'x';
+    doc.getElementById('trSpeed').value = ct.speedMult;
+    doc.getElementById('tvSpeed').textContent = ct.speedMult.toFixed(1) + 'x';
+    doc.getElementById('trAssist').value = ct.assistRate;
+    doc.getElementById('tvAssist').textContent = ct.assistRate + '%';
+    doc.getElementById('trInitLv').value = ct.initBurstLv;
+    doc.getElementById('trLvInc').value = ct.refillLvInc;
+    doc.getElementById('tvLv').textContent = t('custom.lvLabel', { init: ct.initBurstLv, inc: ct.refillLvInc });
+    doc.getElementById('jsonBox').value = JSON.stringify(ct, null, 2);
+    const statusEl = doc.getElementById('customRunStatus');
+    if (statusEl) {
+      statusEl.textContent = game.state.isCustomRun ? t('custom.statusCustom') : t('custom.statusOfficial');
+      statusEl.classList.toggle('is-custom', game.state.isCustomRun);
+    }
   }
 
-  function afterTuningChange() {
-    if (game.mode === 'overdrive') game.state.targetScore = calcOverdriveTarget(game.state.stage, game.tuning.odCurve);
+  function afterCustomDraftChange() {
+    // Only live-apply into active run if this run is ALREADY a custom run;
+    // official runs are strictly isolated until explicit user confirmation.
+    if (game.state.isCustomRun) {
+      Object.assign(game.tuning, defaultTuning(), game.customTuning);
+      if (game.mode === 'overdrive') game.state.targetScore = calcOverdriveTarget(game.state.stage, game.tuning.odCurve);
+      if (shouldAutosaveStage(game)) saveRunState(game, game.mode === 'tactical' && game.tacticalRoute?.phase !== 'stage' ? 'route' : 'stage');
+    }
     syncTuningUI();
     updateUI();
   }
 
   function resetPreferences() {
-    Object.assign(game.tuning, defaultTuning());
+    Object.assign(game.customTuning, defaultTuning());
     game.preferences.numbers = false;
     game.preferences.reduceMotion = false;
     audio.muted = false;
     syncPreferencesUI();
-    afterTuningChange();
+    afterCustomDraftChange();
+    saveOrWarn();
+  }
+
+  function setLanguage(lang) {
+    const next = i18n.setLang(lang);
+    game.preferences.lang = next;
+    syncPreferencesUI();
+    onLanguageChanged();
     saveOrWarn();
   }
 
@@ -94,10 +133,12 @@ export function createModals({
     const el = doc.getElementById(id);
     if (!el) return;
     el.classList.remove('open');
-    if (id === 'tuneOverlay') {
+    if (id === 'customOverlay') {
       game.state.peekMode = false;
       el.classList.remove('peek-mode');
       doc.getElementById('btnPeek').classList.remove('active-peek');
+      if (el.contains(doc.activeElement)) doc.getElementById('btnTune').focus();
+    } else if (id === 'tuneOverlay') {
       if (el.contains(doc.activeElement)) doc.getElementById('btnTune').focus();
     } else if (id === 'helpOverlay') {
       if (el.contains(doc.activeElement)) doc.getElementById('btnHelp').focus();
@@ -106,88 +147,169 @@ export function createModals({
 
   function openTuning() {
     closeLoadoutSheet();
-    syncTuningUI();
+    syncPreferencesUI();
     audio.mechClick('equip');
     doc.getElementById('tuneOverlay').classList.add('open');
+    doc.getElementById('btnSettingsClose')?.focus();
+  }
+
+  function openCustomRules() {
+    closeModal('tuneOverlay');
+    closeLoadoutSheet();
+    syncTuningUI();
+    audio.mechClick('equip');
+    doc.getElementById('customOverlay').classList.add('open');
     doc.getElementById('btnPeek').focus();
   }
 
   function toggleTunePeek() {
     game.state.peekMode = !game.state.peekMode;
-    doc.getElementById('tuneOverlay').classList.toggle('peek-mode', game.state.peekMode);
+    doc.getElementById('customOverlay').classList.toggle('peek-mode', game.state.peekMode);
     doc.getElementById('btnPeek').classList.toggle('active-peek', game.state.peekMode);
   }
 
   function applyTune() {
     const raw = Object.fromEntries(Object.entries(TUNING_SCHEMA).map(([key, v]) => [key, doc.getElementById(v[4]).value]));
-    Object.assign(game.tuning, validateTuning(raw).values);
-    afterTuningChange();
+    Object.assign(game.customTuning, validateTuning(raw).values);
+    afterCustomDraftChange();
     saveOrWarn();
   }
 
+  function resetCustomTuning() {
+    Object.assign(game.customTuning, defaultTuning());
+    afterCustomDraftChange();
+    saveOrWarn();
+    showToast(t('toast.customResetDefault'), '#00e5ff');
+  }
+
+  function applyCustomToCurrentRun() {
+    const customActive = isTuningCustom(game.customTuning);
+    Object.assign(game.tuning, defaultTuning(), game.customTuning);
+    if (customActive) game.state.isCustomRun = true;
+    if (game.mode === 'overdrive') {
+      game.state.targetScore = calcOverdriveTarget(game.state.stage, game.tuning.odCurve);
+    }
+    syncTuningUI();
+    updateUI();
+    if (!game.state.runOver) {
+      const phase = doc.getElementById('shopOverlay').classList.contains('open')
+        ? 'shop'
+        : (game.mode === 'tactical' && game.tacticalRoute?.phase !== 'stage' ? 'route' : 'stage');
+      saveRunState(game, phase);
+    }
+    closeModal('customOverlay');
+    showToast(t('toast.customAppliedCurrent'), '#ffb020');
+  }
+
+  function startCustomRun() {
+    clearRunSave(game);
+    closeModal('resultOverlay');
+    closeModal('shopOverlay');
+    closeModal('customOverlay');
+    closeLoadoutSheet();
+    audio.mechClick('equip');
+    startStage(game, true, { custom: true });
+    if (game.state.isCustomRun) showToast(t('toast.customStartedNew'), '#ffb020');
+  }
+
   function exportTuneJson() {
-    doc.getElementById('jsonBox').value = JSON.stringify(game.tuning, null, 2);
-    showToast('設定JSONを更新しました', '#00e5ff');
+    doc.getElementById('jsonBox').value = JSON.stringify(game.customTuning, null, 2);
+    showToast(t('toast.jsonExported'), '#00e5ff');
   }
 
   function importTuneJson() {
     let obj;
     try { obj = JSON.parse(doc.getElementById('jsonBox').value); }
-    catch (_) { showToast('⚠️ JSON構文エラー', '#ff2e7e'); return; }
+    catch (_) { showToast(t('toast.jsonSyntaxErr'), '#ff2e7e'); return; }
     const result = validateTuning(obj);
-    if (result.invalidRoot) { showToast('⚠️ 設定値エラー：JSONオブジェクトが必要です', '#ff2e7e'); return; }
-    Object.assign(game.tuning, result.values);
-    afterTuningChange();
-    const detail = [
-      result.ignored.length ? '無視 ' + result.ignored.length + '件' : '',
-      result.adjusted.length ? '補正 ' + result.adjusted.length + '件' : ''
-    ].filter(Boolean).join(' / ');
+    if (result.invalidRoot) { showToast(t('toast.jsonRootErr'), '#ff2e7e'); return; }
+    Object.assign(game.customTuning, result.values);
+    afterCustomDraftChange();
+    const parts = [
+      result.ignored.length ? t('toast.jsonIgnored', { n: result.ignored.length }) : '',
+      result.adjusted.length ? t('toast.jsonAdjusted', { n: result.adjusted.length }) : ''
+    ].filter(Boolean);
+    const detail = parts.length ? ` (${parts.join(' / ')})` : '';
     const saved = savePreferences(game);
-    showToast('設定JSONを適用' + (detail ? '（' + detail + '）' : '') + (saved ? '' : '・保存不可'), detail || !saved ? '#ffb020' : '#00e58b');
+    const saveNote = saved ? '' : t('toast.jsonUnsaved');
+    showToast(t('toast.jsonApplied', { detail, saveNote }), detail || !saved ? '#ffb020' : '#00e58b');
   }
 
-  function onGameOver() {
-    const { state } = game;
-    state.runOver = true;
-    clearRunSave(game);
-    audio.chime(false);
+  function runTagLabel() {
+    const { isCustomRun, isDebugUsed } = game.state;
+    if (isCustomRun && isDebugUsed) return 'CUSTOM · DEV';
+    if (isDebugUsed) return 'DEV';
+    if (isCustomRun) return 'CUSTOM';
+    return '';
+  }
 
+  function renderResultModal() {
+    const { state } = game;
+    const unranked = state.isCustomRun || state.isDebugUsed;
     const prev = state.startBest || { stage: 0, score: 0, chain: 0 };
-    const isNewStage = state.stage > prev.stage;
-    const isNewScore = state.runScore > prev.score && state.runScore > 0;
-    const isNewChain = state.maxChainRun > prev.chain && state.maxChainRun > 0;
-    commitBestRecords(game);
-    updateUI();
+    const isNewStage = !unranked && state.stage > prev.stage;
+    const isNewScore = !unranked && state.runScore > prev.score && state.runScore > 0;
+    const isNewChain = !unranked && state.maxChainRun > prev.chain && state.maxChainRun > 0;
 
     const inv = curInv(game);
     const maxS = maxSlots(game);
     const area = Math.floor((state.stage - 1) / 3) + 1;
     const sub = ((state.stage - 1) % 3) + 1;
     const stageDisp = game.mode === 'tactical'
-      ? `Stage ${String(state.stage).padStart(2, '0')}`
-      : `Area ${area}-${sub} (S${state.stage})`;
+      ? t('result.stageTac', { num: String(state.stage).padStart(2, '0') })
+      : t('result.stageOvd', { area, sub, stage: state.stage });
 
-    state.lastShareText =
-      `⚡ Lectron [${game.mode.toUpperCase()}]\n` +
-      `到達: ${stageDisp} | スコア: ${state.runScore.toLocaleString()} | 最大連鎖: ${state.maxChainRun} | 装備レリック: ${inv.equipped.length}/${maxS}\n` +
-      `#Lectron`;
+    const shareTag = (state.isCustomRun ? ' [CUSTOM]' : '') + (state.isDebugUsed ? ' [DEV]' : '');
+    state.lastShareText = t('result.share', {
+      mode: game.mode.toUpperCase(),
+      tag: shareTag,
+      stage: stageDisp,
+      score: state.runScore.toLocaleString(),
+      chain: state.maxChainRun,
+      eq: inv.equipped.length,
+      max: maxS
+    });
 
-    const badge = '<span class="new-best-badge">NEW BEST</span>';
+    const badge = `<span class="new-best-badge">${t('result.newBest')}</span>`;
     const best = game.records[game.mode];
     const bestStageDisp = game.mode === 'tactical'
-      ? `Stage ${String(best.stage).padStart(2, '0')}`
-      : `Area ${Math.floor((best.stage - 1) / 3) + 1}-${((best.stage - 1) % 3) + 1}`;
-    doc.getElementById('resTitle').textContent = (isNewStage || isNewScore || isNewChain) ? '🏆 NEW RECORD · RUN ENDED' : '💥 RUN ENDED';
-    doc.getElementById('resTitle').style.color = (isNewStage || isNewScore || isNewChain) ? 'var(--amber)' : 'var(--pink)';
+      ? t('result.stageTac', { num: String(best.stage).padStart(2, '0') })
+      : t('result.stageOvdBest', { area: Math.floor((best.stage - 1) / 3) + 1, sub: ((best.stage - 1) % 3) + 1 });
+
+    const tag = runTagLabel();
+    if (unranked) {
+      doc.getElementById('resTitle').textContent = t('result.titleUnranked', { tag });
+      doc.getElementById('resTitle').style.color = 'var(--amber)';
+    } else if (isNewStage || isNewScore || isNewChain) {
+      doc.getElementById('resTitle').textContent = t('result.titleNewBest');
+      doc.getElementById('resTitle').style.color = 'var(--amber)';
+    } else {
+      doc.getElementById('resTitle').textContent = t('result.titleEnded');
+      doc.getElementById('resTitle').style.color = 'var(--pink)';
+    }
+
+    const unrankedBanner = unranked
+      ? `<div class="res-unranked-note">${t('result.unrankedNote', { tag })}</div>`
+      : '';
     doc.getElementById('resBody').innerHTML =
+      unrankedBanner +
       `<div class="res-stats">` +
-        `<div class="res-row"><span>モード</span><span class="res-val-wrap">${game.mode.toUpperCase()}</span></div>` +
-        `<div class="res-row"><span>到達ステージ</span><span class="res-val-wrap">${isNewStage ? badge : ''}<span>${stageDisp}</span></span></div>` +
-        `<div class="res-row"><span>累計スコア</span><span class="res-val-wrap">${isNewScore ? badge : ''}<span>${state.runScore.toLocaleString()}</span></span></div>` +
-        `<div class="res-row"><span>最大連鎖</span><span class="res-val-wrap">${isNewChain ? badge : ''}<span>${state.maxChainRun}</span></span></div>` +
-        `<div class="res-row"><span>装備レリック</span><span class="res-val-wrap"><span>${inv.equipped.length} / ${maxS}</span></span></div>` +
+        `<div class="res-row"><span>${t('result.rowMode')}</span><span class="res-val-wrap">${game.mode.toUpperCase()}${tag ? ` <span class="tag-chip custom-badge">${tag}</span>` : ''}</span></div>` +
+        `<div class="res-row"><span>${t('result.rowStage')}</span><span class="res-val-wrap">${isNewStage ? badge : ''}<span>${stageDisp}</span></span></div>` +
+        `<div class="res-row"><span>${t('result.rowScore')}</span><span class="res-val-wrap">${isNewScore ? badge : ''}<span>${state.runScore.toLocaleString()}</span></span></div>` +
+        `<div class="res-row"><span>${t('result.rowChain')}</span><span class="res-val-wrap">${isNewChain ? badge : ''}<span>${state.maxChainRun}</span></span></div>` +
+        `<div class="res-row"><span>${t('result.rowRelics')}</span><span class="res-val-wrap"><span>${inv.equipped.length} / ${maxS}</span></span></div>` +
       `</div>` +
-      `<div class="res-best-foot" style="margin-top:6px;">自己ベスト — ${bestStageDisp} · ${best.score.toLocaleString()} pt · ${best.chain} 連鎖</div>`;
+      `<div class="res-best-foot" style="margin-top:6px;">${t('result.bestFoot', { stage: bestStageDisp, score: best.score.toLocaleString(), chain: best.chain })}</div>`;
+  }
+
+  function onGameOver() {
+    game.state.runOver = true;
+    clearRunSave(game);
+    audio.chime(false);
+    commitBestRecords(game);
+    updateUI();
+    renderResultModal();
     doc.getElementById('resultOverlay').classList.add('open');
   }
 
@@ -206,16 +328,16 @@ export function createModals({
         ta.select?.();
         const ok = doc.execCommand?.('copy');
         ta.remove?.();
-        if (ok) showToast('📋 戦績テキストをコピーしました！', '#00e58b');
-        else showToast('⚠️ クリップボードへコピーできませんでした', '#ffb020');
+        if (ok) showToast(t('toast.shareCopied'), '#00e58b');
+        else showToast(t('toast.shareFailed'), '#ffb020');
       } catch (_) {
-        showToast('⚠️ クリップボードへコピーできませんでした', '#ffb020');
+        showToast(t('toast.shareFailed'), '#ffb020');
       }
     };
     const nav = win.navigator;
     if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
       nav.clipboard.writeText(text).then(
-        () => showToast('📋 戦績テキストをコピーしました！', '#00e58b'),
+        () => showToast(t('toast.shareCopied'), '#00e58b'),
         fallbackCopy
       );
     } else {
@@ -225,17 +347,19 @@ export function createModals({
 
   function debugUnlockAll() {
     if (!debugEnabled) return;
+    game.state.isDebugUsed = true;
     const inv = curInv(game);
     relicCatalog(game).forEach(r => { if (!inv.owned.includes(r.id)) inv.owned.push(r.id); });
-    showToast('🔓 全レリックを控えライブラリへ追加しました', '#00e58b');
+    showToast(t('toast.devUnlocked'), '#00e58b');
     updateUI();
   }
 
   function debugAddCoins() {
     if (!debugEnabled) return;
+    game.state.isDebugUsed = true;
     game.state.coins += 50;
     pulseCoin();
-    showToast('+50🪙 付与しました', '#ffb020');
+    showToast(t('toast.devCoins'), '#ffb020');
     if (doc.getElementById('shopOverlay').classList.contains('open')) renderShop();
     updateUI();
   }
@@ -243,6 +367,7 @@ export function createModals({
   function debugSkipStage() {
     if (!debugEnabled) return;
     if (game.mode === 'tactical' && ['shop', 'blessing'].includes(game.tacticalRoute.phase)) return;
+    game.state.isDebugUsed = true;
     closeModal('tuneOverlay');
     game.state.stage++;
     if (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage') enterTacticalRoute(game);
@@ -252,6 +377,7 @@ export function createModals({
   function regenCurrentStage() {
     if (!debugEnabled) return;
     if (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage') return;
+    game.state.isDebugUsed = true;
     closeModal('tuneOverlay');
     startStage(game, false);
   }
@@ -260,16 +386,22 @@ export function createModals({
     syncPreferencesUI,
     saveOrWarn,
     syncTuningUI,
-    afterTuningChange,
+    afterCustomDraftChange,
     resetPreferences,
+    setLanguage,
     toggleMute,
     openHelp,
     closeModal,
     openTuning,
+    openCustomRules,
     toggleTunePeek,
     applyTune,
+    resetCustomTuning,
+    applyCustomToCurrentRun,
+    startCustomRun,
     exportTuneJson,
     importTuneJson,
+    renderResultModal,
     onGameOver,
     copyRunShare,
     debugUnlockAll,

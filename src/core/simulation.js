@@ -4,6 +4,8 @@ import {
   MAX_OVERDRIVE_REFILLS,
   MAX_REACTOR_PROCS_PER_TURN,
   calcOverdriveTarget,
+  defaultTuning,
+  isTuningCustom,
   overdriveHazards,
   overdriveRefillInc,
   waveColor,
@@ -44,10 +46,18 @@ import {
   thawOpeningCells
 } from './board.js';
 
-export function startStage(game, newRun = false) {
-  const { state, tuning } = game;
+export function startStage(game, newRun = false, opts = {}) {
+  const { state } = game;
   game.hooks.clearShopTimer();
   if (newRun) {
+    if (opts.custom === true) {
+      Object.assign(game.tuning, defaultTuning(), game.customTuning);
+      state.isCustomRun = isTuningCustom(game.tuning);
+    } else {
+      Object.assign(game.tuning, defaultTuning());
+      state.isCustomRun = false;
+    }
+    state.isDebugUsed = false;
     state.stage = 1;
     state.maxTaps = 15;
     game.tacticalRoute = game.mode === 'tactical' ? newTacticalArea(game) : null;
@@ -67,6 +77,7 @@ export function startStage(game, newRun = false) {
     curInv(game).mutations = { cross: 0, golden: 0, prism: 0 };
     curInv(game).upgrades = defaultUpgrades();
   }
+  const { tuning } = game;
   state.score = 0;
   state.firstPulsePending = true;
   state.inertiaBoost = 0;
@@ -118,7 +129,7 @@ export function startStage(game, newRun = false) {
   }
   populateGrid(game, false);
   game.hooks.syncTacticalScreen();
-  if (tacticalTraits(game).length) game.hooks.flashAnomaly('異常ルール適用');
+  if (tacticalTraits(game).length) game.hooks.flashAnomaly(game.hooks.t('anomaly.applied'));
   game.hooks.clampKeyboardCell();
   game.hooks.updateUI();
   if (!newRun && (game.mode === 'tactical' || shouldAutosaveStage(game))) saveRunState(game, 'stage');
@@ -244,7 +255,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
       if (hasRelic(game, 'chain_tax')) game.hooks.relicProc('chain_tax');
       if (state.taps < state.maxTaps) {
         state.taps++;
-        addFloater(game, cx, cy - 10, '+1 TAP!', '#00e58b', 14);
+        addFloater(game, cx, cy - 10, game.hooks.t('floater.plusTap'), '#00e58b', 14);
       } else {
         state.coins++;
         game.hooks.pulseCoin();
@@ -298,7 +309,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
     state.runScore = Math.min(1e300, state.runScore + pts);
     if (prevScore < state.targetScore && state.score >= state.targetScore) triggerHitstop(game, 30);
     game.hooks.audio('pop', state.chainCount, directTap, crit);
-    addFloater(game, cx, cy, (crit ? 'CRIT! +' : '+') + pts, crit ? '#fde047' : '#ffffff', crit ? 15 : 12);
+    addFloater(game, cx, cy, crit ? game.hooks.t('floater.crit', { pts }) : '+' + pts, crit ? '#fde047' : '#ffffff', crit ? 15 : 12);
 
     if (hasRelic(game, 'chain_ripple') && state.chainCount % 5 === 0) {
       let best = null, bestRem = -1;
@@ -325,7 +336,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
           state.recycleEarnedStage++;
           if (state.taps < recSt.maxTaps) {
             state.taps++;
-            addFloater(game, cx, cy - 18, '+1 PULSE!', '#00e58b', 13);
+            addFloater(game, cx, cy - 18, game.hooks.t('floater.plusPulse'), '#00e58b', 13);
           }
         }
       }
@@ -381,7 +392,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
   if (game.mode === 'overdrive' && hasRelic(game, 'chain_lucky') && game.rng() < prob(game, 0.25)) {
     game.hooks.relicProc('chain_lucky');
     fireWave('#ff2e7e');
-    addFloater(game, cx, cy + 12, 'LUCKY!', '#ff70ab', 11);
+    addFloater(game, cx, cy + 12, game.hooks.t('floater.lucky'), '#ff70ab', 11);
   }
 
   if (game.mode === 'overdrive' && hasRelic(game, 'chain_echo') && state.echoCount < 8 &&
@@ -402,7 +413,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
     } else if (game.mode === 'tactical' && state.wave2Preview?.length && !state.wave2Done) {
       state.wave2Done = true;
       state.wave = 2;
-      game.hooks.cutin('⚡ WAVE 2 出現！', '#00e5ff', 950);
+      game.hooks.cutin(game.hooks.t('cutin.wave2'), '#00e5ff', 950);
       game.hooks.audio('fanfare', 'wave', 2);
       triggerHitstop(game, 28);
       for (const p of state.wave2Preview) {
@@ -466,7 +477,7 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
     drop.frozen = false;
     spawnRing(game, cx, cy, '#7cefff', cellSz * 0.75);
     spawnParticles(game, cx, cy, '#bae6fd', 10);
-    addFloater(game, cx, cy, '解凍!', '#00e5ff', 12);
+    addFloater(game, cx, cy, game.hooks.t('floater.thaw'), '#00e5ff', 12);
     game.hooks.audio('shatter');
     if (game.mode === 'overdrive') sendThawShock(game, r, c);
     if (directTap || !blessingRank(game, 'ice')) return true;
@@ -594,7 +605,11 @@ export function triggerEscalationRefill(game) {
   if (overdriveHazards(state.burstLv, state.wave).short) {
     for (const beam of game.droplets) beam.rangeLeft = Math.min(beam.rangeLeft, beamRange(game));
   }
-  game.hooks.cutin(`⚡ WAVE ${state.wave} (${state.gridSize}×${state.gridSize} / Lv.${state.burstLv} / ×${state.waveMult})`, waveColor(state.wave), 1100 / waveTempo(state.wave));
+  game.hooks.cutin(
+    game.hooks.t('cutin.waveEsc', { wave: state.wave, size: state.gridSize, lv: state.burstLv, mult: state.waveMult }),
+    waveColor(state.wave),
+    1100 / waveTempo(state.wave)
+  );
   game.hooks.bumpMultCore();
   triggerHitstop(game, 32);
   game.hooks.audio('fanfare', 'wave', state.wave);
@@ -617,7 +632,7 @@ export function finishTurn(game) {
     if (hasRelic(game, 'snowball') && state.chainCount >= 15) {
       state.snowballBonus += 3;
       game.hooks.relicProc('snowball');
-      game.hooks.cutin('⛄ 雪だるま機関 +3基礎点!', '#00e5ff', 900);
+      game.hooks.cutin(game.hooks.t('cutin.snowball'), '#00e5ff', 900);
     }
     state.inertiaBoost = hasRelic(game, 'inertia_drive') ? state.wave >= 5 ? 2 : state.wave >= 3 ? 1 : 0 : 0;
     if (state.score >= state.targetScore) { onStageClear(game); return; }
@@ -642,6 +657,7 @@ export function finishTurn(game) {
 
 export function onStageClear(game) {
   const { state } = game;
+  const t = game.hooks.t;
   if (state.stageCleared || (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage')) return;
   state.stageCleared = true;
   if (game.mode === 'tactical') {
@@ -653,7 +669,7 @@ export function onStageClear(game) {
     commitBestRecords(game);
     game.hooks.pulseCoin();
     game.hooks.audio('chime', true);
-    game.hooks.toast(`ステージクリア +${reward}🪙${normal ? ' · 残弾+2（上限まで）' : ''}`, '#00e58b');
+    game.hooks.toast(t('toast.stageClearTac', { reward, bonus: normal ? t('toast.stageClearTacBonus') : '' }), '#00e58b');
     state.stage++;
     if (boss) offerTacticalBlessings(game);
     else completeTacticalCard(game);
@@ -672,8 +688,11 @@ export function onStageClear(game) {
   game.hooks.pulseCoin();
   game.hooks.audio('chime', true);
   game.hooks.cutin(
-    `STAGE ${state.stage} CLEAR! +${baseReward + tapBonus + interest}🪙` +
-    (game.mode === 'overdrive' ? ` · 利子 +${interest}🪙` : ''),
+    t('cutin.stageClear', {
+      stage: state.stage,
+      total: baseReward + tapBonus + interest,
+      interestPart: game.mode === 'overdrive' ? t('cutin.stageClearInterest', { interest }) : ''
+    }),
     '#00e58b',
     1200
   );
@@ -930,7 +949,7 @@ export function stepChain(game, dt, simDt) {
           triggerHitstop(game, 24);
           game.hooks.audio('pop', state.chainCount + 2, true, false);
           spawnRing(game, droplets[i].x, droplets[i].y, '#a78bfa', cellSz * 1.4);
-          addFloater(game, droplets[i].x, droplets[i].y, 'CROSS!', '#f472b6', 13);
+          addFloater(game, droplets[i].x, droplets[i].y, game.hooks.t('floater.cross'), '#f472b6', 13);
           for (let dr = -1; dr <= 1; dr++) {
             for (let dc = -1; dc <= 1; dc++) {
               const nr = cr + dr, nc = cc + dc;
