@@ -177,6 +177,22 @@
       <div class="title-core-desc" id="titleCoreDesc"></div>
     </div>
 
+        <div class="title-asc-row" id="titleAscRow">
+      <span class="title-sec-lbl" data-i18n="title.ascLabel">アセンション難易度</span>
+      <div class="asc-stepper">
+        <button type="button" class="btn-ghost asc-btn" id="btnAscDec" onclick="stepAscension(-1)">−</button>
+        <span class="asc-val" id="valTitleAsc">ASC 0 / 解放上限 0</span>
+        <button type="button" class="btn-ghost asc-btn" id="btnAscInc" onclick="stepAscension(1)">+</button>
+      </div>
+    </div>
+
+    <div class="title-daily-wrap">
+      <button type="button" class="title-daily-btn" id="btnTitleDaily" onclick="startDailyRun()">
+        <span class="title-daily-head" id="titleDailyHead">📅 デイリーラン</span>
+        <span class="title-daily-sub" id="titleDailyMeta"></span>
+      </button>
+    </div>
+
     <div class="title-sec-lbl" data-i18n="title.newRun">新しく始める</div>
     <div class="title-modes">
       <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
@@ -399,6 +415,19 @@
       <button type="button" class="btn-ghost codex-tab" id="codexTabStats" onclick="setCodexTab('stats')"></button>
     </div>
     <div class="codex-body" id="codexBody"></div>
+  </div>
+</div>
+
+<!-- Run Victory Modal (Phase 4B) -->
+<div class="overlay" id="victoryOverlay" role="dialog" aria-labelledby="victoryTitle">
+  <div class="modal" style="text-align:center;">
+    <div class="modal-title" id="victoryTitle" style="color:var(--emerald);" data-i18n="victory.title">🏆 RUN VICTORY!</div>
+    <div id="victoryDesc" style="font-size:12.5px;color:var(--ink2);line-height:1.55;"></div>
+    <div id="victoryAscNote" class="victory-asc-note" hidden></div>
+    <div class="res-actions" style="margin-top:8px;">
+      <button class="btn-primary" id="btnVictoryFinish" onclick="finishVictoryRun()" data-i18n="victory.finishBtn">🏆 勝利で終了（戦績確定）</button>
+      <button class="btn-amber" id="btnVictoryEndless" onclick="continueEndlessRun()" data-i18n="victory.endlessBtn">∞ エンドレスへ続行</button>
+    </div>
   </div>
 </div>
 

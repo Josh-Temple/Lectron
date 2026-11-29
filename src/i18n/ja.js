@@ -577,5 +577,21 @@ export default {
   'codex.statMaxGold': '歴代最高所持GOLD',
   'codex.statMaxRelics': '1ラン最多レリック',
   'codex.recentTitle': '直近の公式ラン履歴（最大10件）',
-  'codex.recentEmpty': 'まだ公式ランの記録がありません。'
+  'codex.recentEmpty': 'まだ公式ランの記録がありません。',
+  // Phase 4B: Victory, Ascension & Daily Run
+  'title.ascLabel': 'アセンション難易度',
+  'title.ascVal': 'ASC {lv} / 解放上限 {max}',
+  'title.dailyBtn': '📅 デイリーラン ({date})',
+  'title.dailyMeta': '{mode} · {core}（UTC固定シード）',
+  'title.dailyDone': '本日クリア/挑戦済み: S{stage} ({score})',
+  'hud.ascBadge': 'ASC {lv}',
+  'hud.dailyBadge': 'DAILY',
+  'victory.title': '🏆 RUN VICTORY!',
+  'victory.descTac': 'Area 3 ボス（真空断層）を撃破しました！戦績を確定して終了するか、エンドレス深層へ挑めます。',
+  'victory.descOvd': 'Area 6-3（Stage 18 ボス）を突破しました！戦績を確定して終了するか、エンドレス領域へ挑めます。',
+  'victory.ascUnlocked': '🔓 新難易度解放: Ascension Lv.{lv}',
+  'victory.finishBtn': '🏆 勝利で終了（戦績確定）',
+  'victory.endlessBtn': '∞ エンドレスへ続行',
+  'result.titleVictory': '🏆 RUN VICTORY!',
+  'result.dailyTag': ' [DAILY {date}]'
 };

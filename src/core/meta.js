@@ -1,4 +1,5 @@
 import { QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
+import { MAX_ASCENSION, clampAscension } from '../data/ascension.js';
 
 export function createDefaultMeta() {
   return {
@@ -17,6 +18,8 @@ export function createDefaultMeta() {
       area3BossDefeated: false,
       totalRuns: 0
     },
+    maxAscension: { tactical: 0, overdrive: 0 },
+    dailyRecords: {},
     recentRuns: []
   };
 }
@@ -75,6 +78,23 @@ export function sanitizeMeta(raw) {
       chain: Math.max(0, Math.floor(Number(r.chain) || 0)),
       ts: Number.isFinite(Number(r.ts)) ? Number(r.ts) : 0
     }));
+  }
+  if (raw.maxAscension && typeof raw.maxAscension === 'object') {
+    base.maxAscension.tactical = clampAscension(raw.maxAscension.tactical);
+    base.maxAscension.overdrive = clampAscension(raw.maxAscension.overdrive);
+  }
+  if (raw.dailyRecords && typeof raw.dailyRecords === 'object') {
+    for (const [k, rec] of Object.entries(raw.dailyRecords)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !rec || typeof rec !== 'object') continue;
+      base.dailyRecords[k] = {
+        mode: rec.mode === 'overdrive' ? 'overdrive' : 'tactical',
+        coreId: normalizeCoreId(rec.coreId),
+        stage: Math.max(1, Math.floor(Number(rec.stage) || 1)),
+        score: Number.isFinite(Number(rec.score)) ? Number(rec.score) : 0,
+        chain: Math.max(0, Math.floor(Number(rec.chain) || 0)),
+        victory: Boolean(rec.victory)
+      };
+    }
   }
   return base;
 }
@@ -205,4 +225,36 @@ export function recordRunFinished(game, nowTs = Date.now()) {
   game.meta.recentRuns = game.meta.recentRuns.slice(0, 10);
   evaluateCoreUnlocks(game);
   saveMeta(game);
+}
+
+export function recordOfficialVictory(game) {
+  if (!isOfficialRun(game) || !game.meta) return { unlockedAscension: null };
+  const mode = game.mode === 'overdrive' ? 'overdrive' : 'tactical';
+  const curMax = clampAscension(game.meta.maxAscension?.[mode] ?? 0);
+  const runAsc = clampAscension(game.state.ascension ?? 0);
+  let unlockedAscension = null;
+  if (runAsc >= curMax && curMax < MAX_ASCENSION) {
+    game.meta.maxAscension[mode] = curMax + 1;
+    unlockedAscension = curMax + 1;
+  }
+  saveMeta(game);
+  return { unlockedAscension };
+}
+
+export function recordDailyResult(game) {
+  if (!isOfficialRun(game) || !game.meta || !game.state.isDailyRun || !game.state.dailyDate) return;
+  const k = game.state.dailyDate;
+  const prev = game.meta.dailyRecords[k];
+  const st = game.state;
+  if (!prev || st.stage > prev.stage || st.runScore > prev.score || (st.victoryAchieved && !prev.victory)) {
+    game.meta.dailyRecords[k] = {
+      mode: game.mode,
+      coreId: normalizeCoreId(st.coreId),
+      stage: st.stage || 1,
+      score: st.runScore || 0,
+      chain: st.maxChainRun || 0,
+      victory: Boolean(st.victoryAchieved)
+    };
+    saveMeta(game);
+  }
 }

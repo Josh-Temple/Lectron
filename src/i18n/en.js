@@ -577,5 +577,21 @@ export default {
   'codex.statMaxGold': 'Peak Gold Held',
   'codex.statMaxRelics': 'Max Relics in Run',
   'codex.recentTitle': 'Recent Official Runs (Last 10)',
-  'codex.recentEmpty': 'No official run history recorded yet.'
+  'codex.recentEmpty': 'No official run history recorded yet.',
+  // Phase 4B: Victory, Ascension & Daily Run
+  'title.ascLabel': 'ASCENSION LEVEL',
+  'title.ascVal': 'ASC {lv} / Max {max}',
+  'title.dailyBtn': '📅 DAILY RUN ({date})',
+  'title.dailyMeta': '{mode} · {core} (UTC Fixed Seed)',
+  'title.dailyDone': 'Today\'s Best: S{stage} ({score})',
+  'hud.ascBadge': 'ASC {lv}',
+  'hud.dailyBadge': 'DAILY',
+  'victory.title': '🏆 RUN VICTORY!',
+  'victory.descTac': 'Area 3 Boss defeated! Lock in your victory or push onward into Endless Depth.',
+  'victory.descOvd': 'Stage 18 (Area 6-3 Boss) cleared! Lock in your victory or push onward into Endless Mode.',
+  'victory.ascUnlocked': '🔓 Unlocked: Ascension Lv.{lv}',
+  'victory.finishBtn': '🏆 Finish & Claim Victory',
+  'victory.endlessBtn': '∞ Continue Endless',
+  'result.titleVictory': '🏆 RUN VICTORY!',
+  'result.dailyTag': ' [DAILY {date}]'
 };

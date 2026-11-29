@@ -53,6 +53,7 @@ import {
   triggerEscalationRefill
 } from './core/simulation.js';
 import { loadMeta } from './core/meta.js';
+import { createSeededRng, getDailyConfig } from './core/daily.js';
 import { createAudioSys } from './audio/synth.js';
 import { createAdaptiveBgm } from './audio/bgm.js';
 import { bakeCloudSprites } from './render/sprites.js';
@@ -302,6 +303,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
       doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
     },
     onGameOver: () => modals.onGameOver(),
+    onVictory: info => modals.openVictoryModal(info),
     startStage: (newRun, startOpts) => startStage(game, newRun, startOpts),
     scheduleShop: (fn, ms) => { shopTimer = win.setTimeout(fn, ms); },
     clearShopTimer: () => { win.clearTimeout(shopTimer); },
@@ -385,6 +387,41 @@ export function bootApp(win = globalThis.window, opts = {}) {
     resizeCanvas();
   }
 
+  function startDailyRun(dateKey) {
+    if (game.hasActiveRun && !game.state.runOver) {
+      if (typeof win.confirm === 'function' && !win.confirm(t('title.confirmOverwrite'))) return;
+    }
+    const cfg = getDailyConfig(dateKey);
+    bgm.start();
+    clearRunSave(game);
+    game.rng = createSeededRng(cfg.seed);
+    game.mode = cfg.mode;
+    doc.body.setAttribute('data-mode', cfg.mode);
+    doc.getElementById('btnTac').className = 'mode-btn ' + (cfg.mode === 'tactical' ? 'active-tac' : '');
+    doc.getElementById('btnOvd').className = 'mode-btn ' + (cfg.mode === 'overdrive' ? 'active-ovd' : '');
+    modals.closeModal('resultOverlay');
+    modals.closeModal('shopOverlay');
+    modals.closeModal('customOverlay');
+    modals.closeModal('victoryOverlay');
+    modals.closeModal('titleOverlay');
+    loadout.closeLoadoutSheet();
+    audio.mechClick('equip');
+    game.hasActiveRun = true;
+    startStage(game, true, { custom: false, coreId: cfg.coreId, ascension: 0, dailyDate: cfg.dateKey });
+    resizeCanvas();
+  }
+
+  function finishVictoryRun() {
+    modals.closeModal('victoryOverlay');
+    modals.closeModal('shopOverlay');
+    modals.onGameOver();
+  }
+
+  function continueEndlessRun() {
+    modals.closeModal('victoryOverlay');
+    audio.mechClick('equip');
+  }
+
   function startModeFromTitle(m) {
     bgm.start();
     if (game.hasActiveRun && !game.state.runOver) {
@@ -403,7 +440,9 @@ export function bootApp(win = globalThis.window, opts = {}) {
     audio.mechClick('equip');
     game.hasActiveRun = true;
     game.hasActiveRun = true;
-    startStage(game, true, { custom: false });
+    game.rng = game.baseRng;
+    const asc = game.selectedAscension?.[m] || 0;
+    startStage(game, true, { custom: false, coreId: game.selectedCoreId, ascension: asc });
     resizeCanvas();
   }
 
@@ -421,6 +460,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     modals.closeModal('customOverlay');
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
+    game.rng = game.baseRng;
     game.hasActiveRun = true;
     startStage(game, true, { custom: false });
   }
@@ -454,6 +494,14 @@ export function bootApp(win = globalThis.window, opts = {}) {
     openCodex: modals.openCodex,
     setCodexTab: modals.setCodexTab,
     selectTitleCore: modals.selectTitleCore,
+    stepAscension: modals.stepAscension,
+    startDailyRun,
+    finishVictoryRun,
+    continueEndlessRun,
+    stepAscension: modals.stepAscension,
+    startDailyRun,
+    finishVictoryRun,
+    continueEndlessRun,
     closeModal: modals.closeModal,
     openTuning: modals.openTuning,
     openCustomRules: modals.openCustomRules,
