@@ -1,3 +1,4 @@
+import { OVERDRIVE_RELICS } from '../data/relics.js';
 import {
   MAX_DROPLETS,
   MAX_OVERDRIVE_LEVEL,
@@ -30,8 +31,11 @@ import {
   triggerHitstop
 } from './state.js';
 import { normalizeCoreId } from '../data/cores.js';
+import { ascensionEffects, clampAscension } from '../data/ascension.js';
 import {
   recordBossDefeated,
+  recordDailyResult,
+  recordOfficialVictory,
   recordGoldSnapshot,
   recordIonization,
   recordReflection,
@@ -79,10 +83,18 @@ export function startStage(game, newRun = false, opts = {}) {
     state.odEconomy = newOverdriveEconomy();
     state.runOver = false;
     const cid = normalizeCoreId(opts?.coreId ?? game.selectedCoreId ?? state.coreId);
+    const ascLv = clampAscension(opts?.ascension ?? 0);
+    const asc = ascensionEffects(ascLv);
     state.coreId = cid;
-    state.taps = game.mode === 'tactical' ? (cid === 'glass' ? 6 : cid === 'ionizer' ? 9 : 10) : 5;
+    state.ascension = ascLv;
+    state.victoryAchieved = false;
+    state.isDailyRun = Boolean(opts?.dailyDate);
+    state.dailyDate = typeof opts?.dailyDate === 'string' ? opts.dailyDate : null;
+    const tacBaseTaps = (cid === 'glass' ? 6 : cid === 'ionizer' ? 9 : 10) - asc.tapPenalty;
+    state.taps = game.mode === 'tactical' ? Math.max(4, tacBaseTaps) : 5;
     state.maxTaps = cid === 'glass' ? 10 : 15;
-    state.coins = cid === 'broker' ? 10 : cid === 'mirror' ? 3 : 4;
+    const baseCoins = cid === 'broker' ? 10 : cid === 'mirror' ? 3 : 4;
+    state.coins = Math.max(1, baseCoins - asc.coinPenalty);
     state.startBest = { ...game.records[game.mode] };
     const inv = curInv(game);
     inv.owned = [];
@@ -153,13 +165,15 @@ export function startStage(game, newRun = false, opts = {}) {
 
   if (game.mode === 'overdrive') {
     state.bossMod = (state.stage % 3 === 0) ? BOSS_MODS[(Math.floor(state.stage / 3) - 1) % BOSS_MODS.length] : null;
-    state.targetScore = calcOverdriveTarget(state.stage, tuning.odCurve);
+    const rawTarget = calcOverdriveTarget(state.stage, tuning.odCurve);
+    const ascBossMult = state.bossMod ? ascensionEffects(state.ascension).bossMult : 1;
+    state.targetScore = ascBossMult > 1 ? Math.round((rawTarget * ascBossMult) / 10) * 10 : rawTarget;
     state.taps = overdriveStartingTaps(game);
     syncOpeningEconomy(game);
     if (state.bossMod?.id === 'onetap') state.waveMult = 2.0;
   } else {
     state.bossMod = null;
-    if (newRun) state.taps = state.coreId === 'glass' ? 6 : state.coreId === 'ionizer' ? 9 : 10;
+    if (newRun) state.taps = Math.max(4, (state.coreId === 'glass' ? 6 : state.coreId === 'ionizer' ? 9 : 10) - ascensionEffects(state.ascension).tapPenalty);
   }
 
   if (newRun && game.mode === 'tactical') {
@@ -737,6 +751,12 @@ export function onStageClear(game) {
         isFreezeBoss: bossId === 'freeze_fortress' || tacticalTraits(game).includes('freeze'),
         isArea3Plus: (game.tacticalRoute?.area || 1) >= 3
       });
+      if ((game.tacticalRoute?.area || 1) >= 3 && !state.victoryAchieved) {
+        state.victoryAchieved = true;
+        const { unlockedAscension } = recordOfficialVictory(game);
+        recordDailyResult(game);
+        game.hooks.onVictory({ mode: 'tactical', stage: state.stage, unlockedAscension });
+      }
     }
     state.coins += reward;
     if (normal) state.taps = Math.min(state.maxTaps, state.taps + 2);
@@ -755,6 +775,12 @@ export function onStageClear(game) {
       isFreezeBoss: state.bossMod.id === 'freeze',
       isArea3Plus: state.stage >= 9
     });
+  }
+  if (state.stage >= 18 && !state.victoryAchieved) {
+    state.victoryAchieved = true;
+    const { unlockedAscension } = recordOfficialVictory(game);
+    recordDailyResult(game);
+    game.hooks.onVictory({ mode: 'overdrive', stage: state.stage, unlockedAscension });
   }
   const tapBonus = hasRelic(game, 'pulse_cashout') ? state.taps * 2 : 0;
   const interest = Math.min(hasRelic(game, 'compound_interest') ? 10 : 5, Math.floor(state.coins / 5));

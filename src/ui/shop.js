@@ -1,3 +1,4 @@
+import { ascensionEffects } from '../data/ascension.js';
 import { MAX_GOLD_PRICE, formatGold } from '../data/config.js';
 import { relicIcon, roleBadgeHtml } from '../data/relics.js';
 import {
@@ -153,6 +154,8 @@ export function createShop({
   function openShop(baseReward = 0, tapBonus = 0, interest = 0) {
     const { state } = game;
     state.rerollCost = 2;
+    const ascExtra = ascensionEffects(state.ascension).rerollExtra;
+    if (ascExtra > 0) state.rerollCost += ascExtra;
     if (state.coreId === 'broker') state.rerollCost = 0;
     state.shopBaseReward = baseReward;
     state.shopTapBonus = tapBonus;

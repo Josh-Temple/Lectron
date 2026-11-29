@@ -19,6 +19,7 @@ import {
   saveRunState
 } from './state.js';
 import { blessingRank } from './tactical.js';
+import { ascensionEffects } from '../data/ascension.js';
 import { recordRelicDiscovery } from './meta.js';
 
 export function upgradePrice(game, id) {
@@ -26,7 +27,8 @@ export function upgradePrice(game, id) {
 }
 
 export function shopPrice(game, offer) {
-  const modMult = game.state.coreId === 'modular' && offer.kind === 'relic' ? 1.2 : 1;
+  const ascMult = offer.kind === 'relic' ? ascensionEffects(game.state.ascension).relicPriceMult : 1;
+  const modMult = (game.state.coreId === 'modular' && offer.kind === 'relic' ? 1.2 : 1) * ascMult;
   if (game.mode === 'tactical') {
     const raw = offer.item.cost * (0.8 ** blessingRank(game, 'discount')) * modMult;
     return Math.max(1, modMult > 1 ? Math.ceil(raw) : Math.round(raw));

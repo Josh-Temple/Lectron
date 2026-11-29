@@ -12,6 +12,7 @@ import {
 } from '../data/config.js';
 import { OVERDRIVE_RELICS, TACTICAL_RELICS } from '../data/relics.js';
 import { normalizeCoreId } from '../data/cores.js';
+import { ascensionEffects, clampAscension } from '../data/ascension.js';
 import {
   OVERDRIVE_UPGRADES,
   OVERDRIVE_UPGRADE_MAX_LV,
@@ -48,6 +49,10 @@ export function createInitialState() {
   return {
     stage: 1,
     coreId: 'standard',
+    ascension: 0,
+    victoryAchieved: false,
+    isDailyRun: false,
+    dailyDate: null,
     taps: 10,
     maxTaps: 15,
     coins: 4,
@@ -177,12 +182,14 @@ export function createGameContext(options = {}) {
     floaters: [],
     shopOffers: [],
     boardPx: 340,
+    baseRng: options.rng || (() => Math.random()),
     rng: options.rng || (() => Math.random()),
     storage: options.storage || null,
     storageKey: 'lectron.preferences.v1:' + pathname,
     recordsKey: 'lectron.records.v1:' + pathname,
     metaKey: 'lectron.meta.v1:' + pathname,
     selectedCoreId: 'standard',
+    selectedAscension: { tactical: 0, overdrive: 0 },
     meta: null,
     runSaveKey: 'lectron.run.v1:' + pathname,
     hooks: { ...createDefaultHooks(), ...(options.hooks || {}) }
@@ -198,10 +205,12 @@ export function relicCatalog(game) {
 }
 
 export function maxSlots(game) {
-  const base = game.mode === 'tactical' ? game.tuning.tacSlots : game.tuning.odSlots;
+  let base = game.mode === 'tactical' ? game.tuning.tacSlots : game.tuning.odSlots;
   const cid = game.state?.coreId || 'standard';
-  if (cid === 'modular') return Math.min(12, base + 2);
-  if (cid === 'cryo' || cid === 'chaos') return Math.max(2, base - 1);
+  if (cid === 'modular') base = Math.min(12, base + 2);
+  else if (cid === 'cryo' || cid === 'chaos') base = Math.max(2, base - 1);
+  const asc = ascensionEffects(game.state?.ascension || 0);
+  if (asc.slotPenalty > 0) base = Math.max(3, base - asc.slotPenalty);
   return base;
 }
 
@@ -254,7 +263,9 @@ export function overdriveOpeningLevel(game) {
 
 export function overdriveStartingTaps(game) {
   const cid = game.state?.coreId || 'standard';
-  let base = game.state.bossMod?.id === 'onetap' ? 2 : game.state.stage >= 10 ? 4 : 5;
+  const asc = ascensionEffects(game.state?.ascension || 0);
+  const tapDropStage = asc.tapPenalty > 0 ? 7 : 10;
+  let base = game.state.bossMod?.id === 'onetap' ? 2 : game.state.stage >= tapDropStage ? 4 : 5;
   if (cid === 'glass' && game.state.bossMod?.id !== 'onetap') base = 3;
   else if (cid === 'ionizer' && game.state.bossMod?.id !== 'onetap') base = Math.max(3, base - 1);
   const taps = Math.max(1, base - (hasRelic(game, 'one_shot_pulse') ? 3 : 0));

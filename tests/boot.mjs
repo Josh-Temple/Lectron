@@ -1354,3 +1354,49 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: Phase 4A 8 Quantum Cores, official-only unlocks & meta persistence, core loadouts, and 4-tab Codex modal');
 }
+
+
+// Phase 4B: Run Victory + Endless Continue, Ascension Lv.0-10 Unlock & Modifiers, and Daily Run
+{
+  const saved = new Map();
+  const r = launch({ saved, navLang: 'ja-JP' });
+  r.w.startModeFromTitle('overdrive');
+  assert.equal(r.t.meta().maxAscension.overdrive, 0);
+
+  // Trigger official OVERDRIVE Stage 18 Victory
+  r.t.state.stage = 18;
+  r.t.state.score = r.t.state.targetScore + 100;
+  r.t.onStageClear();
+  assert.equal(r.t.state.victoryAchieved, true, 'Stage 18 clear triggers Victory');
+  assert.ok(r.el('victoryOverlay').classList.contains('open'), 'Victory modal opens');
+  assert.equal(r.t.meta().maxAscension.overdrive, 1, 'Official Victory unlocks Ascension Lv.1');
+
+  // Continue Endless closes Victory modal without ending run
+  r.w.continueEndlessRun();
+  assert.ok(!r.el('victoryOverlay').classList.contains('open'), 'Continue Endless closes victory modal');
+  assert.equal(r.t.state.runOver, false, 'Run remains active in Endless');
+
+  // Finish Victory ends run with 🏆 RUN VICTORY title
+  r.w.finishVictoryRun();
+  assert.equal(r.t.state.runOver, true);
+  assert.ok(r.el('resTitle').textContent.includes('VICTORY'), 'Result modal shows VICTORY title');
+
+  // Ascension Lv.1 persists & applies -1 starting coin
+  const r2 = launch({ saved, navLang: 'ja-JP' });
+  assert.equal(r2.t.meta().maxAscension.overdrive, 1, 'Ascension Lv.1 persists across reload');
+  r2.w.stepAscension(1);
+  r2.w.startModeFromTitle('overdrive');
+  assert.equal(r2.t.state.ascension, 1);
+  assert.equal(r2.t.state.coins, 3, 'Ascension Lv.1 applies -1 starting coin (4 -> 3)');
+
+  // Daily Run uses deterministic UTC date seed & adds #LectronDaily to share text
+  r2.w.startDailyRun('2026-11-30');
+  assert.equal(r2.t.state.isDailyRun, true);
+  assert.equal(r2.t.state.dailyDate, '2026-11-30');
+  r2.t.state.runScore = 7777;
+  r2.t.onGameOver();
+  assert.ok(r2.t.state.lastShareText.includes('#LectronDaily'), 'Daily share text includes #LectronDaily');
+  assert.equal(r2.t.meta().dailyRecords['2026-11-30'].score, 7777, 'Daily record persisted in meta');
+
+  console.log('PASS: Phase 4B Run Victory & Endless continue, Ascension Lv.1 unlock/persistence/modifiers, and UTC Daily Run');
+}

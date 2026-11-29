@@ -1,3 +1,5 @@
+import { MAX_ASCENSION, ascensionEffects, clampAscension } from '../src/data/ascension.js';
+import { createSeededRng, getDailyConfig } from '../src/core/daily.js';
 import { QUANTUM_CORES, normalizeCoreId } from '../src/data/cores.js';
 import { AREA_THEMES, getAreaTheme } from '../src/data/config.js';
 import { formatScore } from '../src/core/state.js';
@@ -100,6 +102,25 @@ for (const c of QUANTUM_CORES) {
   assert.ok(DICTS.ja[`core.${c.id}.desc`] && DICTS.en[`core.${c.id}.desc`], `Missing i18n desc for core ${c.id}`);
   assert.ok(DICTS.ja[`core.${c.id}.unlock`] && DICTS.en[`core.${c.id}.unlock`], `Missing i18n unlock for core ${c.id}`);
 }
+
+
+// 1e. Ascension & Daily deterministic PRNG (Phase 4B)
+assert.equal(MAX_ASCENSION, 10);
+assert.equal(clampAscension(-3), 0);
+assert.equal(clampAscension(99), 10);
+assert.equal(ascensionEffects(0).coinPenalty, 0);
+assert.equal(ascensionEffects(1).coinPenalty, 1);
+assert.equal(ascensionEffects(3).rerollExtra, 1);
+assert.equal(ascensionEffects(4).bossMult, 1.15);
+assert.equal(ascensionEffects(5).slotPenalty, 1);
+assert.equal(ascensionEffects(8).relicPriceMult, 1.1);
+assert.equal(ascensionEffects(10).coinPenalty, 2);
+const d1 = getDailyConfig('2026-11-30');
+const d2 = getDailyConfig('2026-11-30');
+assert.deepEqual(d1, d2, 'Daily config is deterministic for same UTC date');
+const rngA = createSeededRng(d1.seed);
+const rngB = createSeededRng(d2.seed);
+for (let i = 0; i < 10; i++) assert.equal(rngA(), rngB(), 'Seeded PRNG sequence matches');
 
 // 2. OVERDRIVE target formula (90 cases + late scaling + cap)
 for (const curve of [2, 4.5, 8]) {

@@ -1783,3 +1783,73 @@ body.reduce-motion .title-emblem {
   background: var(--surface2);
   border: 1px solid var(--hair);
 }
+
+
+/* ===== Phase 4B: Ascension Stepper, Daily Run & Victory Modal ===== */
+.title-asc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(10, 16, 27, 0.72);
+  border: 1px solid var(--hair);
+  padding: 6px 10px;
+}
+.asc-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.asc-btn {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  font-weight: 900;
+}
+.asc-val {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--amber);
+  min-width: 110px;
+  text-align: center;
+}
+.title-daily-wrap {
+  display: flex;
+}
+.title-daily-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid var(--purple);
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.16), rgba(0, 229, 255, 0.1));
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.14s, transform 0.14s;
+}
+.title-daily-btn:hover {
+  border-color: #d8c8ff;
+  transform: translateY(-1px);
+}
+.title-daily-head {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--purple);
+  letter-spacing: 0.06em;
+}
+.title-daily-sub {
+  font-size: 11px;
+  color: var(--ink2);
+  font-weight: 700;
+}
+.victory-asc-note {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--amber);
+  background: rgba(255, 176, 32, 0.12);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 800;
+}

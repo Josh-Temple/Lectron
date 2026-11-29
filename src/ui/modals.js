@@ -1,7 +1,9 @@
 import { BOSS_MODS, TACTICAL_ANOMALIES, TACTICAL_BOSSES } from '../data/anomalies.js';
 import { OVERDRIVE_RELICS, TACTICAL_RELICS, relicIcon } from '../data/relics.js';
 import { CORE_MAP, QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
-import { isCoreUnlocked, recordRunFinished } from '../core/meta.js';
+import { clampAscension } from '../data/ascension.js';
+import { getDailyConfig } from '../core/daily.js';
+import { isCoreUnlocked, recordDailyResult, recordRunFinished } from '../core/meta.js';
 import {
   TUNING_SCHEMA,
   calcOverdriveTarget,
@@ -343,6 +345,32 @@ export function createModals({
       const sel = normalizeCoreId(game.selectedCoreId);
       coreDesc.textContent = `${CORE_MAP[sel].icon} ${t(`core.${sel}.name`)} — ${t(`core.${sel}.desc`)}`;
     }
+
+    const maxAscTac = game.meta?.maxAscension?.tactical ?? 0;
+    const maxAscOvd = game.meta?.maxAscension?.overdrive ?? 0;
+    const maxAsc = Math.max(maxAscTac, maxAscOvd);
+    const curAsc = Math.min(maxAsc, Math.max(clampAscension(game.selectedAscension?.tactical ?? 0), clampAscension(game.selectedAscension?.overdrive ?? 0)));
+    if (game.selectedAscension) {
+      game.selectedAscension.tactical = Math.min(maxAscTac, curAsc);
+      game.selectedAscension.overdrive = Math.min(maxAscOvd, curAsc);
+    }
+    const ascVal = doc.getElementById('valTitleAsc');
+    if (ascVal) ascVal.textContent = t('title.ascVal', { lv: curAsc, max: maxAsc });
+    const decBtn = doc.getElementById('btnAscDec');
+    const incBtn = doc.getElementById('btnAscInc');
+    if (decBtn) decBtn.disabled = curAsc <= 0;
+    if (incBtn) incBtn.disabled = curAsc >= maxAsc;
+
+    const daily = getDailyConfig();
+    const dHead = doc.getElementById('titleDailyHead');
+    const dMeta = doc.getElementById('titleDailyMeta');
+    if (dHead) dHead.textContent = t('title.dailyBtn', { date: daily.dateKey });
+    if (dMeta) {
+      const rec = game.meta?.dailyRecords?.[daily.dateKey];
+      dMeta.textContent = rec
+        ? t('title.dailyDone', { stage: rec.stage, score: formatScore(rec.score) })
+        : t('title.dailyMeta', { mode: daily.mode.toUpperCase(), core: t(`core.${daily.coreId}.name`) });
+    }
   }
 
   function selectTitleCore(id) {
@@ -448,6 +476,31 @@ export function createModals({
     }
   }
 
+  function stepAscension(delta) {
+    const maxTac = game.meta?.maxAscension?.tactical ?? 0;
+    const maxOvd = game.meta?.maxAscension?.overdrive ?? 0;
+    const maxAll = Math.max(maxTac, maxOvd);
+    const cur = Math.max(clampAscension(game.selectedAscension?.tactical ?? 0), clampAscension(game.selectedAscension?.overdrive ?? 0));
+    const next = Math.max(0, Math.min(maxAll, cur + delta));
+    game.selectedAscension = {
+      tactical: Math.min(maxTac, next),
+      overdrive: Math.min(maxOvd, next)
+    };
+    audio.mechClick('equip');
+    renderTitleScreen();
+  }
+
+  function openVictoryModal({ mode, unlockedAscension } = {}) {
+    const descEl = doc.getElementById('victoryDesc');
+    if (descEl) descEl.textContent = mode === 'overdrive' ? t('victory.descOvd') : t('victory.descTac');
+    const ascEl = doc.getElementById('victoryAscNote');
+    if (ascEl) {
+      ascEl.hidden = !unlockedAscension;
+      if (unlockedAscension) ascEl.textContent = t('victory.ascUnlocked', { lv: unlockedAscension });
+    }
+    doc.getElementById('victoryOverlay')?.classList.add('open');
+  }
+
   function openCodex(tab = codexTab) {
     codexTab = tab || 'relics';
     audio.mechClick('equip');
@@ -477,7 +530,7 @@ export function createModals({
       ? t('result.stageTac', { num: String(state.stage).padStart(2, '0') })
       : t('result.stageOvd', { area, sub, stage: state.stage });
 
-    const shareTag = (state.isCustomRun ? ' [CUSTOM]' : '') + (state.isDebugUsed ? ' [DEV]' : '');
+    const shareTag = (state.isCustomRun ? ' [CUSTOM]' : '') + (state.isDebugUsed ? ' [DEV]' : '') + (state.isDailyRun && state.dailyDate ? t('result.dailyTag', { date: state.dailyDate }) : '') + (state.ascension > 0 ? ` [ASC ${state.ascension}]` : '');
     state.lastShareText = t('result.share', {
       mode: game.mode.toUpperCase(),
       tag: shareTag,
@@ -486,7 +539,7 @@ export function createModals({
       chain: state.maxChainRun,
       eq: inv.equipped.length,
       max: maxS
-    });
+    }) + (state.isDailyRun ? ' #LectronDaily' : '');
 
     const badge = `<span class="new-best-badge">${t('result.newBest')}</span>`;
     const best = game.records[game.mode];
@@ -498,6 +551,9 @@ export function createModals({
     if (unranked) {
       doc.getElementById('resTitle').textContent = t('result.titleUnranked', { tag });
       doc.getElementById('resTitle').style.color = 'var(--amber)';
+    } else if (state.victoryAchieved) {
+      doc.getElementById('resTitle').textContent = t('result.titleVictory');
+      doc.getElementById('resTitle').style.color = 'var(--emerald)';
     } else if (isNewStage || isNewScore || isNewChain) {
       doc.getElementById('resTitle').textContent = t('result.titleNewBest');
       doc.getElementById('resTitle').style.color = 'var(--amber)';
@@ -528,6 +584,7 @@ export function createModals({
     clearRunSave(game);
     audio.chime(false);
     commitBestRecords(game);
+    recordDailyResult(game);
     recordRunFinished(game);
     updateUI();
     renderResultModal();
@@ -624,6 +681,8 @@ export function createModals({
     importTuneJson,
     renderTitleScreen,
     selectTitleCore,
+    stepAscension,
+    openVictoryModal,
     openCodex,
     setCodexTab,
     renderCodex,
