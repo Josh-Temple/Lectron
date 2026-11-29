@@ -503,5 +503,21 @@ export default {
   'relic.bankruptcy.desc': '電離直前の所持GOLDが0の間だけ、そのスコア倍率×4。',
   'relic.glass_accelerator.name': 'ガラスの加速器',
   'relic.glass_accelerator.short': '半弾・ビーム×2',
-  'relic.glass_accelerator.desc': '開幕パルスが半分（切り上げ）。全ビームの励起力2倍、スコア倍率3倍。'
+  'relic.glass_accelerator.desc': '開幕パルスが半分（切り上げ）。全ビームの励起力2倍、スコア倍率3倍。',
+  // Phase 3A: Title Screen & PC Cockpit
+  'top.titleLabel': 'タイトルへ戻る',
+  'title.tagline': '量子電子雲・連鎖ローグライクパズル',
+  'title.continue': '前回の続きから',
+  'title.continueMeta': '{mode} · {stage}',
+  'title.newRun': '新しく始める',
+  'title.tacSummary': '3枚カード選択と異常盤面・ボス攻略の戦術ローグライク',
+  'title.ovdSummary': '経済×電離エンジンで爆発的連鎖を狙うハイロールモード',
+  'title.bestNone': '記録なし',
+  'title.bestTac': 'BEST: {stage} · 最大{chain}連鎖',
+  'title.bestOvd': 'BEST: {stage} · {score}',
+  'title.confirmOverwrite': '進行中のセーブデータがあります。新しく開始すると現在の進行状況が消去されます。よろしいですか？',
+  'title.helpBtn': '遊び方',
+  'title.settingsBtn': '設定',
+  'title.customBtn': 'カスタムルール',
+  'result.titleBtn': 'タイトルへ戻る'
 };

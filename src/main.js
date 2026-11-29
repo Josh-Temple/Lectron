@@ -15,7 +15,8 @@ import {
   loadRecords,
   prob,
   restoreRunState,
-  saveRunState
+  saveRunState,
+  shouldAutosaveStage
 } from './core/state.js';
 import {
   chooseTacticalBlessing,
@@ -98,14 +99,19 @@ export function bootApp(win = globalThis.window, opts = {}) {
     rng
   });
 
+  const isWideCockpit = () => (win.innerWidth || 0) >= 960 && (win.innerHeight || 0) >= 580;
+
   function resizeCanvas() {
+    loadout?.syncDesktopDock();
     const wrap = doc.getElementById('boardWrap');
     if (wrap?.hidden) return;
+    const wide = isWideCockpit();
     const w = wrap ? wrap.clientWidth - 20 : win.innerWidth - 30;
     const h = wrap ? wrap.clientHeight - 30 : win.innerHeight - 290;
-    let size = Math.floor(Math.min(w, h, 430));
+    const maxBoard = wide ? 680 : 430;
+    let size = Math.floor(Math.min(w, h, maxBoard));
     if (!Number.isFinite(size) || size < 210) {
-      size = Math.min(336, Math.max(140, win.innerWidth - 30), Math.max(140, w));
+      size = Math.min(wide ? 520 : 336, Math.max(140, win.innerWidth - 30), Math.max(140, w));
     }
     game.boardPx = size;
     const dpr = Math.min(win.devicePixelRatio || 1, 2);
@@ -159,6 +165,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     if (doc.getElementById('resultOverlay').classList.contains('open')) {
       modals.renderResultModal();
     }
+    modals.renderTitleScreen();
     if (doc.activeElement === canvas) input.describeKeyboardCell();
   }
 
@@ -172,7 +179,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     reducedMotion,
     resizeCanvas,
     renderLoadout: () => loadout.renderLoadout(),
-    describeKeyboardCell: () => input.describeKeyboardCell()
+    describeKeyboardCell: () => input.describeKeyboardCell(),
+    isWideCockpit
   });
 
   loadout = createLoadout({
@@ -182,7 +190,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     t,
     renderMutationStatus: () => hud.renderMutationStatus(),
     renderTacticalRoute: () => hud.renderTacticalRoute(),
-    updateUI: () => hud.updateUI()
+    updateUI: () => hud.updateUI(),
+    isWideCockpit
   });
 
   shop = createShop({
@@ -310,6 +319,57 @@ export function bootApp(win = globalThis.window, opts = {}) {
     win.requestAnimationFrame(loop);
   }
 
+  function openTitleScreen() {
+    if (!game.state.runOver) {
+      if (game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage') {
+        saveRunState(game, 'route');
+      } else if (doc.getElementById('shopOverlay').classList.contains('open')) {
+        saveRunState(game, 'shop');
+      } else if (shouldAutosaveStage(game)) {
+        saveRunState(game, 'stage');
+      }
+      game.hasActiveRun = true;
+    }
+    audio.mechClick('equip');
+    modals.renderTitleScreen();
+    doc.getElementById('titleOverlay')?.classList.add('open');
+  }
+
+  function continueFromTitle() {
+    game.hasActiveRun = true;
+    modals.closeModal('titleOverlay');
+    audio.mechClick('equip');
+    resizeCanvas();
+  }
+
+  function startModeFromTitle(m) {
+    if (game.hasActiveRun && !game.state.runOver) {
+      if (typeof win.confirm === 'function' && !win.confirm(t('title.confirmOverwrite'))) return;
+    }
+    clearRunSave(game);
+    game.mode = m;
+    doc.body.setAttribute('data-mode', m);
+    doc.getElementById('btnTac').className = 'mode-btn ' + (m === 'tactical' ? 'active-tac' : '');
+    doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
+    modals.closeModal('resultOverlay');
+    modals.closeModal('shopOverlay');
+    modals.closeModal('customOverlay');
+    modals.closeModal('titleOverlay');
+    loadout.closeLoadoutSheet();
+    audio.mechClick('equip');
+    game.hasActiveRun = true;
+    game.hasActiveRun = true;
+    startStage(game, true, { custom: false });
+    resizeCanvas();
+  }
+
+  function returnToTitleFromResult() {
+    modals.closeModal('resultOverlay');
+    game.hasActiveRun = false;
+    modals.renderTitleScreen();
+    doc.getElementById('titleOverlay')?.classList.add('open');
+  }
+
   function restartRun() {
     clearRunSave(game);
     modals.closeModal('resultOverlay');
@@ -317,6 +377,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     modals.closeModal('customOverlay');
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
+    game.hasActiveRun = true;
     startStage(game, true, { custom: false });
   }
 
@@ -339,6 +400,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
   Object.assign(win, {
     switchMode,
     restartRun,
+    openTitleScreen,
+    continueFromTitle,
+    startModeFromTitle,
+    returnToTitleFromResult,
     toggleMute: modals.toggleMute,
     setLanguage: modals.setLanguage,
     openHelp: modals.openHelp,
@@ -405,7 +470,12 @@ export function bootApp(win = globalThis.window, opts = {}) {
     initializeOverdrivePool,
     generateShopOffers
   };
-  if (!restoreRunState(game, restoreDeps)) startStage(game, true, { custom: false });
+  const restored = restoreRunState(game, restoreDeps);
+  game.hasActiveRun = !!restored;
+  if (!restored) startStage(game, true, { custom: false });
+  modals.renderTitleScreen();
+  doc.getElementById('titleOverlay')?.classList.add('open');
+  loadout.syncDesktopDock();
 
   win.addEventListener('resize', resizeCanvas);
   win.addEventListener('load', resizeCanvas);
@@ -462,7 +532,13 @@ export function bootApp(win = globalThis.window, opts = {}) {
     upgradePrice: id => upgradePrice(game, id),
     prob: base => prob(game, base),
     onBeamReflection: () => onBeamReflection(game),
-    splitOnHit: (r, c, beam) => splitOnHit(game, r, c, beam)
+    splitOnHit: (r, c, beam) => splitOnHit(game, r, c, beam),
+    openTitleScreen,
+    continueFromTitle,
+    startModeFromTitle,
+    returnToTitleFromResult,
+    isWideCockpit,
+    resizeCanvas
   };
 }
 

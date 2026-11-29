@@ -16,9 +16,11 @@ export function createLoadout({
   t,
   renderMutationStatus,
   renderTacticalRoute,
-  updateUI
+  updateUI,
+  isWideCockpit = () => false
 }) {
   function closeLoadoutSheet() {
+    if (isWideCockpit()) return;
     if (game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage') return;
     const sheet = doc.getElementById('loadoutSheet');
     if (sheet.contains(doc.activeElement)) doc.getElementById('relicDeck').focus();
@@ -110,8 +112,31 @@ export function createLoadout({
     }
   }
 
+  function syncDesktopDock() {
+    const sheet = doc.getElementById('loadoutSheet');
+    const wide = isWideCockpit();
+    const onRoute = game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage';
+    const targetParent = doc.getElementById(!wide && onRoute ? 'routeTray' : 'loadoutHome');
+    if (targetParent && sheet.parentNode !== targetParent) targetParent.appendChild(sheet);
+    if (wide) {
+      sheet.classList.add('open');
+      sheet.inert = false;
+      doc.getElementById('btnCloseLoadout').hidden = true;
+      doc.getElementById('relicDeck').setAttribute('aria-expanded', 'true');
+      renderLoadout();
+    } else if (!onRoute) {
+      doc.getElementById('btnCloseLoadout').hidden = false;
+      if (sheet.classList.contains('open')) {
+        sheet.classList.remove('open');
+        sheet.inert = true;
+        doc.getElementById('relicDeck').setAttribute('aria-expanded', 'false');
+      }
+    }
+  }
+
   return {
     toggleLoadoutSheet,
+    syncDesktopDock,
     closeLoadoutSheet,
     renderLoadout
   };

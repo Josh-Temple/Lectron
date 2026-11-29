@@ -19,6 +19,7 @@
     </div>
     <div class="top-actions">
       <div class="coin-badge" id="coinBadge" data-i18n-title="top.coinsTitle" title="所持コイン">🪙 <span id="valCoins">4</span></div>
+      <button class="icon-btn" id="btnTitle" onclick="openTitleScreen()" data-i18n-title="top.titleLabel" data-i18n-aria="top.titleLabel" title="タイトルへ戻る" aria-label="タイトルへ戻る">⌂</button>
       <button class="icon-btn" id="btnHelp" onclick="openHelp()" data-i18n-title="top.helpLabel" data-i18n-aria="top.helpLabel" title="遊び方ミニガイド" aria-label="遊び方ミニガイド">?</button>
       <button class="icon-btn" id="btnTune" onclick="openTuning()" data-i18n-title="top.settingsLabel" data-i18n-aria="top.settingsLabel" title="設定" aria-label="設定">⚙</button>
       <button class="icon-btn" id="btnMute" onclick="toggleMute()" data-i18n-title="top.muteLabel" data-i18n-aria="top.muteLabel" title="音声ミュート" aria-label="音声ミュート">🔊</button>
@@ -120,9 +121,8 @@
       <div class="relic-slots" id="relicSlots"></div>
     </div>
   </div>
-</div>
 
-<!-- Non-Occluding Half-Sheet Loadout Tray -->
+  <!-- Non-Occluding Half-Sheet Loadout Tray -->
 <div id="loadoutHome">
 <div class="half-sheet" id="loadoutSheet" inert>
   <div class="sheet-head">
@@ -140,6 +140,68 @@
     <div class="card-grid" id="benchList"></div>
   </div>
 </div>
+</div>
+</div>
+
+<!-- Product Title Screen Overlay -->
+<div class="overlay title-overlay" id="titleOverlay" role="dialog" aria-labelledby="titleLogoText">
+  <div class="title-shell">
+    <div class="title-hero">
+      <div class="title-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="56" height="56">
+          <circle cx="32" cy="32" r="24" fill="none" stroke="#00e5ff" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>
+          <ellipse cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#ff2e7e" stroke-width="1.6" transform="rotate(32 32 32)" opacity="0.75"/>
+          <ellipse cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#00e58b" stroke-width="1.6" transform="rotate(-32 32 32)" opacity="0.75"/>
+          <circle cx="32" cy="32" r="8" fill="#ff2e7e"/>
+          <circle cx="32" cy="32" r="3.2" fill="#ffffff"/>
+        </svg>
+      </div>
+      <h1 class="title-logo" id="titleLogoText">LECTRON</h1>
+      <div class="title-tagline" data-i18n="title.tagline">量子電子雲・連鎖ローグライクパズル</div>
+    </div>
+
+    <div class="title-continue-wrap" id="titleContinueWrap" hidden>
+      <button type="button" class="title-continue-btn" id="btnTitleContinue" onclick="continueFromTitle()">
+        <span class="title-continue-main" data-i18n="title.continue">前回の続きから</span>
+        <span class="title-continue-sub">
+          <span id="titleContinueMeta"></span>
+          <span class="tag-chip custom-badge" id="titleContinueBadge" hidden></span>
+        </span>
+      </button>
+    </div>
+
+    <div class="title-sec-lbl" data-i18n="title.newRun">新しく始める</div>
+    <div class="title-modes">
+      <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
+        <div class="title-mode-head">
+          <span class="title-mode-name">TACTICAL</span>
+          <span class="title-mode-arrow">▶</span>
+        </div>
+        <div class="title-mode-desc" data-i18n="title.tacSummary">3枚カード選択と異常盤面・ボス攻略の戦術ローグライク</div>
+        <div class="title-mode-best" id="titleBestTac"></div>
+      </button>
+      <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
+        <div class="title-mode-head">
+          <span class="title-mode-name">OVERDRIVE</span>
+          <span class="title-mode-arrow">▶</span>
+        </div>
+        <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離エンジンで爆発的連鎖を狙うハイロールモード</div>
+        <div class="title-mode-best" id="titleBestOvd"></div>
+      </button>
+    </div>
+
+    <div class="title-footer">
+      <div class="lang-switch title-lang-switch" role="group" aria-label="Language">
+        <button type="button" class="btn-ghost lang-btn" id="btnTitleLangJa" onclick="setLanguage('ja')">日本語</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">English</button>
+      </div>
+      <div class="title-sub-actions">
+        <button type="button" class="btn-ghost" id="btnTitleHelp" onclick="openHelp()" data-i18n="title.helpBtn">遊び方</button>
+        <button type="button" class="btn-ghost" id="btnTitleSettings" onclick="openTuning()" data-i18n="title.settingsBtn">設定</button>
+        <button type="button" class="btn-amber" id="btnTitleCustom" onclick="openCustomRules()" data-i18n="title.customBtn">カスタムルール</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Shop Modal -->
@@ -314,6 +376,7 @@
     <div id="resBody" style="font-size:13px;color:var(--ink2);line-height:1.6;"></div>
     <div class="res-actions">
       <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()" data-i18n="result.copyBtn">📋 戦績をコピー</button>
+      <button class="btn-ghost" id="btnResultTitle" onclick="returnToTitleFromResult()" data-i18n="result.titleBtn">タイトルへ戻る</button>
       <button class="btn-primary" onclick="restartRun()" data-i18n="result.retryBtn">もう一度挑戦する</button>
     </div>
   </div>
