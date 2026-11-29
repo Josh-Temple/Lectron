@@ -1,0 +1,117 @@
+import { relicIcon, roleBadgeHtml } from '../data/relics.js';
+import {
+  curInv,
+  maxSlots,
+  overdriveStartingTaps,
+  relicCatalog,
+  saveRunState,
+  shouldAutosaveStage
+} from '../core/state.js';
+import { syncOpeningEconomy } from '../core/economy.js';
+
+export function createLoadout({
+  game,
+  doc,
+  audio,
+  renderMutationStatus,
+  renderTacticalRoute,
+  updateUI
+}) {
+  function closeLoadoutSheet() {
+    if (game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage') return;
+    const sheet = doc.getElementById('loadoutSheet');
+    if (sheet.contains(doc.activeElement)) doc.getElementById('relicDeck').focus();
+    sheet.classList.remove('open');
+    sheet.inert = true;
+    doc.getElementById('relicDeck').setAttribute('aria-expanded', 'false');
+  }
+
+  function renderLoadout() {
+    const { state } = game;
+    const canEdit = !state.tappedThisStage && !state.busy && !state.runOver && !state.stageCleared;
+    const inv = curInv(game);
+    const cat = relicCatalog(game);
+    const sheet = doc.getElementById('loadoutSheet');
+    sheet.classList.toggle('locked-sheet', !canEdit);
+    doc.getElementById('eqCount').textContent = `${inv.equipped.length}/${maxSlots(game)}`;
+    doc.getElementById('loadoutNote').textContent = canEdit
+      ? 'UNLOCKED · 上の盤面を見ながらワンタップで装備⇔控えを入替可能'
+      : 'LOCKED · すでにタップ済みのため、次のステージ開始時に組み替え可能';
+    renderMutationStatus();
+
+    const eqBox = doc.getElementById('equippedList');
+    const bnBox = doc.getElementById('benchList');
+    eqBox.innerHTML = '';
+    bnBox.innerHTML = '';
+
+    inv.equipped.forEach(id => {
+      const r = cat.find(x => x.id === id);
+      if (!r) return;
+      const div = doc.createElement('div');
+      div.className = 'card equipped' + (game.mode === 'overdrive' && r.rarity ? ' rarity-' + r.rarity : '');
+      div.innerHTML = `<div class="card-icon">${relicIcon(r.id)}</div>
+        <div class="card-info"><div class="card-title-row"><span class="card-name">${r.name}</span>${roleBadgeHtml('relic', r)}</div><div class="card-desc">${r.desc}</div></div>
+        <button class="btn-ghost" ${!canEdit ? 'disabled' : ''}>外す</button>`;
+      div.querySelector('button').onclick = () => {
+        if (!canEdit) return;
+        inv.equipped = inv.equipped.filter(x => x !== id);
+        if (id === 'one_shot_pulse' || id === 'glass_accelerator') state.taps = overdriveStartingTaps(game);
+        if (id === 'risk_fund' || id === 'gold_compression') syncOpeningEconomy(game);
+        audio.mechClick('equip');
+        renderLoadout();
+        updateUI();
+        if (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage') {
+          if (game.tacticalRoute.phase === 'lab') renderTacticalRoute();
+          saveRunState(game, 'route');
+        } else if (shouldAutosaveStage(game)) saveRunState(game, 'stage');
+      };
+      eqBox.appendChild(div);
+    });
+    if (inv.equipped.length === 0) eqBox.innerHTML = '<div style="font-size:11px;color:var(--mute)">装備中のレリックはありません</div>';
+
+    const bench = inv.owned.filter(id => !inv.equipped.includes(id));
+    bench.forEach(id => {
+      const r = cat.find(x => x.id === id);
+      if (!r) return;
+      const div = doc.createElement('div');
+      div.className = 'card' + (game.mode === 'overdrive' && r.rarity ? ' rarity-' + r.rarity : '');
+      div.innerHTML = `<div class="card-icon">${relicIcon(r.id)}</div>
+        <div class="card-info"><div class="card-title-row"><span class="card-name">${r.name}</span>${roleBadgeHtml('relic', r)}</div><div class="card-desc">${r.desc}</div></div>
+        <button class="btn-primary" ${(!canEdit || inv.equipped.length >= maxSlots(game)) ? 'disabled' : ''}>装備</button>`;
+      div.querySelector('button').onclick = () => {
+        if (!canEdit || inv.equipped.length >= maxSlots(game)) return;
+        inv.equipped.push(id);
+        if (id === 'one_shot_pulse' || id === 'glass_accelerator') state.taps = overdriveStartingTaps(game);
+        if (id === 'risk_fund' || id === 'gold_compression') syncOpeningEconomy(game);
+        audio.mechClick('equip');
+        renderLoadout();
+        updateUI();
+        if (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage') {
+          if (game.tacticalRoute.phase === 'lab') renderTacticalRoute();
+          saveRunState(game, 'route');
+        } else if (shouldAutosaveStage(game)) saveRunState(game, 'stage');
+      };
+      bnBox.appendChild(div);
+    });
+    if (bench.length === 0) bnBox.innerHTML = '<div style="font-size:11px;color:var(--mute)">控えなし（ショップで追加）</div>';
+  }
+
+  function toggleLoadoutSheet() {
+    const sheet = doc.getElementById('loadoutSheet');
+    if (sheet.classList.contains('open')) {
+      closeLoadoutSheet();
+    } else {
+      audio.mechClick('equip');
+      renderLoadout();
+      sheet.classList.add('open');
+      sheet.inert = false;
+      doc.getElementById('relicDeck').setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  return {
+    toggleLoadoutSheet,
+    closeLoadoutSheet,
+    renderLoadout
+  };
+}

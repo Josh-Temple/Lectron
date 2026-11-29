@@ -1,0 +1,150 @@
+import {
+  MAX_GOLD_PRICE,
+  MUTATIONS,
+  OVERDRIVE_POOL_LIMIT,
+  TOOLS,
+  shuffle
+} from '../data/config.js';
+import { OVERDRIVE_RELICS } from '../data/relics.js';
+import {
+  OVERDRIVE_UPGRADE_MAP,
+  OVERDRIVE_UPGRADE_MAX_LV,
+  calcUpgradeCost
+} from '../data/upgrades.js';
+import {
+  curInv,
+  hasRelic,
+  maxSlots,
+  relicCatalog,
+  saveRunState
+} from './state.js';
+import { blessingRank } from './tactical.js';
+
+export function upgradePrice(game, id) {
+  return calcUpgradeCost(id, game.state.inv.overdrive.upgrades[id] || 0);
+}
+
+export function shopPrice(game, offer) {
+  if (game.mode === 'tactical') return Math.max(1, Math.round(offer.item.cost * 0.8 ** blessingRank(game, 'discount')));
+  return game.state.shopMarkup ? Math.ceil(offer.item.cost * 1.25) : offer.item.cost;
+}
+
+export function initializeOverdrivePool(game, visible = []) {
+  const economy = game.state.odEconomy;
+  if (economy.pool) return;
+  const selected = new Set([...curInv(game).owned, ...visible]);
+  const quotas = { common: 5, rare: 6, epic: 4, mythic: 3 };
+  for (const [tier, quota] of Object.entries(quotas)) {
+    const group = OVERDRIVE_RELICS.filter(relic => relic.rarity === tier);
+    let count = group.filter(relic => selected.has(relic.id)).length;
+    for (const relic of shuffle(group.filter(relic => !selected.has(relic.id)), game.rng)) {
+      if (count >= quota || selected.size >= OVERDRIVE_POOL_LIMIT) break;
+      selected.add(relic.id);
+      count++;
+    }
+  }
+  economy.pool = [...selected].slice(0, OVERDRIVE_POOL_LIMIT);
+}
+
+export function rollOverdriveRelics(game, catalog, rng = game.rng) {
+  const result = [];
+  const buckets = Object.fromEntries(['common', 'rare', 'epic', 'mythic'].map(tier =>
+    [tier, shuffle(catalog.filter(relic => relic.rarity === tier), rng)]));
+  const area = Math.floor((game.state.stage - 1) / 3) + 1;
+  const mythic = game.state.shopMarkup ? 0.024 : 0.012;
+  const epic = area >= 3 ? 0.12 : 0.045;
+  for (let i = 0; i < 3; i++) {
+    const roll = rng();
+    const tier = i === 0 && buckets.common.length ? 'common' :
+      roll < mythic && !result.some(relic => relic.rarity === 'mythic') ? 'mythic' : roll < mythic + epic ? 'epic' :
+        roll < mythic + epic + 0.30 ? 'rare' : 'common';
+    const item = buckets[tier].pop() || buckets.common.pop() || buckets.rare.pop();
+    if (item) result.push(item);
+  }
+  return result;
+}
+
+export function generateShopOffers(game) {
+  game.shopOffers = [];
+  const cat = relicCatalog(game).filter(r => !curInv(game).owned.includes(r.id));
+  game.state.shopMarkup = game.mode === 'overdrive' && hasRelic(game, 'black_market');
+  if (game.mode === 'overdrive') initializeOverdrivePool(game);
+  const relics = game.mode === 'overdrive'
+    ? rollOverdriveRelics(game, cat.filter(relic => game.state.odEconomy.pool.includes(relic.id)))
+    : shuffle(cat, game.rng).slice(0, 3);
+  relics.forEach(r => game.shopOffers.push({ kind: 'relic', item: r, bought: false }));
+
+  if (game.mode === 'overdrive') {
+    const m = MUTATIONS[Math.floor(game.rng() * MUTATIONS.length)];
+    game.shopOffers.push({ kind: 'mutation', item: m, bought: false });
+  } else {
+    game.shopOffers.push({
+      kind: 'taps',
+      item: { id: 'buy_taps', name: '残弾補給 (+3 TAP)', cost: 3, desc: '次のステージへ持ち越すタップ数を+3回復。' },
+      bought: false
+    });
+  }
+  const t = TOOLS[Math.floor(game.rng() * TOOLS.length)];
+  game.shopOffers.push({ kind: 'tool', item: t, bought: false });
+}
+
+export function acquireRelic(game, relic) {
+  const inv = curInv(game);
+  inv.owned.push(relic.id);
+  if (inv.equipped.length < maxSlots(game)) {
+    inv.equipped.push(relic.id);
+    game.hooks.toast(`${relic.name} を即装備しました`, '#00e58b');
+  } else {
+    game.hooks.toast(`${relic.name} を控えライブラリへ格納`, '#00e5ff');
+  }
+}
+
+export function spendShopGold(game, price) {
+  game.state.coins -= price;
+  game.state.shopSpent = true;
+  if (game.mode === 'overdrive') game.state.odEconomy.spent = Math.min(MAX_GOLD_PRICE, game.state.odEconomy.spent + price);
+}
+
+export function buyOverdriveUpgrade(game, id) {
+  if (game.mode !== 'overdrive') return false;
+  const u = OVERDRIVE_UPGRADE_MAP[id];
+  if (!u) return false;
+  const upgs = game.state.inv.overdrive.upgrades;
+  const lv = upgs[id] || 0;
+  if (lv >= OVERDRIVE_UPGRADE_MAX_LV) return false;
+  const price = shopPrice(game, { item: { cost: calcUpgradeCost(id, lv) } });
+  if (game.state.coins < price) return false;
+  spendShopGold(game, price);
+  upgs[id] = lv + 1;
+  game.state.odEconomy.upgrades[id] = lv + 1;
+  game.hooks.audio('mechClick', 'buy');
+  game.hooks.renderShop();
+  game.hooks.updateUI();
+  saveRunState(game, 'shop');
+  return true;
+}
+
+export function syncOpeningEconomy(game) {
+  if (game.mode !== 'overdrive') return;
+  const economy = game.state.odEconomy;
+  if (economy.fundStage !== game.state.stage) {
+    economy.fundStage = game.state.stage;
+    economy.fundPrincipal = 0;
+    economy.fundReturn = 0;
+  }
+  if (hasRelic(game, 'risk_fund') && !economy.fundPrincipal) {
+    economy.fundPrincipal = Math.floor(game.state.coins / 5);
+    game.state.coins -= economy.fundPrincipal;
+    if (economy.fundPrincipal) game.hooks.toast(`リスクファンド 投資 −${economy.fundPrincipal}🪙`, '#ffb020');
+  } else if (!hasRelic(game, 'risk_fund') && economy.fundPrincipal) {
+    game.state.coins += economy.fundPrincipal;
+    economy.fundPrincipal = 0;
+  }
+  if (hasRelic(game, 'gold_compression')) economy.compression = true;
+}
+
+export function awardGold(game, relic, amount) {
+  game.state.coins += amount;
+  game.hooks.relicProc(relic);
+  game.hooks.pulseCoin();
+}

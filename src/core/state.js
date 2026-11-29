@@ -1,0 +1,598 @@
+import {
+  MAX_GOLD_PRICE,
+  MAX_OVERDRIVE_LEVEL,
+  MAX_TACTICAL_TAPS,
+  MUTATIONS,
+  OVERDRIVE_POOL_LIMIT,
+  TOOLS,
+  calcOverdriveTarget,
+  defaultTuning,
+  validateTuning
+} from '../data/config.js';
+import { OVERDRIVE_RELICS, TACTICAL_RELICS } from '../data/relics.js';
+import {
+  OVERDRIVE_UPGRADES,
+  OVERDRIVE_UPGRADE_MAX_LV,
+  calcUpgradeCost,
+  defaultUpgrades
+} from '../data/upgrades.js';
+import { BOSS_MODS } from '../data/anomalies.js';
+
+export function newOverdriveEconomy() {
+  return {
+    upgrades: defaultUpgrades(),
+    spent: 0,
+    pool: null,
+    fundStage: 0,
+    fundPrincipal: 0,
+    fundReturn: 0,
+    compression: false
+  };
+}
+
+export function sanitizeRecordEntry(raw) {
+  const intOr0 = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? Math.floor(v) : 0;
+  return { stage: intOr0(raw?.stage), score: intOr0(raw?.score), chain: intOr0(raw?.chain) };
+}
+
+export function createInitialState() {
+  return {
+    stage: 1,
+    taps: 10,
+    maxTaps: 15,
+    coins: 4,
+    score: 0,
+    runScore: 0,
+    targetScore: 420,
+    wave: 1,
+    waveMult: 1.0,
+    gridSize: 6,
+    burstLv: 4,
+    bossMod: null,
+    tappedThisStage: false,
+    busy: false,
+    spentPulseThisTurn: false,
+    chainCount: 0,
+    maxChainStage: 0,
+    maxChainRun: 0,
+    refillsThisTap: 0,
+    snowballBonus: 0,
+    crossBurstCount: 0,
+    resonanceArcCount: 0,
+    inResonanceArc: false,
+    recycleProgress: 0,
+    recycleEarnedStage: 0,
+    firstBurstDone: false,
+    edgeReflectLeft: 0,
+    mirrorShieldActive: false,
+    phaseShiftUsed: false,
+    pushUsed: false,
+    activeTool: null,
+    swapFirst: null,
+    rerollCost: 2,
+    odEconomy: newOverdriveEconomy(),
+    midasGold: 0,
+    beamSplits: 0,
+    inertiaBoost: 0,
+    shopBaseReward: 0,
+    shopTapBonus: 0,
+    shopInterest: 0,
+    shopSpent: false,
+    shopSavingBonus: 0,
+    shopMarkup: false,
+    miningProgress: 0,
+    reactorMult: 1,
+    echoCount: 0,
+    firstPulsePending: true,
+    wave2Preview: null,
+    wave2Done: false,
+    shake: 0,
+    hitstop: 0,
+    hitstopCd: 0,
+    refillTimer: 0,
+    pendingRefill: false,
+    stageCleared: false,
+    runOver: false,
+    peekMode: false,
+    lastShareText: '',
+    startBest: { stage: 0, score: 0, chain: 0 },
+    inv: {
+      tactical: { owned: [], equipped: [], tools: ['swap'], mutations: { cross: 0, golden: 0, prism: 0 }, upgrades: defaultUpgrades() },
+      overdrive: { owned: [], equipped: [], tools: ['blast'], mutations: { cross: 0, golden: 0, prism: 0 }, upgrades: defaultUpgrades() }
+    }
+  };
+}
+
+export function createDefaultHooks() {
+  const noop = () => {};
+  return {
+    isReducedMotion: () => false,
+    audio: noop,
+    toast: noop,
+    cutin: noop,
+    relicProc: noop,
+    pulseCoin: noop,
+    bumpMultCore: noop,
+    flashAnomaly: noop,
+    updateLiveHUD: noop,
+    updateUI: noop,
+    renderShop: noop,
+    updateShopHeading: noop,
+    openShopModal: noop,
+    openShop: noop,
+    syncTacticalScreen: noop,
+    enterTacticalRoute: noop,
+    closeLoadoutSheet: noop,
+    clampKeyboardCell: noop,
+    focusCanvas: noop,
+    focusShopExit: noop,
+    onModeRestored: noop,
+    onGameOver: noop,
+    startStage: noop,
+    scheduleShop: noop,
+    clearShopTimer: noop,
+    clearPointers: noop,
+    getMuted: () => false,
+    setMuted: noop
+  };
+}
+
+export function createGameContext(options = {}) {
+  const pathname = options.pathname ?? '/';
+  return {
+    mode: 'tactical',
+    tacticalRoute: null,
+    tuning: defaultTuning(),
+    preferences: { numbers: false, reduceMotion: false },
+    records: {
+      tactical: { stage: 0, score: 0, chain: 0 },
+      overdrive: { stage: 0, score: 0, chain: 0 }
+    },
+    state: createInitialState(),
+    grid: [],
+    bumpers: [],
+    droplets: [],
+    particles: [],
+    rings: [],
+    arcs: [],
+    floaters: [],
+    shopOffers: [],
+    boardPx: 340,
+    rng: options.rng || (() => Math.random()),
+    storage: options.storage || null,
+    storageKey: 'lectron.preferences.v1:' + pathname,
+    recordsKey: 'lectron.records.v1:' + pathname,
+    runSaveKey: 'lectron.run.v1:' + pathname,
+    hooks: { ...createDefaultHooks(), ...(options.hooks || {}) }
+  };
+}
+
+export function curInv(game) {
+  return game.state.inv[game.mode];
+}
+
+export function relicCatalog(game) {
+  return game.mode === 'tactical' ? TACTICAL_RELICS : OVERDRIVE_RELICS;
+}
+
+export function maxSlots(game) {
+  return game.mode === 'tactical' ? game.tuning.tacSlots : game.tuning.odSlots;
+}
+
+export function hasRelic(game, id) {
+  return curInv(game).equipped.includes(id);
+}
+
+export function prob(game, base) {
+  return Math.min(0.95, base * game.tuning.probMult);
+}
+
+export function triggerHitstop(game, ms = 28) {
+  if (game.hooks.isReducedMotion() || game.state.hitstopCd > 0) return;
+  game.state.hitstop = Math.max(game.state.hitstop, Math.min(0.035, Math.max(0.020, ms / 1000)));
+  game.state.hitstopCd = 0.14;
+}
+
+export function addFloater(game, x, y, text, color = '#fff', size = 13) {
+  game.floaters.push({ x, y, text, color, size, life: 1.0, vy: -38 });
+}
+
+export function spawnRing(game, x, y, color, maxR) {
+  game.rings.push({ x, y, r: 4, maxR, color, life: 1.0 });
+}
+
+export function spawnParticles(game, x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const a = game.rng() * Math.PI * 2;
+    const sp = 50 + game.rng() * 140;
+    game.particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      r: 1.8 + game.rng() * 2.8, color, life: 1.0
+    });
+  }
+}
+
+export function countRemainingDrops(game) {
+  let n = 0;
+  for (let r = 0; r < game.state.gridSize; r++) {
+    for (let c = 0; c < game.state.gridSize; c++) {
+      if (game.grid[r][c]) n++;
+    }
+  }
+  return n;
+}
+
+export function overdriveOpeningLevel(game) {
+  return Math.min(MAX_OVERDRIVE_LEVEL, game.tuning.initBurstLv + Math.max(0, Math.floor((game.state.stage - 10) / 2)));
+}
+
+export function overdriveStartingTaps(game) {
+  const base = game.state.bossMod?.id === 'onetap' ? 2 : game.state.stage >= 10 ? 4 : 5;
+  const taps = Math.max(1, base - (hasRelic(game, 'one_shot_pulse') ? 3 : 0));
+  return hasRelic(game, 'glass_accelerator') ? Math.ceil(taps / 2) : taps;
+}
+
+export function restoreOverdriveEconomy(game, raw) {
+  const economy = newOverdriveEconomy();
+  const validGold = value => Number.isFinite(value) ? Math.max(0, Math.min(MAX_GOLD_PRICE, Math.floor(value))) : 0;
+  for (const u of OVERDRIVE_UPGRADES) {
+    const rank = raw?.upgrades?.[u.id];
+    if (Number.isSafeInteger(rank) && rank > 0) economy.upgrades[u.id] = Math.min(OVERDRIVE_UPGRADE_MAX_LV, rank);
+  }
+  economy.spent = validGold(raw?.spent);
+  economy.fundStage = raw?.fundStage === game.state.stage ? game.state.stage : 0;
+  economy.fundPrincipal = economy.fundStage ? validGold(raw?.fundPrincipal) : 0;
+  economy.fundReturn = validGold(raw?.fundReturn);
+  economy.compression = raw?.compression === true;
+  if (Array.isArray(raw?.pool)) {
+    const valid = new Set(OVERDRIVE_RELICS.map(relic => relic.id));
+    economy.pool = [...new Set(raw.pool.filter(id => valid.has(id)))].slice(0, OVERDRIVE_POOL_LIMIT);
+  }
+  return economy;
+}
+
+export function loadPreferences(game) {
+  if (!game.storage) return;
+  try {
+    const saved = JSON.parse(game.storage.getItem(game.storageKey) || 'null');
+    if (!saved || saved.version !== 1) return;
+    Object.assign(game.tuning, validateTuning(saved.tuning).values);
+    if (typeof saved.muted === 'boolean') game.hooks.setMuted(saved.muted);
+    for (const key of Object.keys(game.preferences)) {
+      if (typeof saved.preferences?.[key] === 'boolean') game.preferences[key] = saved.preferences[key];
+    }
+  } catch (_) { /* Storage unavailable or malformed; defaults remain usable. */ }
+}
+
+export function savePreferences(game) {
+  if (!game.storage) return false;
+  try {
+    game.storage.setItem(game.storageKey, JSON.stringify({
+      version: 1,
+      tuning: game.tuning,
+      muted: game.hooks.getMuted(),
+      preferences: game.preferences
+    }));
+    return true;
+  } catch (_) { return false; }
+}
+
+export function loadRecords(game) {
+  if (!game.storage) return;
+  try {
+    const saved = JSON.parse(game.storage.getItem(game.recordsKey) || 'null');
+    if (!saved || saved.version !== 1) return;
+    game.records.tactical = sanitizeRecordEntry(saved.tactical);
+    game.records.overdrive = sanitizeRecordEntry(saved.overdrive);
+  } catch (_) {}
+}
+
+export function saveRecords(game) {
+  if (!game.storage) return false;
+  try {
+    game.storage.setItem(game.recordsKey, JSON.stringify({
+      version: 1,
+      tactical: game.records.tactical,
+      overdrive: game.records.overdrive
+    }));
+    return true;
+  } catch (_) { return false; }
+}
+
+export function commitBestRecords(game) {
+  const rec = game.records[game.mode];
+  let changed = false;
+  if (game.state.stage > rec.stage) { rec.stage = game.state.stage; changed = true; }
+  if (game.state.runScore > rec.score) { rec.score = game.state.runScore; changed = true; }
+  if (game.state.maxChainRun > rec.chain) { rec.chain = game.state.maxChainRun; changed = true; }
+  if (changed) saveRecords(game);
+}
+
+export function clearRunSave(game) {
+  if (!game.storage) return;
+  try {
+    if (typeof game.storage.removeItem === 'function') game.storage.removeItem(game.runSaveKey);
+    else game.storage.setItem(game.runSaveKey, '');
+  } catch (_) {}
+}
+
+export function shouldAutosaveStage(game) {
+  if (game.state.runOver) return false;
+  const inv = curInv(game);
+  const mut = inv.mutations;
+  const hasUpg = game.mode === 'overdrive' && Object.values(inv.upgrades || {}).some(v => v > 0);
+  return game.state.stage > 1 || inv.owned.length > 0 || game.state.coins !== 4 ||
+    mut.cross > 0 || mut.golden > 0 || mut.prism > 0 || hasUpg;
+}
+
+export function serializeGrid(game) {
+  return game.grid.map(row => row.map(d => d ? {
+    lv: d.lv,
+    burstLv: d.burstLv,
+    type: d.type,
+    frozen: !!d.frozen,
+    armor: d.armor || null,
+    bonusBase: d.bonusBase || 0
+  } : null));
+}
+
+export function saveRunState(game, phase = 'stage') {
+  if (game.state.runOver || !game.storage) return false;
+  const { state, mode } = game;
+  try {
+    const payload = {
+      version: 1,
+      mode,
+      phase,
+      tacticalRoute: mode === 'tactical' ? game.tacticalRoute : null,
+      stage: state.stage,
+      taps: state.taps,
+      maxTaps: state.maxTaps,
+      coins: state.coins,
+      score: state.score,
+      runScore: state.runScore,
+      maxChainRun: state.maxChainRun,
+      maxChainStage: state.maxChainStage,
+      targetScore: state.targetScore,
+      wave: state.wave,
+      waveMult: state.waveMult,
+      gridSize: state.gridSize,
+      burstLv: state.burstLv,
+      snowballBonus: state.snowballBonus,
+      recycleProgress: state.recycleProgress,
+      recycleEarnedStage: state.recycleEarnedStage,
+      rerollCost: state.rerollCost,
+      odEconomy: mode === 'overdrive' ? {
+        ...state.odEconomy,
+        upgrades: { ...state.inv.overdrive.upgrades },
+        prices: Object.fromEntries(OVERDRIVE_UPGRADES.map(u => [u.id, calcUpgradeCost(u.id, state.inv.overdrive.upgrades[u.id] || 0)]))
+      } : null,
+      shopBaseReward: state.shopBaseReward,
+      shopTapBonus: state.shopTapBonus,
+      shopInterest: state.shopInterest,
+      shopSpent: state.shopSpent,
+      shopSavingBonus: state.shopSavingBonus,
+      shopMarkup: state.shopMarkup,
+      miningProgress: state.miningProgress,
+      reactorMult: state.reactorMult,
+      phaseShiftUsed: state.phaseShiftUsed,
+      pushUsed: state.pushUsed,
+      mirrorShieldActive: state.mirrorShieldActive,
+      wave2Done: state.wave2Done,
+      startBest: state.startBest,
+      inv: {
+        tactical: {
+          owned: state.inv.tactical.owned.slice(),
+          equipped: state.inv.tactical.equipped.slice(),
+          tools: state.inv.tactical.tools.slice(),
+          mutations: { ...state.inv.tactical.mutations }
+        },
+        overdrive: {
+          owned: state.inv.overdrive.owned.slice(),
+          equipped: state.inv.overdrive.equipped.slice(),
+          tools: state.inv.overdrive.tools.slice(),
+          mutations: { ...state.inv.overdrive.mutations },
+          upgrades: { ...state.inv.overdrive.upgrades }
+        }
+      },
+      grid: phase === 'stage' ? serializeGrid(game) : null,
+      bumpers: phase === 'stage' ? game.bumpers.map(row => row.slice()) : null,
+      wave2Preview: phase === 'stage' && Array.isArray(state.wave2Preview) ? state.wave2Preview : null,
+      offers: phase === 'shop' ? game.shopOffers.map(o => ({ kind: o.kind, id: o.item.id, bought: !!o.bought })) : null
+    };
+    game.storage.setItem(game.runSaveKey, JSON.stringify(payload));
+    return true;
+  } catch (_) { return false; }
+}
+
+export function sanitizeSavedInv(game, rawInv, m) {
+  const catIds = new Set((m === 'tactical' ? TACTICAL_RELICS : OVERDRIVE_RELICS).map(r => r.id));
+  const toolIds = new Set(TOOLS.map(t => t.id));
+  const slotCap = m === 'tactical' ? game.tuning.tacSlots : game.tuning.odSlots;
+  const owned = Array.isArray(rawInv?.owned) ? [...new Set(rawInv.owned.filter(id => catIds.has(id)))] : [];
+  const ownedSet = new Set(owned);
+  const equipped = Array.isArray(rawInv?.equipped)
+    ? [...new Set(rawInv.equipped.filter(id => ownedSet.has(id)))].slice(0, slotCap)
+    : [];
+  const tools = Array.isArray(rawInv?.tools)
+    ? rawInv.tools.filter(id => toolIds.has(id)).slice(0, 3)
+    : (m === 'tactical' ? ['swap'] : ['blast']);
+  const clampMut = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? Math.min(OVERDRIVE_UPGRADE_MAX_LV, Math.floor(v)) : 0;
+  const mutations = {
+    cross: clampMut(rawInv?.mutations?.cross),
+    golden: clampMut(rawInv?.mutations?.golden),
+    prism: clampMut(rawInv?.mutations?.prism)
+  };
+  const upgrades = defaultUpgrades();
+  if (m === 'overdrive' && rawInv?.upgrades && typeof rawInv.upgrades === 'object' && !Array.isArray(rawInv.upgrades)) {
+    for (const u of OVERDRIVE_UPGRADES) {
+      upgrades[u.id] = clampMut(rawInv.upgrades[u.id]);
+    }
+  }
+  return { owned, equipped, tools, mutations, upgrades };
+}
+
+export function restoreRunState(game, deps) {
+  if (!game.storage) return false;
+  let rawStr;
+  try { rawStr = game.storage.getItem(game.runSaveKey); } catch (_) { return false; }
+  if (!rawStr) return false;
+  const { state } = game;
+  try {
+    const saved = JSON.parse(rawStr);
+    if (!saved || saved.version !== 1) { clearRunSave(game); return false; }
+    if (saved.mode !== 'tactical' && saved.mode !== 'overdrive') { clearRunSave(game); return false; }
+    if (!['stage', 'shop'].includes(saved.phase) && !(saved.mode === 'tactical' && saved.phase === 'route')) { clearRunSave(game); return false; }
+    const stg = Number(saved.stage);
+    const gSz = Number(saved.gridSize);
+    const coins = Number(saved.coins);
+    const taps = Number(saved.taps);
+    if (!Number.isInteger(stg) || stg < 1 || (saved.mode === 'tactical' ? !Number.isSafeInteger(stg) : stg > 999)) { clearRunSave(game); return false; }
+    if (!Number.isInteger(gSz) || gSz < 6 || gSz > 8) { clearRunSave(game); return false; }
+    if (!Number.isFinite(coins) || coins < 0 || !Number.isFinite(taps) || taps < 0) { clearRunSave(game); return false; }
+
+    const savedRoute = saved.mode === 'tactical' ? deps.restoreTacticalRoute(game, saved.tacticalRoute, saved.phase) : null;
+    game.mode = saved.mode;
+    game.tacticalRoute = savedRoute;
+    game.hooks.onModeRestored(game.mode);
+
+    state.inv.tactical = sanitizeSavedInv(game, saved.inv?.tactical, 'tactical');
+    state.inv.overdrive = sanitizeSavedInv(game, saved.inv?.overdrive, 'overdrive');
+    state.stage = stg;
+    state.maxTaps = game.mode === 'tactical' && Number.isInteger(saved.maxTaps)
+      ? Math.min(MAX_TACTICAL_TAPS, Math.max(15, saved.maxTaps)) : 15;
+    state.taps = Math.min(game.mode === 'tactical' ? state.maxTaps : 15, Math.floor(taps));
+    state.coins = Math.floor(coins);
+    state.score = Math.max(0, Math.floor(Number(saved.score) || 0));
+    state.runScore = Math.max(state.score, Math.floor(Number(saved.runScore) || 0));
+    state.maxChainStage = Math.max(0, Math.floor(Number(saved.maxChainStage) || 0));
+    state.maxChainRun = Math.max(state.maxChainStage, Math.floor(Number(saved.maxChainRun) || 0));
+    state.gridSize = gSz;
+    const savedLevelCap = game.mode === 'overdrive' ? MAX_OVERDRIVE_LEVEL : 25;
+    state.burstLv = Math.max(2, Math.min(savedLevelCap, Math.floor(Number(saved.burstLv) || game.tuning.initBurstLv)));
+    state.wave = Math.max(1, Math.floor(Number(saved.wave) || 1));
+    state.waveMult = Math.max(1, Number(saved.waveMult) || 1.0);
+    state.snowballBonus = Math.max(0, Math.floor(Number(saved.snowballBonus) || 0));
+    state.recycleProgress = Math.max(0, Math.floor(Number(saved.recycleProgress) || 0));
+    state.recycleEarnedStage = Math.max(0, Math.floor(Number(saved.recycleEarnedStage) || 0));
+    state.rerollCost = Math.max(2, Math.min(MAX_GOLD_PRICE, Math.floor(Number(saved.rerollCost) || 2)));
+    state.odEconomy = restoreOverdriveEconomy(game, saved.odEconomy);
+    for (const u of OVERDRIVE_UPGRADES) {
+      const mergedLv = Math.max(state.inv.overdrive.upgrades[u.id] || 0, state.odEconomy.upgrades[u.id] || 0);
+      state.inv.overdrive.upgrades[u.id] = mergedLv;
+      state.odEconomy.upgrades[u.id] = mergedLv;
+    }
+    if (game.mode === 'overdrive' && saved.phase === 'shop' && !saved.odEconomy) {
+      state.rerollCost = 2 ** Math.min(996, state.rerollCost - 1);
+    }
+    state.inertiaBoost = 0;
+    state.shopBaseReward = Math.max(0, Math.floor(Number(saved.shopBaseReward) || 0));
+    state.shopTapBonus = Math.max(0, Math.floor(Number(saved.shopTapBonus) || 0));
+    state.shopInterest = Math.min(10, sanitizeRecordEntry({ score: saved.shopInterest }).score);
+    state.shopSpent = saved.shopSpent === true || state.rerollCost > 2 ||
+      (Array.isArray(saved.offers) && saved.offers.some(o => o?.bought));
+    state.shopSavingBonus = game.mode === 'overdrive' ? (saved.shopSavingBonus === 7 ? 7 : 3) : 0;
+    state.shopMarkup = saved.shopMarkup === true;
+    state.miningProgress = sanitizeRecordEntry({ score: saved.miningProgress }).score % 10;
+    state.reactorMult = Number.isFinite(saved.reactorMult) ? Math.max(1, saved.reactorMult) : 1;
+    state.firstPulsePending = true;
+    state.phaseShiftUsed = !!saved.phaseShiftUsed;
+    state.pushUsed = !!saved.pushUsed;
+    state.mirrorShieldActive = !!saved.mirrorShieldActive;
+    state.wave2Done = !!saved.wave2Done;
+    state.startBest = saved.startBest ? sanitizeRecordEntry(saved.startBest) : { ...game.records[game.mode] };
+    state.tappedThisStage = false;
+    state.busy = false;
+    state.chainCount = 0;
+    state.refillsThisTap = 0;
+    state.crossBurstCount = 0;
+    state.resonanceArcCount = 0;
+    state.inResonanceArc = false;
+    state.activeTool = null;
+    state.swapFirst = null;
+    state.pendingRefill = false;
+    state.runOver = false;
+    state.hitstop = 0;
+    state.hitstopCd = 0;
+    game.droplets = [];
+    game.particles = [];
+    game.rings = [];
+    game.arcs = [];
+    game.floaters = [];
+
+    if (game.mode === 'overdrive') {
+      state.bossMod = (state.stage % 3 === 0) ? BOSS_MODS[(Math.floor(state.stage / 3) - 1) % BOSS_MODS.length] : null;
+      state.targetScore = calcOverdriveTarget(state.stage, game.tuning.odCurve);
+    } else {
+      state.bossMod = null;
+    }
+
+    const validTypes = new Set(['normal', 'cross', 'golden', 'prism']);
+    if (saved.phase === 'route') {
+      deps.createEmptyBoard(game, 6);
+      state.stageCleared = false;
+    } else if (saved.phase === 'stage') {
+      if (!Array.isArray(saved.grid) || saved.grid.length !== gSz) { clearRunSave(game); return false; }
+      deps.createEmptyBoard(game, gSz);
+      let atomCount = 0;
+      for (let r = 0; r < gSz; r++) {
+        if (!Array.isArray(saved.grid[r]) || saved.grid[r].length !== gSz) { clearRunSave(game); return false; }
+        for (let c = 0; c < gSz; c++) {
+          const b = saved.bumpers?.[r]?.[c];
+          if (b === '/' || b === '\\') game.bumpers[r][c] = b;
+          const cell = saved.grid[r][c];
+          if (cell && typeof cell === 'object') {
+            const bLv = Math.max(2, Math.min(savedLevelCap, Math.floor(Number(cell.burstLv) || state.burstLv)));
+            const lv = Math.max(1, Math.min(bLv - 1, Math.floor(Number(cell.lv) || 1)));
+            const tp = validTypes.has(cell.type) ? cell.type : 'normal';
+            const arm = (cell.armor === 'UD' || cell.armor === 'LR') ? cell.armor : null;
+            const drop = deps.makeDrop(game, lv, bLv, { type: tp, frozen: !!cell.frozen, armor: arm });
+            drop.scale = 1;
+            if (cell.bonusBase > 0) drop.bonusBase = Math.floor(cell.bonusBase);
+            game.grid[r][c] = drop;
+            atomCount++;
+          }
+        }
+      }
+      if (atomCount === 0 || state.taps <= 0) { clearRunSave(game); return false; }
+      state.wave2Preview = Array.isArray(saved.wave2Preview)
+        ? saved.wave2Preview.filter(p => p && Number.isInteger(p.r) && p.r >= 0 && p.r < gSz && Number.isInteger(p.c) && p.c >= 0 && p.c < gSz)
+          .map(p => ({ r: p.r, c: p.c, lv: Math.max(1, Math.min(state.burstLv - 1, Math.floor(Number(p.lv) || 1))), type: p.type === 'cross' ? 'cross' : 'normal' }))
+        : null;
+      state.stageCleared = false;
+    } else {
+      deps.createEmptyBoard(game, 6);
+      deps.populateGrid(game, false);
+      state.stageCleared = true;
+      game.shopOffers = [];
+      if (Array.isArray(saved.offers) && saved.offers.length > 0) {
+        const cat = relicCatalog(game);
+        saved.offers.forEach(o => {
+          if (!o || typeof o !== 'object') return;
+          let item = null;
+          if (o.kind === 'relic') item = cat.find(r => r.id === o.id);
+          else if (o.kind === 'mutation') item = MUTATIONS.find(m => m.id === o.id);
+          else if (o.kind === 'tool') item = TOOLS.find(t => t.id === o.id);
+          else if (o.kind === 'taps') item = { id: 'buy_taps', name: '残弾補給 (+3 TAP)', cost: 3, desc: '次のステージへ持ち越すタップ数を+3回復。' };
+          if (item) game.shopOffers.push({ kind: o.kind, item, bought: !!o.bought });
+        });
+      }
+      if (game.mode === 'overdrive' && !state.odEconomy.pool) {
+        deps.initializeOverdrivePool(game, game.shopOffers.filter(offer => offer.kind === 'relic').map(offer => offer.item.id));
+      }
+      if (game.shopOffers.length === 0) deps.generateShopOffers(game);
+      game.hooks.updateShopHeading();
+      game.hooks.renderShop();
+      game.hooks.openShopModal();
+    }
+
+    game.hooks.syncTacticalScreen();
+    game.hooks.clampKeyboardCell();
+    game.hooks.updateUI();
+    game.hooks.toast('💾 前回のランを途中再開しました', '#00e5ff');
+    return true;
+  } catch (_) {
+    clearRunSave(game);
+    return false;
+  }
+}

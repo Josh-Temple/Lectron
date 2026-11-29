@@ -1,0 +1,993 @@
+import {
+  MAX_DROPLETS,
+  MAX_OVERDRIVE_LEVEL,
+  MAX_OVERDRIVE_REFILLS,
+  MAX_REACTOR_PROCS_PER_TURN,
+  calcOverdriveTarget,
+  overdriveHazards,
+  overdriveRefillInc,
+  waveColor,
+  waveTempo
+} from '../data/config.js';
+import { BOSS_MODS } from '../data/anomalies.js';
+import { calcUpgradeStats, defaultUpgrades } from '../data/upgrades.js';
+import {
+  addFloater,
+  commitBestRecords,
+  countRemainingDrops,
+  curInv,
+  hasRelic,
+  newOverdriveEconomy,
+  overdriveOpeningLevel,
+  overdriveStartingTaps,
+  prob,
+  saveRunState,
+  shouldAutosaveStage,
+  spawnParticles,
+  spawnRing,
+  triggerHitstop
+} from './state.js';
+import {
+  blessingRank,
+  completeTacticalCard,
+  enterTacticalRoute,
+  newTacticalArea,
+  offerTacticalBlessings,
+  tacticalTraits
+} from './tactical.js';
+import { awardGold, syncOpeningEconomy } from './economy.js';
+import {
+  createEmptyBoard,
+  makeDrop,
+  populateGrid,
+  settleTacticalAnomalies,
+  thawOpeningCells
+} from './board.js';
+
+export function startStage(game, newRun = false) {
+  const { state, tuning } = game;
+  game.hooks.clearShopTimer();
+  if (newRun) {
+    state.stage = 1;
+    state.maxTaps = 15;
+    game.tacticalRoute = game.mode === 'tactical' ? newTacticalArea(game) : null;
+    state.coins = 4;
+    state.runScore = 0;
+    state.maxChainRun = 0;
+    state.snowballBonus = 0;
+    state.miningProgress = 0;
+    state.reactorMult = 1;
+    state.odEconomy = newOverdriveEconomy();
+    state.runOver = false;
+    state.taps = game.mode === 'tactical' ? 10 : 5;
+    state.startBest = { ...game.records[game.mode] };
+    curInv(game).owned = [];
+    curInv(game).equipped = [];
+    curInv(game).tools = game.mode === 'tactical' ? ['swap'] : ['blast'];
+    curInv(game).mutations = { cross: 0, golden: 0, prism: 0 };
+    curInv(game).upgrades = defaultUpgrades();
+  }
+  state.score = 0;
+  state.firstPulsePending = true;
+  state.inertiaBoost = 0;
+  game.hooks.clearPointers();
+  state.wave = 1;
+  state.gridSize = 6;
+  state.burstLv = game.mode === 'overdrive' ? overdriveOpeningLevel(game) : tuning.initBurstLv;
+  state.waveMult = 1.0;
+  state.tappedThisStage = false;
+  state.busy = false;
+  state.chainCount = 0;
+  state.maxChainStage = 0;
+  state.refillsThisTap = 0;
+  state.crossBurstCount = 0;
+  state.resonanceArcCount = 0;
+  state.inResonanceArc = false;
+  state.recycleProgress = 0;
+  state.recycleEarnedStage = 0;
+  state.mirrorShieldActive = false;
+  state.phaseShiftUsed = false;
+  state.pushUsed = false;
+  state.activeTool = null;
+  state.swapFirst = null;
+  state.pendingRefill = false;
+  state.stageCleared = false;
+  state.hitstop = 0;
+  state.hitstopCd = 0;
+  game.droplets = [];
+  game.particles = [];
+  game.rings = [];
+  game.arcs = [];
+  game.floaters = [];
+
+  if (game.mode === 'overdrive') {
+    state.bossMod = (state.stage % 3 === 0) ? BOSS_MODS[(Math.floor(state.stage / 3) - 1) % BOSS_MODS.length] : null;
+    state.targetScore = calcOverdriveTarget(state.stage, tuning.odCurve);
+    state.taps = overdriveStartingTaps(game);
+    syncOpeningEconomy(game);
+    if (state.bossMod?.id === 'onetap') state.waveMult = 2.0;
+  } else {
+    state.bossMod = null;
+    if (newRun) state.taps = 10;
+  }
+
+  if (newRun && game.mode === 'tactical') {
+    createEmptyBoard(game, 6);
+    enterTacticalRoute(game, false);
+    return;
+  }
+  populateGrid(game, false);
+  game.hooks.syncTacticalScreen();
+  if (tacticalTraits(game).length) game.hooks.flashAnomaly('異常ルール適用');
+  game.hooks.clampKeyboardCell();
+  game.hooks.updateUI();
+  if (!newRun && (game.mode === 'tactical' || shouldAutosaveStage(game))) saveRunState(game, 'stage');
+}
+
+export function beamRange(game) {
+  if (game.mode !== 'overdrive') return Infinity;
+  const { short, range } = overdriveHazards(game.state.burstLv, game.state.wave);
+  return short && game.rng() < short ? range * game.boardPx / game.state.gridSize : Infinity;
+}
+
+export function spawnDroplet(game, r, c, dx, dy, opts = {}) {
+  if (game.droplets.length >= MAX_DROPLETS) return;
+  const cellSz = game.boardPx / game.state.gridSize;
+  const speedBase = (game.boardPx * 0.92) * game.tuning.speedMult;
+  const mag = Math.hypot(dx, dy) || 1;
+  game.droplets.push({
+    x: (c + 0.5) * cellSz,
+    y: (r + 0.5) * cellSz,
+    vx: (dx / mag) * speedBase,
+    vy: (dy / mag) * speedBase,
+    pierce: !!opts.pierce,
+    rangeLeft: tacticalTraits(game).includes('damping') ? cellSz * (2 + (r + c) % 2) : beamRange(game),
+    reflections: 0,
+    bridge: 0,
+    bouncesLeft: opts.bouncesLeft || 0,
+    bounced: false,
+    lastCell: r + ',' + c,
+    color: opts.color || '#00e5ff'
+  });
+}
+
+export function fireResonanceArc(game, srcR, srcC, bolts) {
+  const { state, grid } = game;
+  if (game.mode !== 'overdrive' || bolts <= 0 || state.inResonanceArc) return;
+  state.inResonanceArc = true;
+  state.resonanceArcCount++;
+  try {
+    const cellSz = game.boardPx / state.gridSize;
+    const sx = (srcC + 0.5) * cellSz;
+    const sy = (srcR + 0.5) * cellSz;
+    let fired = false;
+    for (let b = 0; b < bolts; b++) {
+      let minRem = Infinity;
+      const all = [];
+      for (let rr = 0; rr < state.gridSize; rr++) {
+        for (let cc = 0; cc < state.gridSize; cc++) {
+          const d = grid[rr][cc];
+          if (!d) continue;
+          const rem = Math.max(1, d.burstLv - d.lv);
+          all.push({ r: rr, c: cc, rem });
+          if (rem < minRem) minRem = rem;
+        }
+      }
+      if (all.length === 0) break;
+      const best = all.filter(x => x.rem === minRem);
+      const target = best[Math.floor(game.rng() * best.length)];
+      const tx = (target.c + 0.5) * cellSz;
+      const ty = (target.r + 0.5) * cellSz;
+      if (!fired) {
+        game.hooks.audio('arc');
+        fired = true;
+      }
+      if (!game.hooks.isReducedMotion()) {
+        game.arcs.push({ x1: sx, y1: sy, x2: tx, y2: ty, life: 1.0 });
+        spawnParticles(game, tx, ty, '#7df3ff', 5);
+      }
+      hitCell(game, target.r, target.c, 0, 0, false, false);
+    }
+  } finally {
+    state.inResonanceArc = false;
+  }
+}
+
+export function fireRefillSurge(game, pulses) {
+  const { state, grid } = game;
+  if (game.mode !== 'overdrive' || pulses <= 0) return;
+  const cellSz = game.boardPx / state.gridSize;
+  for (let i = 0; i < pulses; i++) {
+    const cands = [];
+    for (let r = 0; r < state.gridSize; r++) {
+      for (let c = 0; c < state.gridSize; c++) {
+        if (grid[r][c]) cands.push({ r, c });
+      }
+    }
+    if (cands.length === 0) break;
+    const target = cands[Math.floor(game.rng() * cands.length)];
+    const tx = (target.c + 0.5) * cellSz;
+    const ty = (target.r + 0.5) * cellSz;
+    if (!game.hooks.isReducedMotion()) {
+      spawnRing(game, tx, ty, '#fb923c', cellSz * 0.9);
+      spawnParticles(game, tx, ty, '#ffb020', 6);
+    }
+    hitCell(game, target.r, target.c, 0, 0, false, false);
+  }
+}
+
+export function burstCell(game, r, c, directTap = false, reflections = 0) {
+  const { state, grid, bumpers } = game;
+  const drop = grid[r][c];
+  if (!drop) return;
+  const cellSz = game.boardPx / state.gridSize;
+  const cx = (c + 0.5) * cellSz;
+  const cy = (r + 0.5) * cellSz;
+  const prevScore = state.score;
+  grid[r][c] = null;
+
+  state.chainCount++;
+  if (state.chainCount > state.maxChainStage) state.maxChainStage = state.chainCount;
+  if (state.chainCount > state.maxChainRun) state.maxChainRun = state.chainCount;
+  state.shake = Math.min(8, state.shake + (directTap ? 4 : 2.2));
+
+  const pColor = drop.type === 'golden' ? '#ffb020' : drop.type === 'prism' ? '#c084fc' : drop.type === 'cross' ? '#ff4d94' : (game.mode === 'overdrive' ? '#ff9e2c' : '#ff4d94');
+  spawnRing(game, cx, cy, pColor, cellSz * (directTap ? 1.35 : 1.05));
+  spawnRing(game, cx, cy, '#ffffff', cellSz * 0.6);
+  spawnParticles(game, cx, cy, pColor, 15);
+  spawnParticles(game, cx, cy, '#ffffff', 5);
+
+  let crit = false;
+  if (game.mode === 'tactical') {
+    const step = hasRelic(game, 'chain_tax') ? 2 : 3;
+    if (state.chainCount % step === 0) {
+      if (hasRelic(game, 'chain_tax')) game.hooks.relicProc('chain_tax');
+      if (state.taps < state.maxTaps) {
+        state.taps++;
+        addFloater(game, cx, cy - 10, '+1 TAP!', '#00e58b', 14);
+      } else {
+        state.coins++;
+        game.hooks.pulseCoin();
+        addFloater(game, cx, cy - 10, '+1 🪙', '#ffb020', 13);
+      }
+    }
+    if (state.chainCount === 3 && blessingRank(game, 'chain')) state.taps = Math.min(state.maxTaps, state.taps + 1);
+    const tacPts = 10 * state.chainCount;
+    state.score += tacPts;
+    state.runScore += tacPts;
+    game.hooks.audio('pop', state.chainCount, directTap, false);
+  } else {
+    const bankrupt = state.coins === 0 && hasRelic(game, 'bankruptcy');
+    let base = 10 + state.snowballBonus + (drop.bonusBase || 0);
+    if (drop.type === 'golden') {
+      base *= 2;
+      state.coins++;
+      game.hooks.pulseCoin();
+      addFloater(game, cx, cy - 16, '+1 🪙', '#ffb020', 13);
+    }
+    const economy = state.odEconomy;
+    const compression = economy.compression ? Math.floor(economy.spent / 20) * 0.5 : 0;
+    let mult = (state.waveMult + reflections * 0.5) * state.reactorMult * (1 + compression);
+    if (bankrupt) mult *= 4;
+    if (hasRelic(game, 'glass_accelerator')) mult *= 3;
+    if (hasRelic(game, 'golden_excitation')) {
+      mult *= 1.5 ** Math.floor(state.coins / 10);
+      if (state.coins >= 10) game.hooks.relicProc('golden_excitation');
+    }
+    if (hasRelic(game, 'ion_mining') && ++state.miningProgress === 10) {
+      state.miningProgress = 0;
+      awardGold(game, 'ion_mining', 1);
+    }
+    if (hasRelic(game, 'quantum_gambler') && game.rng() < prob(game, 0.10)) {
+      mult *= 10;
+      crit = true;
+      awardGold(game, 'quantum_gambler', 1);
+    }
+    if (hasRelic(game, 'last_stand') && state.taps <= 1) {
+      mult *= 2.5;
+      game.hooks.relicProc('last_stand');
+    }
+    if (hasRelic(game, 'crit_pop') && game.rng() < prob(game, 0.20)) {
+      mult *= 4.0;
+      crit = true;
+      game.hooks.relicProc('crit_pop');
+      triggerHitstop(game, 26);
+    }
+    const pts = Math.min(1e300, Math.round((base + state.chainCount * 2) * mult));
+    state.score = Math.min(1e300, state.score + pts);
+    state.runScore = Math.min(1e300, state.runScore + pts);
+    if (prevScore < state.targetScore && state.score >= state.targetScore) triggerHitstop(game, 30);
+    game.hooks.audio('pop', state.chainCount, directTap, crit);
+    addFloater(game, cx, cy, (crit ? 'CRIT! +' : '+') + pts, crit ? '#fde047' : '#ffffff', crit ? 15 : 12);
+
+    if (hasRelic(game, 'chain_ripple') && state.chainCount % 5 === 0) {
+      let best = null, bestRem = -1;
+      for (let rr = 0; rr < state.gridSize; rr++) {
+        for (let cc = 0; cc < state.gridSize; cc++) {
+          const d = grid[rr][cc];
+          if (d && (d.burstLv - d.lv) > bestRem) { bestRem = d.burstLv - d.lv; best = { rr, cc }; }
+        }
+      }
+      if (best) {
+        game.hooks.relicProc('chain_ripple');
+        hitCell(game, best.rr, best.cc, 0, 0, false, false);
+      }
+    }
+
+    const recLv = state.inv.overdrive.upgrades.pulse_recycle || 0;
+    if (recLv > 0) {
+      const recSt = calcUpgradeStats('pulse_recycle', recLv);
+      if (state.recycleEarnedStage < recSt.stageCap) {
+        state.recycleProgress++;
+        const need = recSt.req + state.recycleEarnedStage * recSt.stepInc;
+        if (state.recycleProgress >= need) {
+          state.recycleProgress = 0;
+          state.recycleEarnedStage++;
+          if (state.taps < recSt.maxTaps) {
+            state.taps++;
+            addFloater(game, cx, cy - 18, '+1 PULSE!', '#00e58b', 13);
+          }
+        }
+      }
+    }
+
+    const arcLv = state.inv.overdrive.upgrades.resonance_arc || 0;
+    if (arcLv > 0 && !state.inResonanceArc) {
+      const arcSt = calcUpgradeStats('resonance_arc', arcLv);
+      if (arcSt.threshold > 0 && state.resonanceArcCount < arcSt.maxProcsPerTurn && state.chainCount % arcSt.threshold === 0) {
+        fireResonanceArc(game, r, c, arcSt.bolts);
+      }
+    }
+  }
+
+  let dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  if (drop.type === 'cross') dirs = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  if (game.mode === 'tactical' && directTap && hasRelic(game, 'overcharge_det')) {
+    dirs = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+    game.hooks.relicProc('overcharge_det');
+    triggerHitstop(game, 28);
+  }
+  if (drop.type === 'prism') {
+    dirs = [[0, -1], [1, 0], [-1, 0], [0, 1], [-1, -1], [1, 1]];
+    triggerHitstop(game, 24);
+  }
+
+  if (game.mode === 'overdrive' && state.bossMod && state.bossMod.id === 'wind') {
+    const mapped = [];
+    for (const [dx, dy] of dirs) {
+      if (dx < 0 && dy === 0) { mapped.push([1, 0]); mapped.push([1, 0.15]); }
+      else mapped.push([dx, dy]);
+    }
+    dirs = mapped;
+  }
+
+  const isFirstBurst = !state.firstBurstDone;
+  state.firstBurstDone = true;
+  const pierce = (game.mode === 'tactical' && isFirstBurst && hasRelic(game, 'first_pierce')) || drop.type === 'prism';
+  if (game.mode === 'tactical' && isFirstBurst && hasRelic(game, 'first_pierce')) game.hooks.relicProc('first_pierce');
+
+  let bounces = 0;
+  if (game.mode === 'overdrive' && hasRelic(game, 'wall_reflect')) bounces += 1;
+  if (state.mirrorShieldActive || tacticalTraits(game).includes('mirror')) bounces = Math.max(bounces, 2);
+  bounces += blessingRank(game, 'walls');
+
+  const fireWave = (colorOverride) => {
+    for (const [dx, dy] of dirs) {
+      spawnDroplet(game, r, c, dx, dy, { pierce, bouncesLeft: bounces, color: colorOverride || pColor });
+    }
+  };
+  fireWave();
+
+  if (game.mode === 'overdrive' && hasRelic(game, 'chain_lucky') && game.rng() < prob(game, 0.25)) {
+    game.hooks.relicProc('chain_lucky');
+    fireWave('#ff2e7e');
+    addFloater(game, cx, cy + 12, 'LUCKY!', '#ff70ab', 11);
+  }
+
+  if (game.mode === 'overdrive' && hasRelic(game, 'chain_echo') && state.echoCount < 8 &&
+      game.droplets.length < MAX_DROPLETS && game.rng() < prob(game, 0.30)) {
+    state.echoCount++;
+    game.hooks.relicProc('chain_echo');
+    fireWave('#c084fc');
+  }
+
+  game.hooks.updateLiveHUD();
+
+  if (countRemainingDrops(game) === 0) {
+    if (game.mode === 'overdrive') {
+      if (state.refillsThisTap < MAX_OVERDRIVE_REFILLS) {
+        state.pendingRefill = true;
+        state.refillTimer = 0.15;
+      }
+    } else if (game.mode === 'tactical' && state.wave2Preview?.length && !state.wave2Done) {
+      state.wave2Done = true;
+      state.wave = 2;
+      game.hooks.cutin('⚡ WAVE 2 出現！', '#00e5ff', 950);
+      game.hooks.audio('fanfare', 'wave', 2);
+      triggerHitstop(game, 28);
+      for (const p of state.wave2Preview) {
+        if (!bumpers[p.r][p.c]) {
+          const boost = tacticalTraits(game).includes('mirror') ? 1 + (p.r + p.c) % 2 : 0;
+          grid[p.r][p.c] = makeDrop(game, p.lv, state.burstLv + boost, { type: p.type });
+        }
+      }
+      state.wave2Preview = null;
+    } else if (game.mode === 'tactical') {
+      triggerHitstop(game, 30);
+    }
+  }
+}
+
+export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, reflections = 0, pulseBoost = 0, beam = null) {
+  const { state, grid } = game;
+  const drop = grid[r][c];
+  if (!drop) return false;
+  const cellSz = game.boardPx / state.gridSize;
+  const cx = (c + 0.5) * cellSz;
+  const cy = (r + 0.5) * cellSz;
+
+  const horiz = Math.abs(vx) >= Math.abs(vy);
+  const armorBlocks = !directTap && ((drop.armor === 'LR' && horiz) || (drop.armor === 'UD' && !horiz));
+  if (game.mode === 'overdrive' && directTap && hasRelic(game, 'critical_jackpot') && game.rng() < prob(game, 0.20)) {
+    game.hooks.relicProc('critical_jackpot');
+    if (drop.frozen) sendThawShock(game, r, c);
+    burstCell(game, r, c, true);
+    return true;
+  }
+  if (armorBlocks) {
+    if (game.mode === 'overdrive' && beam && hasRelic(game, 'armor_crush') && game.rng() < prob(game, 0.40)) {
+      drop.armor = null;
+      game.hooks.relicProc('armor_crush');
+      game.hooks.audio('armorBlock', true);
+    } else {
+      game.hooks.audio('armorBlock', false);
+      spawnParticles(game, cx, cy, '#b4c6e0', 6);
+      addFloater(game, cx, cy, '🛡', '#cbd5e1', 12);
+      return true;
+    }
+  }
+  if (directTap && hasRelic(game, 'armor_breaker')) {
+    let broke = !!drop.armor;
+    drop.armor = null;
+    [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dr, dc]) => {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < state.gridSize && nc >= 0 && nc < state.gridSize && grid[nr][nc] && grid[nr][nc].armor) {
+        grid[nr][nc].armor = null;
+        broke = true;
+      }
+    });
+    if (broke) {
+      game.hooks.relicProc('armor_breaker');
+      game.hooks.audio('armorBlock', true);
+    }
+  }
+
+  if (drop.frozen) {
+    drop.frozen = false;
+    spawnRing(game, cx, cy, '#7cefff', cellSz * 0.75);
+    spawnParticles(game, cx, cy, '#bae6fd', 10);
+    addFloater(game, cx, cy, '解凍!', '#00e5ff', 12);
+    game.hooks.audio('shatter');
+    if (game.mode === 'overdrive') sendThawShock(game, r, c);
+    if (directTap || !blessingRank(game, 'ice')) return true;
+  }
+
+  if (bounced && game.mode === 'overdrive' && hasRelic(game, 'bounce_charge')) {
+    drop.bonusBase = (drop.bonusBase || 0) + 25;
+    game.hooks.relicProc('bounce_charge');
+  }
+
+  if (grid[r][c] !== drop) return true;
+  if (drop.type === 'prism') {
+    burstCell(game, r, c, directTap, reflections);
+    return true;
+  }
+
+  const cooledBonus = directTap && drop.cooled === true && tacticalTraits(game).includes('cooling');
+  let damage = beam
+    ? (1 + reflections + beam.bridge) * (hasRelic(game, 'glass_accelerator') ? 2 : 1)
+    : 1 + reflections + pulseBoost + Number(cooledBonus);
+  if (game.mode === 'overdrive') {
+    const oeLv = state.inv.overdrive.upgrades.over_excite || 0;
+    if (oeLv > 0 && game.rng() < calcUpgradeStats('over_excite', oeLv, game.tuning.probMult).prob) {
+      damage += 1;
+      if (!game.hooks.isReducedMotion()) {
+        spawnRing(game, cx, cy, '#ffffff', cellSz * 0.72);
+        spawnRing(game, cx, cy, '#00e5ff', cellSz * 0.96);
+        spawnParticles(game, cx, cy, '#e0fbff', 6);
+      }
+      addFloater(game, cx, cy - 10, '+2⚡', '#7df3ff', 11);
+    }
+  }
+  exciteCell(game, r, c, damage, directTap, reflections);
+  return true;
+}
+
+export function exciteCell(game, r, c, damage, directTap = false, reflections = 0) {
+  const drop = game.grid[r][c];
+  drop.cooled = false;
+  drop.lv += damage;
+  drop.pulse = 1.0;
+  drop.qJump = 1.0;
+  if (drop.lv >= drop.burstLv) {
+    burstCell(game, r, c, directTap, reflections);
+  } else {
+    const cellSize = game.boardPx / game.state.gridSize;
+    game.hooks.audio('excite', drop.burstLv - drop.lv, directTap);
+    spawnRing(game, (c + 0.5) * cellSize, (r + 0.5) * cellSize, '#ffffff', cellSize * 0.55);
+  }
+}
+
+export function sendThawShock(game, r, c) {
+  if (!hasRelic(game, 'zero_break')) return;
+  game.hooks.relicProc('zero_break');
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if ((dr || dc) && game.grid[r + dr]?.[c + dc]) exciteCell(game, r + dr, c + dc, 1);
+    }
+  }
+}
+
+export function onBeamReflection(game) {
+  if (game.mode === 'overdrive' && hasRelic(game, 'midas_beam') && game.state.midasGold < 8 && game.rng() < prob(game, 0.15)) {
+    game.state.midasGold++;
+    awardGold(game, 'midas_beam', 1);
+  }
+}
+
+export function splitOnHit(game, r, c, beam) {
+  if (game.mode !== 'overdrive' || !hasRelic(game, 'electron_split') || game.state.beamSplits >= 8 ||
+      game.droplets.length > 78 || beam.rangeLeft <= 0 || game.rng() >= prob(game, 0.15)) return;
+  game.state.beamSplits++;
+  game.hooks.relicProc('electron_split');
+  for (const side of [-1, 1]) {
+    spawnDroplet(game, r, c, beam.vx - side * beam.vy, beam.vy + side * beam.vx, { color: '#ffd7a3' });
+    const child = game.droplets.at(-1);
+    child.rangeLeft = Math.min(child.rangeLeft, beam.rangeLeft);
+  }
+}
+
+export function triggerEscalationRefill(game) {
+  const { state, tuning } = game;
+  if (state.refillsThisTap >= MAX_OVERDRIVE_REFILLS) {
+    state.pendingRefill = false;
+    return;
+  }
+  const previousMult = state.waveMult;
+  const previousNormal = state.wave === 1 ? (state.bossMod?.id === 'onetap' ? 2 : 1)
+    : 2.5 * 2 ** (state.wave - 2);
+  state.pendingRefill = false;
+  state.wave++;
+  state.refillsThisTap++;
+  state.crossBurstCount = 0;
+
+  const inc = overdriveRefillInc(state.stage, state.burstLv, state.wave, tuning.refillLvInc);
+  const opening = overdriveOpeningLevel(game);
+  if (state.wave === 2) {
+    state.gridSize = 6; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, opening + inc); state.waveMult = 2.5;
+  } else if (state.wave === 3) {
+    state.gridSize = 7; state.burstLv = Math.max(state.burstLv, Math.min(MAX_OVERDRIVE_LEVEL, opening + inc)); state.waveMult = 5.0;
+  } else if (state.wave === 4) {
+    state.gridSize = 7; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, state.burstLv + inc); state.waveMult = 10.0;
+  } else if (state.wave === 5) {
+    state.gridSize = 8; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, state.burstLv + inc); state.waveMult = 20.0;
+  } else {
+    state.gridSize = 8; state.burstLv = Math.min(MAX_OVERDRIVE_LEVEL, state.burstLv + inc); state.waveMult = previousNormal * 2;
+  }
+
+  if (hasRelic(game, 'extreme_inflation')) {
+    state.waveMult = previousMult + (state.waveMult - previousNormal) * 1.5;
+    game.hooks.relicProc('extreme_inflation');
+  }
+  if (hasRelic(game, 'overload_reactor') && state.refillsThisTap <= MAX_REACTOR_PROCS_PER_TURN) {
+    state.reactorMult = Math.min(1e300, state.reactorMult * 1.25);
+    game.hooks.relicProc('overload_reactor');
+  }
+  if (state.wave === 3 && hasRelic(game, 'wave_dividend')) {
+    awardGold(game, 'wave_dividend', 3);
+  }
+
+  if (state.refillsThisTap === 2) {
+    state.coins += 2;
+    game.hooks.pulseCoin();
+  }
+  if (overdriveHazards(state.burstLv, state.wave).short) {
+    for (const beam of game.droplets) beam.rangeLeft = Math.min(beam.rangeLeft, beamRange(game));
+  }
+  game.hooks.cutin(`⚡ WAVE ${state.wave} (${state.gridSize}×${state.gridSize} / Lv.${state.burstLv} / ×${state.waveMult})`, waveColor(state.wave), 1100 / waveTempo(state.wave));
+  game.hooks.bumpMultCore();
+  triggerHitstop(game, 32);
+  game.hooks.audio('fanfare', 'wave', state.wave);
+  populateGrid(game, true);
+  for (const beam of game.droplets) beam.lastCell = '';
+  if (game.mode === 'overdrive') {
+    const surgeLv = state.inv.overdrive.upgrades.refill_surge || 0;
+    if (surgeLv > 0) fireRefillSurge(game, calcUpgradeStats('refill_surge', surgeLv).pulses);
+  }
+  game.hooks.updateUI();
+}
+
+export function finishTurn(game) {
+  const { state } = game;
+  state.busy = false;
+  game.hooks.clearPointers();
+  state.mirrorShieldActive = false;
+
+  if (game.mode === 'overdrive') {
+    if (hasRelic(game, 'snowball') && state.chainCount >= 15) {
+      state.snowballBonus += 3;
+      game.hooks.relicProc('snowball');
+      game.hooks.cutin('⛄ 雪だるま機関 +3基礎点!', '#00e5ff', 900);
+    }
+    state.inertiaBoost = hasRelic(game, 'inertia_drive') ? state.wave >= 5 ? 2 : state.wave >= 3 ? 1 : 0 : 0;
+    if (state.score >= state.targetScore) { onStageClear(game); return; }
+    if (state.taps <= 0) { game.hooks.onGameOver(); return; }
+    if (state.wave > 1) {
+      state.wave = 1;
+      state.gridSize = 6;
+      state.burstLv = overdriveOpeningLevel(game);
+      state.waveMult = (state.bossMod && state.bossMod.id === 'onetap') ? 2.0 : 1.0;
+      populateGrid(game, false);
+    } else if (countRemainingDrops(game) === 0) {
+      populateGrid(game, false);
+    }
+  } else {
+    // A cleared board must never run the surviving-cell rules.
+    if (countRemainingDrops(game) === 0) { onStageClear(game); return; }
+    settleTacticalAnomalies(game);
+    if (state.taps <= 0) { game.hooks.onGameOver(); return; }
+  }
+  game.hooks.updateUI();
+}
+
+export function onStageClear(game) {
+  const { state } = game;
+  if (state.stageCleared || (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage')) return;
+  state.stageCleared = true;
+  if (game.mode === 'tactical') {
+    const boss = game.tacticalRoute.active === 'boss';
+    const normal = !boss && !tacticalTraits(game).length;
+    const reward = (boss ? 10 : normal ? 3 : 6) + 2 * blessingRank(game, 'clear');
+    state.coins += reward;
+    if (normal) state.taps = Math.min(state.maxTaps, state.taps + 2);
+    commitBestRecords(game);
+    game.hooks.pulseCoin();
+    game.hooks.audio('chime', true);
+    game.hooks.toast(`ステージクリア +${reward}🪙${normal ? ' · 残弾+2（上限まで）' : ''}`, '#00e58b');
+    state.stage++;
+    if (boss) offerTacticalBlessings(game);
+    else completeTacticalCard(game);
+    return;
+  }
+  const baseReward = 4 + Math.min(2, Math.floor(state.stage / 3));
+  const tapBonus = hasRelic(game, 'pulse_cashout') ? state.taps * 2 : 0;
+  const interest = Math.min(hasRelic(game, 'compound_interest') ? 10 : 5, Math.floor(state.coins / 5));
+  const economy = state.odEconomy;
+  economy.fundReturn = Math.floor(economy.fundPrincipal * 1.5);
+  economy.fundPrincipal = 0;
+  state.coins += baseReward + tapBonus + interest + economy.fundReturn;
+  state.shopBaseReward = baseReward;
+  state.shopTapBonus = tapBonus;
+  commitBestRecords(game);
+  game.hooks.pulseCoin();
+  game.hooks.audio('chime', true);
+  game.hooks.cutin(
+    `STAGE ${state.stage} CLEAR! +${baseReward + tapBonus + interest}🪙` +
+    (game.mode === 'overdrive' ? ` · 利子 +${interest}🪙` : ''),
+    '#00e58b',
+    1200
+  );
+  game.hooks.updateUI();
+  game.hooks.clearShopTimer();
+  game.hooks.scheduleShop(() => {
+    if (state.stageCleared && !state.runOver) game.hooks.openShop(baseReward, tapBonus, interest);
+  }, 650);
+}
+
+export function consumeTool(game, id) {
+  const idx = curInv(game).tools.indexOf(id);
+  if (idx >= 0) curInv(game).tools.splice(idx, 1);
+}
+
+export function beginTapSequence(game, spendTap) {
+  const { state } = game;
+  const wasUnlocked = !state.tappedThisStage;
+  state.tappedThisStage = true;
+  state.echoCount = 0;
+  state.midasGold = 0;
+  state.beamSplits = 0;
+  if (wasUnlocked) {
+    game.hooks.audio('mechClick', 'lock');
+    thawOpeningCells(game);
+  }
+  state.spentPulseThisTurn = spendTap;
+  state.busy = true;
+  if (spendTap) state.taps--;
+  state.chainCount = 0;
+  state.refillsThisTap = 0;
+  state.firstBurstDone = false;
+  state.edgeReflectLeft = (game.mode === 'tactical' && hasRelic(game, 'edge_reflect_2')) ? 2 : 0;
+  state.crossBurstCount = 0;
+  state.resonanceArcCount = 0;
+  state.inResonanceArc = false;
+}
+
+export function activateCell(game, r, c) {
+  const { state, grid, bumpers } = game;
+  game.hooks.audio('init');
+  if (state.busy || state.stageCleared || state.runOver ||
+      (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage')) return;
+  if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) return;
+
+  if (state.activeTool === 'swap') {
+    if (!grid[r][c]) return;
+    if (!state.swapFirst) {
+      state.swapFirst = { r, c };
+      game.hooks.audio('mechClick', 'equip');
+      game.hooks.updateUI();
+    } else {
+      const a = state.swapFirst;
+      const tmp = grid[a.r][a.c];
+      grid[a.r][a.c] = grid[r][c];
+      grid[r][c] = tmp;
+      consumeTool(game, 'swap');
+      state.swapFirst = null;
+      state.activeTool = null;
+      game.hooks.audio('mechClick', 'equip');
+      game.hooks.updateUI();
+      if (!state.tappedThisStage && shouldAutosaveStage(game)) saveRunState(game, 'stage');
+    }
+    return;
+  }
+
+  if (state.activeTool === 'blast') {
+    if (!grid[r][c]) return;
+    consumeTool(game, 'blast');
+    state.activeTool = null;
+    game.hooks.closeLoadoutSheet();
+    beginTapSequence(game, false);
+    burstCell(game, r, c, true);
+    if (game.droplets.length === 0 && !state.pendingRefill) finishTurn(game);
+    game.hooks.updateUI();
+    return;
+  }
+
+  if (state.activeTool === 'phase_shift') {
+    if (!grid[r][c]) return;
+    grid[r][c].type = grid[r][c].type === 'cross' ? 'normal' : 'cross';
+    grid[r][c].qJump = 1.0;
+    state.phaseShiftUsed = true;
+    state.activeTool = null;
+    game.hooks.relicProc('phase_shift');
+    game.hooks.audio('excite', 2, true);
+    game.hooks.updateUI();
+    if (!state.tappedThisStage && shouldAutosaveStage(game)) saveRunState(game, 'stage');
+    return;
+  }
+
+  if (state.activeTool === 'push_one') {
+    if (!state.swapFirst) {
+      if (!grid[r][c]) return;
+      state.swapFirst = { r, c };
+      game.hooks.audio('mechClick', 'equip');
+      game.hooks.updateUI();
+    } else {
+      const a = state.swapFirst;
+      const dist = Math.abs(a.r - r) + Math.abs(a.c - c);
+      if (dist === 1 && !grid[r][c] && !bumpers[r][c]) {
+        grid[r][c] = grid[a.r][a.c];
+        grid[a.r][a.c] = null;
+        state.pushUsed = true;
+        state.swapFirst = null;
+        state.activeTool = null;
+        game.hooks.relicProc('push_one');
+        game.hooks.audio('mechClick', 'equip');
+        game.hooks.updateUI();
+        if (!state.tappedThisStage && shouldAutosaveStage(game)) saveRunState(game, 'stage');
+      } else {
+        state.swapFirst = null;
+        game.hooks.updateUI();
+      }
+    }
+    return;
+  }
+
+  // Standard tap
+  if (!grid[r][c] || state.taps <= 0) return;
+  game.hooks.closeLoadoutSheet();
+  beginTapSequence(game, true);
+  const boosted = game.mode === 'overdrive' && state.firstPulsePending && hasRelic(game, 'one_shot_pulse');
+  state.firstPulsePending = false;
+  if (boosted) game.hooks.relicProc('one_shot_pulse');
+  const boost = (boosted ? 3 : 0) + state.inertiaBoost;
+  state.inertiaBoost = 0;
+  hitCell(game, r, c, 0, 0, false, true, 0, boost);
+  if (game.droplets.length === 0 && !state.pendingRefill) {
+    finishTurn(game);
+  }
+  game.hooks.updateUI();
+}
+
+export function stepChain(game, dt, simDt) {
+  const { state, grid, bumpers, droplets } = game;
+  if (state.pendingRefill) {
+    state.refillTimer -= dt;
+    if (state.refillTimer <= 0) triggerEscalationRefill(game);
+  }
+
+  const cellSz = game.boardPx / state.gridSize;
+  for (let i = droplets.length - 1; i >= 0; i--) {
+    const d = droplets[i];
+    const travel = Number.isFinite(d.rangeLeft) ? Math.hypot(d.vx, d.vy) * simDt : 0;
+    const fraction = travel > d.rangeLeft ? d.rangeLeft / travel : 1;
+    d.x += d.vx * simDt * fraction;
+    d.y += d.vy * simDt * fraction;
+    d.rangeLeft -= travel * fraction;
+    const expired = d.rangeLeft <= 0;
+
+    let hitEdge = false;
+    if (d.x < 4 || d.x > game.boardPx - 4) {
+      if (d.bouncesLeft > 0 || state.edgeReflectLeft > 0) {
+        if (d.bouncesLeft > 0) {
+          d.bouncesLeft--;
+          if (game.mode === 'overdrive' && hasRelic(game, 'wall_reflect')) game.hooks.relicProc('wall_reflect');
+        } else {
+          state.edgeReflectLeft--;
+          game.hooks.relicProc('edge_reflect_2');
+        }
+        d.vx = -d.vx;
+        d.x = Math.max(5, Math.min(game.boardPx - 5, d.x));
+        d.bounced = true;
+        onBeamReflection(game);
+        if (hasRelic(game, 'reflection_singularity')) d.reflections++;
+        d.lastCell = '';
+        hitEdge = true;
+        spawnParticles(game, d.x, d.y, '#ffb020', 5);
+      } else { droplets.splice(i, 1); continue; }
+    }
+    if (d.y < 4 || d.y > game.boardPx - 4) {
+      if (d.bouncesLeft > 0 || state.edgeReflectLeft > 0) {
+        if (d.bouncesLeft > 0) {
+          d.bouncesLeft--;
+          if (game.mode === 'overdrive' && hasRelic(game, 'wall_reflect')) game.hooks.relicProc('wall_reflect');
+        } else {
+          state.edgeReflectLeft--;
+          game.hooks.relicProc('edge_reflect_2');
+        }
+        d.vy = -d.vy;
+        d.y = Math.max(5, Math.min(game.boardPx - 5, d.y));
+        d.bounced = true;
+        onBeamReflection(game);
+        if (hasRelic(game, 'reflection_singularity')) d.reflections++;
+        d.lastCell = '';
+        hitEdge = true;
+        spawnParticles(game, d.x, d.y, '#ffb020', 5);
+      } else { droplets.splice(i, 1); continue; }
+    }
+    if (hitEdge) {
+      game.hooks.audio('reflect', false);
+      if (!expired && game.mode === 'overdrive' && hasRelic(game, 'split_bounce') && game.rng() < prob(game, 0.40) && droplets.length < MAX_DROPLETS) {
+        game.hooks.relicProc('split_bounce');
+        droplets.push({
+          x: d.x, y: d.y,
+          vx: d.vx * 0.85 - d.vy * 0.4,
+          vy: d.vy * 0.85 + d.vx * 0.4,
+          pierce: d.pierce, rangeLeft: d.rangeLeft, reflections: d.reflections, bridge: d.bridge,
+          bouncesLeft: 0, bounced: true, lastCell: '', color: '#ff70ab'
+        });
+      }
+    }
+
+    const c = Math.floor(d.x / cellSz);
+    const r = Math.floor(d.y / cellSz);
+    if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) continue;
+    const key = r + ',' + c;
+    if (key === d.lastCell) {
+      if (expired) droplets.splice(i, 1);
+      continue;
+    }
+
+    if (bumpers[r][c]) {
+      d.lastCell = key;
+      const b = bumpers[r][c];
+      const ovx = d.vx, ovy = d.vy;
+      if (b === '/') { d.vx = -ovy; d.vy = -ovx; }
+      else { d.vx = ovy; d.vy = ovx; }
+      const bx = (c + 0.5) * cellSz, by = (r + 0.5) * cellSz;
+      game.hooks.audio('reflect', true);
+      onBeamReflection(game);
+      if (hasRelic(game, 'reflection_singularity')) d.reflections++;
+      spawnRing(game, bx, by, '#00e5ff', cellSz * 0.6);
+      spawnParticles(game, bx, by, '#00e5ff', 6);
+      if (expired) droplets.splice(i, 1);
+      continue;
+    }
+
+    if (grid[r][c]) {
+      d.lastCell = key;
+      if (d.reflections) game.hooks.relicProc('reflection_singularity');
+      d.passedObstacle = false;
+      splitOnHit(game, r, c, d);
+      hitCell(game, r, c, d.vx, d.vy, d.bounced, false, d.reflections, 0, d);
+      if ((!d.pierce && !d.passedObstacle) || expired) droplets.splice(i, 1);
+    } else if (expired) {
+      droplets.splice(i, 1);
+    } else if (hasRelic(game, 'vacuum_bridge')) {
+      d.lastCell = key;
+      d.bridge++;
+    }
+  }
+
+  // Overdrive Cross Burst (up to 4 per Wave)
+  if (game.mode === 'overdrive' && hasRelic(game, 'cross_burst') && state.crossBurstCount < 4 && droplets.length >= 2) {
+    outer: for (let i = 0; i < droplets.length; i++) {
+      for (let j = i + 1; j < droplets.length; j++) {
+        if (Math.hypot(droplets[i].x - droplets[j].x, droplets[i].y - droplets[j].y) < 10) {
+          const cr = Math.floor(droplets[i].y / cellSz);
+          const cc = Math.floor(droplets[i].x / cellSz);
+          state.crossBurstCount++;
+          game.hooks.relicProc('cross_burst');
+          triggerHitstop(game, 24);
+          game.hooks.audio('pop', state.chainCount + 2, true, false);
+          spawnRing(game, droplets[i].x, droplets[i].y, '#a78bfa', cellSz * 1.4);
+          addFloater(game, droplets[i].x, droplets[i].y, 'CROSS!', '#f472b6', 13);
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = cr + dr, nc = cc + dc;
+              if (nr >= 0 && nr < state.gridSize && nc >= 0 && nc < state.gridSize && grid[nr][nc]) {
+                hitCell(game, nr, nc, 0, 0, false, false);
+              }
+            }
+          }
+          break outer;
+        }
+      }
+    }
+  }
+
+  if (state.busy && droplets.length === 0 && !state.pendingRefill) {
+    finishTurn(game);
+  }
+}
+
+export function tickVisuals(game, dt) {
+  const { state, grid, rings, arcs, particles, floaters } = game;
+  for (let r = 0; r < state.gridSize; r++) {
+    for (let c = 0; c < state.gridSize; c++) {
+      const d = grid[r][c];
+      if (!d) continue;
+      if (d.scale < 1) d.scale = Math.min(1, d.scale + dt * 6);
+      if (d.pulse > 0) d.pulse = Math.max(0, d.pulse - dt * 5);
+      if (d.qJump > 0) d.qJump = Math.max(0, d.qJump - dt * 5.6);
+      if (!d.frozen) {
+        const rem = Math.max(1, d.burstLv - d.lv);
+        const omega = rem <= 1 ? 7.8 : (rem === 2 ? 4.4 : (rem === 3 ? 2.6 : 1.5));
+        d.phase = (d.phase || 0) + dt * omega;
+      }
+    }
+  }
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const rg = rings[i];
+    rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 13);
+    rg.life -= dt * 3.0;
+    if (rg.life <= 0) rings.splice(i, 1);
+  }
+  for (let i = arcs.length - 1; i >= 0; i--) {
+    arcs[i].life -= dt * 5.5;
+    if (arcs[i].life <= 0) arcs.splice(i, 1);
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt * 2.4;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i];
+    f.y += f.vy * dt;
+    f.life -= dt * 1.25;
+    if (f.life <= 0) floaters.splice(i, 1);
+  }
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 22);
+}

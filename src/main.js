@@ -1,0 +1,400 @@
+import {
+  MAX_OVERDRIVE_REFILLS,
+  TUNING_SCHEMA,
+  overdriveAssistRate,
+  overdriveHazards,
+  overdriveRefillInc
+} from './data/config.js';
+import { OVERDRIVE_RELICS } from './data/relics.js';
+import { calcUpgradeCost, calcUpgradeStats } from './data/upgrades.js';
+import {
+  clearRunSave,
+  createGameContext,
+  loadPreferences,
+  loadRecords,
+  prob,
+  restoreRunState,
+  saveRunState
+} from './core/state.js';
+import {
+  chooseTacticalBlessing,
+  resolveTacticalEvent,
+  restoreTacticalRoute,
+  selectTacticalCard
+} from './core/tactical.js';
+import {
+  buyOverdriveUpgrade,
+  generateShopOffers,
+  initializeOverdrivePool,
+  rollOverdriveRelics,
+  shopPrice,
+  upgradePrice
+} from './core/economy.js';
+import {
+  applyTacticalAnomalies,
+  createEmptyBoard,
+  makeDrop,
+  populateGrid
+} from './core/board.js';
+import {
+  activateCell,
+  burstCell,
+  finishTurn,
+  hitCell,
+  onBeamReflection,
+  onStageClear,
+  spawnDroplet,
+  splitOnHit,
+  startStage,
+  stepChain,
+  tickVisuals,
+  triggerEscalationRefill
+} from './core/simulation.js';
+import { createAudioSys } from './audio/synth.js';
+import { bakeCloudSprites } from './render/sprites.js';
+import { drawBoard } from './render/renderer.js';
+import { createHud } from './ui/hud.js';
+import { createLoadout } from './ui/loadout.js';
+import { createShop } from './ui/shop.js';
+import { createModals } from './ui/modals.js';
+import { createInput } from './ui/input.js';
+
+export function bootApp(win = globalThis.window, opts = {}) {
+  const doc = win.document;
+  const canvas = doc.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const SearchParams = win.URLSearchParams || globalThis.URLSearchParams;
+  const debugEnabled = new SearchParams(win.location.search).get('debug') === '1';
+  const motionQuery = win.matchMedia('(prefers-reduced-motion: reduce)');
+  const rng = opts.rng || (() => (win.Math || Math).random());
+
+  const game = createGameContext({
+    pathname: win.location.pathname,
+    storage: win.localStorage,
+    rng
+  });
+
+  const reducedMotion = () => game.preferences.reduceMotion || motionQuery.matches;
+  const sprites = bakeCloudSprites(doc);
+
+  let shopTimer = null;
+  let lastTs = 0;
+
+  // Late-bound UI modules so there are zero circular imports
+  let hud;
+  let loadout;
+  let shop;
+  let modals;
+  let input;
+
+  const audio = createAudioSys({
+    win,
+    onPulseChassis: () => hud.pulseChassis(),
+    rng
+  });
+
+  function resizeCanvas() {
+    const wrap = doc.getElementById('boardWrap');
+    if (wrap?.hidden) return;
+    const w = wrap ? wrap.clientWidth - 20 : win.innerWidth - 30;
+    const h = wrap ? wrap.clientHeight - 30 : win.innerHeight - 290;
+    let size = Math.floor(Math.min(w, h, 430));
+    if (!Number.isFinite(size) || size < 210) {
+      size = Math.min(336, Math.max(140, win.innerWidth - 30), Math.max(140, w));
+    }
+    game.boardPx = size;
+    const dpr = Math.min(win.devicePixelRatio || 1, 2);
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    canvas.width = Math.floor(size * dpr);
+    canvas.height = Math.floor(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  hud = createHud({
+    game,
+    doc,
+    win,
+    canvas,
+    audio,
+    reducedMotion,
+    resizeCanvas,
+    renderLoadout: () => loadout.renderLoadout(),
+    describeKeyboardCell: () => input.describeKeyboardCell()
+  });
+
+  loadout = createLoadout({
+    game,
+    doc,
+    audio,
+    renderMutationStatus: () => hud.renderMutationStatus(),
+    renderTacticalRoute: () => hud.renderTacticalRoute(),
+    updateUI: () => hud.updateUI()
+  });
+
+  shop = createShop({
+    game,
+    doc,
+    audio,
+    showToast: (m, c) => hud.showToast(m, c),
+    pulseCoin: () => hud.pulseCoin(),
+    renderMutationStatus: () => hud.renderMutationStatus(),
+    updateUI: () => hud.updateUI(),
+    closeModal: id => modals.closeModal(id)
+  });
+
+  modals = createModals({
+    game,
+    doc,
+    win,
+    audio,
+    debugEnabled,
+    reducedMotion,
+    showToast: (m, c) => hud.showToast(m, c),
+    pulseCoin: () => hud.pulseCoin(),
+    updateUI: () => hud.updateUI(),
+    renderShop: () => shop.renderShop(),
+    closeLoadoutSheet: () => loadout.closeLoadoutSheet()
+  });
+
+  input = createInput({
+    game,
+    doc,
+    win,
+    canvas,
+    audio,
+    updateUI: () => hud.updateUI(),
+    closeModal: id => modals.closeModal(id),
+    closeLoadoutSheet: () => loadout.closeLoadoutSheet()
+  });
+
+  Object.assign(game.hooks, {
+    isReducedMotion: reducedMotion,
+    audio: (method, ...args) => audio[method]?.(...args),
+    toast: (msg, color) => hud.showToast(msg, color),
+    cutin: (text, color, ms) => hud.showCutin(text, color, ms),
+    relicProc: id => hud.triggerRelicProc(id),
+    pulseCoin: () => hud.pulseCoin(),
+    bumpMultCore: () => hud.bumpMultCore(),
+    flashAnomaly: msg => hud.flashAnomaly(msg),
+    updateLiveHUD: () => hud.updateLiveHUD(),
+    updateUI: () => hud.updateUI(),
+    renderShop: () => shop.renderShop(),
+    updateShopHeading: () => shop.updateShopHeading(),
+    openShopModal: () => doc.getElementById('shopOverlay').classList.add('open'),
+    openShop: (base, tap, interest) => shop.openShop(base, tap, interest),
+    syncTacticalScreen: () => hud.syncTacticalScreen(),
+    enterTacticalRoute: focus => { if (focus) doc.getElementById('routeMeta').focus(); },
+    closeLoadoutSheet: () => loadout.closeLoadoutSheet(),
+    clampKeyboardCell: () => input.clampKeyboardCell(),
+    focusCanvas: () => canvas.focus(),
+    focusShopExit: () => doc.getElementById('shopExit').focus(),
+    onModeRestored: m => {
+      doc.body.setAttribute('data-mode', m);
+      doc.getElementById('btnTac').className = 'mode-btn ' + (m === 'tactical' ? 'active-tac' : '');
+      doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
+    },
+    onGameOver: () => modals.onGameOver(),
+    startStage: newRun => startStage(game, newRun),
+    scheduleShop: (fn, ms) => { shopTimer = win.setTimeout(fn, ms); },
+    clearShopTimer: () => { win.clearTimeout(shopTimer); },
+    clearPointers: () => input.clearPointers(),
+    getMuted: () => audio.muted,
+    setMuted: v => { audio.muted = v; }
+  });
+
+  function renderFrame(ts) {
+    drawBoard({
+      game,
+      ctx,
+      canvas,
+      doc,
+      sprites,
+      ts,
+      keyboardCell: input.keyboardCell,
+      clampKeyboardCell: input.clampKeyboardCell,
+      reducedMotion
+    });
+  }
+
+  function loop(ts) {
+    const dt = Math.min(0.04, (ts - lastTs) / 1000 || 0.016) * input.playbackTempo();
+    lastTs = ts;
+    if (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage') {
+      win.requestAnimationFrame(loop);
+      return;
+    }
+
+    if (reducedMotion()) game.state.hitstop = 0;
+    if (game.state.hitstopCd > 0) game.state.hitstopCd = Math.max(0, game.state.hitstopCd - dt);
+    if (game.state.hitstop > 0) {
+      game.state.hitstop = Math.max(0, game.state.hitstop - dt);
+      renderFrame(ts);
+      win.requestAnimationFrame(loop);
+      return;
+    }
+
+    const chainSpeed = game.state.chainCount >= 60 ? 2.0 : game.state.chainCount >= 30 ? 1.5 : game.state.chainCount >= 15 ? 1.25 : 1.0;
+    const simDt = dt * chainSpeed;
+    const cellSize = game.boardPx / game.state.gridSize;
+    const maxSpeed = game.mode === 'overdrive'
+      ? game.droplets.reduce((speed, d) => Math.max(speed, Math.hypot(d.vx, d.vy)), game.boardPx * 0.92 * game.tuning.speedMult)
+      : 0;
+    const steps = Math.max(1, Math.ceil(simDt * maxSpeed / (cellSize * 0.4)));
+    for (let i = 0; i < steps; i++) {
+      stepChain(game, dt / steps, simDt / steps);
+      if (!game.state.busy && !game.droplets.length && !game.state.pendingRefill) break;
+    }
+
+    tickVisuals(game, dt);
+    renderFrame(ts);
+    win.requestAnimationFrame(loop);
+  }
+
+  function restartRun() {
+    clearRunSave(game);
+    modals.closeModal('resultOverlay');
+    modals.closeModal('shopOverlay');
+    loadout.closeLoadoutSheet();
+    audio.mechClick('equip');
+    startStage(game, true);
+  }
+
+  function switchMode(m) {
+    if (game.mode === m) return;
+    clearRunSave(game);
+    game.mode = m;
+    doc.body.setAttribute('data-mode', m);
+    doc.getElementById('btnTac').className = 'mode-btn ' + (m === 'tactical' ? 'active-tac' : '');
+    doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
+    modals.closeModal('resultOverlay');
+    modals.closeModal('shopOverlay');
+    loadout.closeLoadoutSheet();
+    audio.mechClick('equip');
+    startStage(game, true);
+    resizeCanvas();
+  }
+
+  // Expose handlers on window for inline HTML onclicks and compatibility
+  Object.assign(win, {
+    switchMode,
+    restartRun,
+    toggleMute: modals.toggleMute,
+    openHelp: modals.openHelp,
+    closeModal: modals.closeModal,
+    openTuning: modals.openTuning,
+    toggleTunePeek: modals.toggleTunePeek,
+    applyTune: modals.applyTune,
+    exportTuneJson: modals.exportTuneJson,
+    importTuneJson: modals.importTuneJson,
+    resetPreferences: modals.resetPreferences,
+    copyRunShare: modals.copyRunShare,
+    toggleLoadoutSheet: loadout.toggleLoadoutSheet,
+    closeLoadoutSheet: loadout.closeLoadoutSheet,
+    rerollShop: shop.rerollShop,
+    nextStageFromShop: shop.nextStageFromShop,
+    cancelArmedTool: input.cancelArmedTool,
+    debugUnlockAll: modals.debugUnlockAll,
+    debugAddCoins: modals.debugAddCoins,
+    debugSkipStage: modals.debugSkipStage,
+    regenCurrentStage: modals.regenCurrentStage
+  });
+
+  // Boot sequence
+  loadPreferences(game);
+  loadRecords(game);
+  for (const [, min, max, step, id, label] of Object.values(TUNING_SCHEMA)) {
+    const inputEl = doc.getElementById(id);
+    inputEl.min = min;
+    inputEl.max = max;
+    inputEl.step = step;
+    inputEl.setAttribute('aria-label', label);
+  }
+  doc.getElementById('debugBench').hidden = !debugEnabled;
+  for (const [id, key] of [['prefNumbers', 'numbers'], ['prefMotion', 'reduceMotion']]) {
+    doc.getElementById(id).addEventListener('change', e => {
+      game.preferences[key] = e.target.checked;
+      modals.syncPreferencesUI();
+      modals.saveOrWarn();
+    });
+  }
+  motionQuery.addEventListener?.('change', modals.syncPreferencesUI);
+  input.bindEvents();
+  modals.syncPreferencesUI();
+  modals.syncTuningUI();
+  resizeCanvas();
+
+  const restoreDeps = {
+    restoreTacticalRoute,
+    createEmptyBoard,
+    makeDrop,
+    populateGrid,
+    initializeOverdrivePool,
+    generateShopOffers
+  };
+  if (!restoreRunState(game, restoreDeps)) startStage(game, true);
+
+  win.addEventListener('resize', resizeCanvas);
+  win.addEventListener('load', resizeCanvas);
+  win.requestAnimationFrame(loop);
+
+  return {
+    game,
+    state: game.state,
+    tuning: game.tuning,
+    preferences: game.preferences,
+    records: game.records,
+    AudioSys: audio,
+    getGrid: () => game.grid,
+    getArcs: () => game.arcs,
+    drawBoard: renderFrame,
+    loop,
+    hitCell: (...args) => hitCell(game, ...args),
+    burstCell: (...args) => burstCell(game, ...args),
+    onGameOver: modals.onGameOver,
+    openShop: shop.openShop,
+    buyOverdriveUpgrade: id => buyOverdriveUpgrade(game, id),
+    calcUpgradeCost,
+    calcUpgradeStats,
+    spawnDroplet: (...args) => spawnDroplet(game, ...args),
+    getDroplets: () => game.droplets,
+    triggerEscalationRefill: () => triggerEscalationRefill(game),
+    generateShopOffers: () => generateShopOffers(game),
+    getOffers: () => game.shopOffers,
+    getMode: () => game.mode,
+    getRoute: () => game.tacticalRoute,
+    selectTacticalCard: id => selectTacticalCard(game, id),
+    resolveTacticalEvent: choice => resolveTacticalEvent(game, choice),
+    chooseTacticalBlessing: id => chooseTacticalBlessing(game, id),
+    onStageClear: () => onStageClear(game),
+    finishTurn: () => finishTurn(game),
+    makeDrop: (...args) => makeDrop(game, ...args),
+    createEmptyBoard: size => createEmptyBoard(game, size),
+    getBumpers: () => game.bumpers,
+    activateCell: (r, c) => activateCell(game, r, c),
+    applyTacticalAnomalies: () => applyTacticalAnomalies(game),
+    saveRunState: phase => saveRunState(game, phase),
+    startStage: newRun => startStage(game, newRun),
+    stepChain: (dt, simDt) => stepChain(game, dt, simDt),
+    playbackTempo: input.playbackTempo,
+    rollOverdriveRelics: (catalog, customRng) => rollOverdriveRelics(game, catalog, customRng),
+    shopPrice: offer => shopPrice(game, offer),
+    OVERDRIVE_RELICS,
+    overdriveAssistRate: (stage, level, wave, base = game.tuning.assistRate) => overdriveAssistRate(stage, level, wave, base),
+    overdriveRefillInc: (stage, level, wave, base = game.tuning.refillLvInc) => overdriveRefillInc(stage, level, wave, base),
+    overdriveHazards,
+    MAX_OVERDRIVE_REFILLS,
+    upgradePrice: id => upgradePrice(game, id),
+    prob: base => prob(game, base),
+    onBeamReflection: () => onBeamReflection(game),
+    splitOnHit: (r, c, beam) => splitOnHit(game, r, c, beam)
+  };
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && !globalThis.__LECTRON_NO_AUTOBOOT__) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => bootApp(window));
+  } else {
+    bootApp(window);
+  }
+}

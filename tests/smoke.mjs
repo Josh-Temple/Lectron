@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import {
+  MAX_DROPLETS,
+  TUNING_SCHEMA,
+  calcOverdriveTarget,
+  defaultTuning,
+  shuffle,
+  validateTuning
+} from '../src/data/config.js';
+import {
+  OVERDRIVE_UPGRADES,
+  OVERDRIVE_UPGRADE_MAX_LV,
+  calcUpgradeCost,
+  calcUpgradeStats,
+  defaultUpgrades,
+  formatUpgradeDelta
+} from '../src/data/upgrades.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(__dirname, '..');
+const srcDir = path.join(root, 'src');
+
+function collectJsFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...collectJsFiles(full));
+    else if (entry.isFile() && entry.name.endsWith('.js')) out.push(full);
+  }
+  return out.sort();
+}
+
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const allJsFiles = collectJsFiles(srcDir);
+const allSources = Object.fromEntries(allJsFiles.map(f => [path.relative(root, f), fs.readFileSync(f, 'utf8')]));
+
+// 1. Tuning schema & validation
+assert.deepEqual(defaultTuning(), {
+  tacSlots: 4, odSlots: 6, odCurve: 4.5, probMult: 1,
+  speedMult: 1, assistRate: 65, initBurstLv: 4, refillLvInc: 1
+});
+const bad = validateTuning(JSON.parse('{"probMult":"oops","tacSlots":99,"odCurve":"4.7","assistRate":-1,"refillLvInc":null,"speedMult":true,"initBurstLv":[],"__proto__":{"x":1},"unknown":3}'));
+assert.deepEqual(bad.values, { tacSlots: 12, odCurve: 4.5, assistRate: 0 });
+assert.equal(bad.ignored.length, 6);
+assert.equal(bad.adjusted.length, 3);
+assert.equal(validateTuning([]).invalidRoot, true);
+assert.equal(validateTuning(null).invalidRoot, true);
+assert.deepEqual(validateTuning({ speedMult: '1.2', probMult: '2e0' }).values, { speedMult: 1.2, probMult: 2 });
+assert.equal(validateTuning({ probMult: ' ', speedMult: Infinity, odSlots: '0x10' }).ignored.length, 3);
+
+// 2. OVERDRIVE target formula (90 cases + late scaling + cap)
+for (const curve of [2, 4.5, 8]) {
+  for (let stage = 1; stage <= 30; stage++) {
+    const oldTarget = Math.round(420 * curve ** Math.floor((stage - 1) / 3) * [1, 1.7, 2.6][(stage - 1) % 3] / 10) * 10;
+    const actual = calcOverdriveTarget(stage, curve);
+    if (stage <= 9) assert.equal(actual, oldTarget);
+    else assert.ok(actual > oldTarget);
+    if (stage > 9) assert.ok(actual > calcOverdriveTarget(stage - 1, curve));
+  }
+}
+for (const curve of [2, 4.5, 8]) {
+  const areaGrowth = (stage) => calcOverdriveTarget(stage + 3, curve) / calcOverdriveTarget(stage, curve);
+  assert.ok(areaGrowth(18) > areaGrowth(9));
+  assert.ok(areaGrowth(39) > areaGrowth(18) * 3);
+  assert.ok(Number.isFinite(calcOverdriveTarget(100, curve)));
+  assert.equal(calcOverdriveTarget(999, curve), 1e300);
+}
+
+// 3. OVERDRIVE infinite upgrade formulas, caps & Lv.0-50 boundary safety
+assert.equal(OVERDRIVE_UPGRADE_MAX_LV, 99);
+assert.deepEqual(defaultUpgrades(), { pre_charge: 0, over_excite: 0, resonance_arc: 0, refill_surge: 0, pulse_recycle: 0 });
+assert.deepEqual(OVERDRIVE_UPGRADES.map(u => u.id), ['pre_charge', 'over_excite', 'resonance_arc', 'refill_surge', 'pulse_recycle']);
+for (const u of OVERDRIVE_UPGRADES) {
+  let prevCost = 0;
+  for (let lv = 0; lv <= 50; lv++) {
+    const cost = calcUpgradeCost(u.id, lv);
+    assert.ok(Number.isSafeInteger(cost) && cost > prevCost, `${u.id} cost at lv ${lv}: ${cost} <= ${prevCost}`);
+    prevCost = cost;
+    const delta = formatUpgradeDelta(u.id, lv, 1);
+    assert.ok(delta.includes(`Lv.${lv}`) && !delta.includes('NaN'));
+  }
+}
+assert.equal(calcUpgradeStats('pre_charge', 50).charges, 48);
+for (const pm of [0.5, 1, 2]) {
+  for (let lv = 0; lv <= 50; lv++) {
+    const p = calcUpgradeStats('over_excite', lv, pm).prob;
+    assert.ok(Number.isFinite(p) && p >= 0 && p <= 0.75);
+  }
+}
+assert.ok(calcUpgradeStats('over_excite', 1, 1).prob > 0.15 && calcUpgradeStats('over_excite', 1, 1).prob < 0.20);
+assert.deepEqual(calcUpgradeStats('resonance_arc', 50), { threshold: 2, bolts: 4, maxProcsPerTurn: 16 });
+assert.equal(calcUpgradeStats('refill_surge', 50).pulses, 12);
+assert.deepEqual(calcUpgradeStats('pulse_recycle', 50), { req: 8, stageCap: 4, stepInc: 4, maxTaps: 10 });
+
+// 4. Fisher-Yates shuffle & HTML/UI invariants
+const original = [1, 2, 3];
+assert.deepEqual(shuffle(original, () => 0), [2, 3, 1]);
+assert.deepEqual(original, [1, 2, 3]);
+assert.deepEqual(shuffle(original, () => 0.999), original);
+for (const key of Object.keys(TUNING_SCHEMA)) {
+  const [initial, min, max, step, id] = TUNING_SCHEMA[key];
+  assert.ok(initial >= min && initial <= max && step > 0);
+  assert.ok(html.includes('id="' + id + '"'));
+}
+
+// 5. Debug guards & gameplay static invariants
+const modalsSrc = allSources['src/ui/modals.js'];
+for (const fn of ['debugUnlockAll', 'debugAddCoins', 'debugSkipStage', 'regenCurrentStage']) {
+  assert.ok(modalsSrc.includes(`function ${fn}() {\n    if (!debugEnabled) return;`), `Missing debug guard in ${fn}`);
+}
+assert.ok(html.includes('id="debugBench" hidden'));
+assert.ok(allSources['src/main.js'].includes("get('debug') === '1'"));
+assert.equal(MAX_DROPLETS, 80);
+assert.ok(allSources['src/core/simulation.js'].includes('if (game.droplets.length >= MAX_DROPLETS) return;'));
+assert.ok(
+  allSources['src/core/simulation.js'].includes('state.waveMult = 2.5;') &&
+  allSources['src/core/simulation.js'].includes('state.waveMult = 5.0;') &&
+  allSources['src/core/simulation.js'].includes('state.waveMult = 10.0;') &&
+  allSources['src/core/simulation.js'].includes('state.waveMult = 20.0;')
+);
+assert.ok(
+  allSources['src/ui/shop.js'].includes('state.rerollCost = 2;') &&
+  allSources['src/ui/shop.js'].includes('state.rerollCost * 2')
+);
+
+// 6. Purity & architectural boundary checks
+const domForbidden = /\b(window|document|localStorage|sessionStorage|CanvasRenderingContext2D|HTMLCanvasElement|HTMLElement|AudioContext|webkitAudioContext|requestAnimationFrame)\b/;
+for (const [rel, code] of Object.entries(allSources)) {
+  assert.ok(!code.includes('sort(() => Math.random() - 0.5)'), `Bad shuffle in ${rel}`);
+  assert.ok(!/\bshadowBlur\b/.test(code), `Forbidden shadowBlur in ${rel}`);
+  if (rel.startsWith('src/data/') || rel.startsWith('src/core/')) {
+    const match = code.match(domForbidden);
+    assert.equal(match, null, `DOM/Browser API "${match?.[0]}" found in pure module ${rel}`);
+  }
+}
+
+// 7. Dependency direction & cycle detection (data -> core -> render/audio/ui -> main)
+const layerOf = rel => {
+  if (rel.startsWith('src/data/')) return 0;
+  if (rel.startsWith('src/core/')) return 1;
+  if (rel.startsWith('src/render/') || rel.startsWith('src/audio/') || rel.startsWith('src/ui/')) return 2;
+  if (rel === 'src/main.js') return 3;
+  throw Error('Unknown layer: ' + rel);
+};
+const graph = new Map();
+for (const [rel, code] of Object.entries(allSources)) {
+  const deps = [];
+  for (const m of code.matchAll(/^\s*import\s+[\s\S]*?\s+from\s+['"]([^'"]+)['"]/gm)) {
+    const spec = m[1];
+    assert.ok(spec.startsWith('.'), `External runtime import "${spec}" forbidden in ${rel}`);
+    const resolved = path.relative(root, path.resolve(path.dirname(path.join(root, rel)), spec));
+    assert.ok(allSources[resolved], `Unresolved import "${spec}" in ${rel}`);
+    assert.ok(layerOf(resolved) <= layerOf(rel), `Invalid dependency direction: ${rel} -> ${resolved}`);
+    deps.push(resolved);
+  }
+  graph.set(rel, deps);
+}
+const visiting = new Set(), visited = new Set();
+function checkCycle(node) {
+  if (visiting.has(node)) throw Error('Circular dependency detected involving ' + node);
+  if (visited.has(node)) return;
+  visiting.add(node);
+  for (const dep of graph.get(node) || []) checkCycle(dep);
+  visiting.delete(node);
+  visited.add(node);
+}
+for (const node of graph.keys()) checkCycle(node);
+
+// 8. HTML & zero runtime dependencies checks
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+assert.equal(pkg.type, 'module');
+assert.equal(Object.keys(pkg.dependencies || {}).length, 0, 'Runtime dependencies must be zero');
+assert.ok(!html.includes('user-scalable=no'));
+assert.ok(html.includes('aria-live="polite"'));
+assert.equal((html.match(/<script(?:\s|>)/g) || []).length, 1);
+assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["']https?:/i.test(html));
+
+// 9. Vite production build verification
+const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+assert.ok(buildOut.includes('built in'), 'Vite build did not complete');
+const distHtml = fs.readFileSync(path.join(root, 'dist', 'index.html'), 'utf8');
+assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["']https?:/i.test(distHtml), 'External URL found in dist/index.html');
+const jsMatch = distHtml.match(/src="(\.\/assets\/[^"]+\.js)"/);
+const cssMatch = distHtml.match(/href="(\.\/assets\/[^"]+\.css)"/);
+assert.ok(jsMatch, 'Bundled relative JS asset missing in dist/index.html');
+assert.ok(cssMatch, 'Bundled relative CSS asset missing in dist/index.html');
+const builtJs = fs.readFileSync(path.join(root, 'dist', jsMatch[1]), 'utf8');
+const builtCss = fs.readFileSync(path.join(root, 'dist', cssMatch[1]), 'utf8');
+assert.ok(builtJs.length > 1000 && !/\bshadowBlur\b/.test(builtJs), 'Built JS invalid or contains shadowBlur');
+assert.ok(builtCss.length > 1000, 'Built CSS invalid');
+
+console.log('PASS: tuning validation, target formula (90 cases), infinite upgrades (Lv.0-50 caps), shuffle, debug guards, DOM-free core/data, zero cycles, zero shadowBlur, and Vite build output');
