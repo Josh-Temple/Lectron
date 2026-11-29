@@ -1,3 +1,4 @@
+import { getAreaTheme } from '../data/config.js';
 import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
 import { relicIcon } from '../data/relics.js';
 import { calcUpgradeStats } from '../data/upgrades.js';
@@ -215,6 +216,13 @@ export function createHud({
 
   function updateUI() {
     const { state } = game;
+    const theme = getAreaTheme(state.stage);
+    if (doc.body?.dataset) doc.body.dataset.theme = theme.id;
+    if (doc.body?.style?.setProperty) {
+      doc.body.style.setProperty('--board-floor', theme.boardFloor);
+      doc.body.style.setProperty('--board-grid-line', theme.gridLine);
+      doc.body.style.setProperty('--area-accent', theme.accent);
+    }
     const isTac = game.mode === 'tactical';
     doc.getElementById('tacGaugeRow').style.display = isTac ? 'flex' : 'none';
     doc.getElementById('ovdGaugeRow').style.display = isTac ? 'none' : 'flex';

@@ -24,6 +24,7 @@ export function createModals({
   doc,
   win,
   audio,
+  bgm,
   i18n,
   debugEnabled,
   reducedMotion,
@@ -44,6 +45,18 @@ export function createModals({
     doc.getElementById('btnMute').textContent = audio.muted ? '🔇' : '🔊';
     doc.getElementById('btnMute').setAttribute('aria-pressed', String(audio.muted));
     doc.body.classList.toggle('reduce-motion', reducedMotion());
+    const bgmVol = game.preferences.bgmVolume ?? 55;
+    const sfxVol = game.preferences.sfxVolume ?? 85;
+    const bgmInput = doc.getElementById('prefBgmVol');
+    const sfxInput = doc.getElementById('prefSfxVol');
+    if (bgmInput) bgmInput.value = String(bgmVol);
+    if (sfxInput) sfxInput.value = String(sfxVol);
+    const bgmVal = doc.getElementById('valBgmVol');
+    const sfxVal = doc.getElementById('valSfxVol');
+    if (bgmVal) bgmVal.textContent = `${bgmVol}%`;
+    if (sfxVal) sfxVal.textContent = `${sfxVol}%`;
+    audio.setSfxVolume?.(sfxVol);
+    bgm?.setVolume?.(bgmVol);
     const lang = i18n.getLang();
     const btnJa = doc.getElementById('btnLangJa');
     const btnEn = doc.getElementById('btnLangEn');
@@ -112,6 +125,8 @@ export function createModals({
     Object.assign(game.customTuning, defaultTuning());
     game.preferences.numbers = false;
     game.preferences.reduceMotion = false;
+    game.preferences.bgmVolume = 55;
+    game.preferences.sfxVolume = 85;
     audio.muted = false;
     syncPreferencesUI();
     afterCustomDraftChange();
@@ -128,6 +143,7 @@ export function createModals({
 
   function toggleMute() {
     audio.muted = !audio.muted;
+    bgm?.sync?.();
     syncPreferencesUI();
     if (!audio.muted) audio.mechClick('equip');
     saveOrWarn();

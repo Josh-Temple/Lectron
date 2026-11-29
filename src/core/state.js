@@ -96,6 +96,8 @@ export function createInitialState() {
     wave2Done: false,
     freezeTurnCount: 0,
     shake: 0,
+    edgePulse: 0,
+    edgePulseColor: '#00e5ff',
     hitstop: 0,
     hitstopCd: 0,
     refillTimer: 0,
@@ -158,7 +160,7 @@ export function createGameContext(options = {}) {
     tacticalRoute: null,
     tuning: defaultTuning(),
     customTuning: defaultTuning(),
-    preferences: { numbers: false, reduceMotion: false, lang: initialLang },
+    preferences: { numbers: false, reduceMotion: false, lang: initialLang, bgmVolume: 55, sfxVolume: 85 },
     records: {
       tactical: { stage: 0, score: 0, chain: 0 },
       overdrive: { stage: 0, score: 0, chain: 0 }
@@ -278,6 +280,10 @@ export function loadPreferences(game) {
     for (const key of ['numbers', 'reduceMotion']) {
       if (typeof saved.preferences?.[key] === 'boolean') game.preferences[key] = saved.preferences[key];
     }
+    for (const key of ['bgmVolume', 'sfxVolume']) {
+      const v = Number(saved.preferences?.[key]);
+      if (Number.isFinite(v)) game.preferences[key] = Math.max(0, Math.min(100, Math.round(v)));
+    }
     const savedLang = normalizeLang(saved.lang ?? saved.preferences?.lang);
     if (savedLang) {
       game.preferences.lang = savedLang;
@@ -297,7 +303,9 @@ export function savePreferences(game) {
       preferences: {
         numbers: game.preferences.numbers,
         reduceMotion: game.preferences.reduceMotion,
-        lang: game.preferences.lang
+        lang: game.preferences.lang,
+        bgmVolume: game.preferences.bgmVolume,
+        sfxVolume: game.preferences.sfxVolume
       }
     }));
     return true;

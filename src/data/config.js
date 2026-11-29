@@ -129,3 +129,41 @@ export function shuffle(array, rng = Math.random) {
   }
   return result;
 }
+
+export const AREA_THEMES = [
+  {
+    id: 'quantum_lab',
+    boardFloor: '#0a101b',
+    gridLine: 'rgba(65, 92, 135, 0.32)',
+    accent: '#00e5ff'
+  },
+  {
+    id: 'cryo_vault',
+    boardFloor: '#08131d',
+    gridLine: 'rgba(56, 189, 248, 0.28)',
+    accent: '#38bdf8'
+  },
+  {
+    id: 'plasma_core',
+    boardFloor: '#150a18',
+    gridLine: 'rgba(255, 65, 130, 0.26)',
+    accent: '#ff2e7e'
+  },
+  {
+    id: 'void_rift',
+    boardFloor: '#0b0918',
+    gridLine: 'rgba(167, 139, 250, 0.28)',
+    accent: '#a78bfa'
+  },
+  {
+    id: 'solar_singularity',
+    boardFloor: '#160f08',
+    gridLine: 'rgba(255, 176, 32, 0.26)',
+    accent: '#ffb020'
+  }
+];
+
+export function getAreaTheme(stage = 1) {
+  const area = Math.max(0, Math.floor((Math.max(1, stage) - 1) / 3));
+  return AREA_THEMES[area % AREA_THEMES.length];
+}

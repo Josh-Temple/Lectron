@@ -519,5 +519,11 @@ export default {
   'title.helpBtn': 'Guide',
   'title.settingsBtn': 'Settings',
   'title.customBtn': 'Custom Rules',
-  'result.titleBtn': 'Title'
+  'result.titleBtn': 'Title',
+  // Phase 3B: Adaptive BGM & Gamepad
+  'settings.bgmVol': 'BGM Volume',
+  'settings.sfxVol': 'SFX Volume',
+  'gamepad.hintTactical': '[D-Pad/L] Move · [A] Excite · [B] Cancel · [X] Tool · [Y] Loadout · [Start] Settings',
+  'gamepad.hintOverdrive': '[D-Pad/L] Move · [A] Excite · [B] Cancel · [Hold RT] 3× Turbo · [X] Tool · [Y] Loadout',
+  'gamepad.hintModal': '[D-Pad/L] Select · [A] Confirm · [B] Back · [X] Reroll/Copy'
 };

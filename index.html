@@ -9,6 +9,7 @@
 </head>
 <body data-mode="tactical">
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="gamepadHint" class="gamepad-hint" hidden></div>
 
 <div id="app">
   <!-- Top Bar -->
@@ -244,6 +245,14 @@
       <label class="pref-row"><input id="prefNumbers" type="checkbox"><span data-i18n="settings.showNumbers">残耐久の数字を表示</span></label>
       <label class="pref-row"><input id="prefMotion" type="checkbox"><span data-i18n="settings.reduceMotion">演出を軽減（端末設定を優先）</span></label>
       <label class="pref-row"><input id="prefMute" type="checkbox"><span data-i18n="settings.muteAudio">サウンドをミュート</span></label>
+      <div class="pref-vol-row">
+        <div class="tune-head"><span data-i18n="settings.bgmVol">BGM 音量</span><span id="valBgmVol">55%</span></div>
+        <input type="range" id="prefBgmVol" min="0" max="100" step="5" value="55">
+      </div>
+      <div class="pref-vol-row">
+        <div class="tune-head"><span data-i18n="settings.sfxVol">SE 音量</span><span id="valSfxVol">85%</span></div>
+        <input type="range" id="prefSfxVol" min="0" max="100" step="5" value="85">
+      </div>
       <div><button class="btn-ghost" onclick="resetPreferences()" data-i18n="settings.resetBtn">設定を初期化</button></div>
     </div>
     <div class="custom-entry-box">

@@ -53,6 +53,7 @@ import {
   triggerEscalationRefill
 } from './core/simulation.js';
 import { createAudioSys } from './audio/synth.js';
+import { createAdaptiveBgm } from './audio/bgm.js';
 import { bakeCloudSprites } from './render/sprites.js';
 import { drawBoard } from './render/renderer.js';
 import { createHud } from './ui/hud.js';
@@ -60,6 +61,7 @@ import { createLoadout } from './ui/loadout.js';
 import { createShop } from './ui/shop.js';
 import { createModals } from './ui/modals.js';
 import { createInput } from './ui/input.js';
+import { createGamepad } from './ui/gamepad.js';
 
 export function bootApp(win = globalThis.window, opts = {}) {
   const doc = win.document;
@@ -92,12 +94,14 @@ export function bootApp(win = globalThis.window, opts = {}) {
   let shop;
   let modals;
   let input;
+  let gamepad;
 
   const audio = createAudioSys({
     win,
     onPulseChassis: () => hud.pulseChassis(),
     rng
   });
+  const bgm = createAdaptiveBgm({ audio, win, doc });
 
   const isWideCockpit = () => (win.innerWidth || 0) >= 960 && (win.innerHeight || 0) >= 580;
 
@@ -120,6 +124,25 @@ export function bootApp(win = globalThis.window, opts = {}) {
     canvas.width = Math.floor(size * dpr);
     canvas.height = Math.floor(size * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function syncBgmState() {
+    const inTitle = doc.getElementById('titleOverlay')?.classList.contains('open');
+    const inShop = doc.getElementById('shopOverlay')?.classList.contains('open');
+    const onRoute = game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage';
+    const isBoss = (game.mode === 'overdrive' && !!game.state.bossMod) ||
+      (game.mode === 'tactical' && game.tacticalRoute?.currentCard?.kind === 'boss');
+    const isAnomaly = game.mode === 'tactical' && game.tacticalRoute?.currentCard?.kind === 'anomaly';
+    bgm.setIntensity({
+      inMenu: Boolean(inTitle || inShop || onRoute || game.state.runOver),
+      inCombat: Boolean(!inTitle && !inShop && !onRoute && !game.state.runOver),
+      mode: game.mode,
+      wave: game.state.wave || 1,
+      stage: game.state.stage || 1,
+      chain: game.state.chainCount || 0,
+      isBoss,
+      isAnomaly
+    });
   }
 
   function applyStaticTranslations() {
@@ -166,6 +189,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
       modals.renderResultModal();
     }
     modals.renderTitleScreen();
+    gamepad?.updateHintBar();
     if (doc.activeElement === canvas) input.describeKeyboardCell();
   }
 
@@ -211,6 +235,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     doc,
     win,
     audio,
+    bgm,
     i18n,
     debugEnabled,
     reducedMotion,
@@ -232,6 +257,19 @@ export function bootApp(win = globalThis.window, opts = {}) {
     updateUI: () => hud.updateUI(),
     closeModal: id => modals.closeModal(id),
     closeLoadoutSheet: () => loadout.closeLoadoutSheet()
+  });
+
+  gamepad = createGamepad({
+    game,
+    doc,
+    win,
+    input,
+    modals,
+    loadout,
+    shop,
+    audio,
+    t,
+    onUserInteraction: () => bgm.start()
   });
 
   Object.assign(game.hooks, {
@@ -286,6 +324,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
   }
 
   function loop(ts) {
+    gamepad.poll(ts);
+    syncBgmState();
     const dt = Math.min(0.04, (ts - lastTs) / 1000 || 0.016) * input.playbackTempo();
     lastTs = ts;
     if (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage') {
@@ -336,6 +376,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   }
 
   function continueFromTitle() {
+    bgm.start();
     game.hasActiveRun = true;
     modals.closeModal('titleOverlay');
     audio.mechClick('equip');
@@ -343,6 +384,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   }
 
   function startModeFromTitle(m) {
+    bgm.start();
     if (game.hasActiveRun && !game.state.runOver) {
       if (typeof win.confirm === 'function' && !win.confirm(t('title.confirmOverwrite'))) return;
     }
@@ -451,8 +493,22 @@ export function bootApp(win = globalThis.window, opts = {}) {
   const prefMute = doc.getElementById('prefMute');
   prefMute?.addEventListener('change', e => {
     audio.muted = e.target.checked;
+    bgm.sync();
     modals.syncPreferencesUI();
     if (!audio.muted) audio.mechClick('equip');
+    modals.saveOrWarn();
+  });
+  const prefBgmVol = doc.getElementById('prefBgmVol');
+  prefBgmVol?.addEventListener('input', e => {
+    game.preferences.bgmVolume = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+    bgm.start();
+    modals.syncPreferencesUI();
+    modals.saveOrWarn();
+  });
+  const prefSfxVol = doc.getElementById('prefSfxVol');
+  prefSfxVol?.addEventListener('input', e => {
+    game.preferences.sfxVolume = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+    modals.syncPreferencesUI();
     modals.saveOrWarn();
   });
   motionQuery.addEventListener?.('change', modals.syncPreferencesUI);
@@ -490,6 +546,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     preferences: game.preferences,
     records: game.records,
     AudioSys: audio,
+    bgm,
+    gamepad,
     getGrid: () => game.grid,
     getArcs: () => game.arcs,
     drawBoard: renderFrame,

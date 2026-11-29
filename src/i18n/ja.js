@@ -519,5 +519,11 @@ export default {
   'title.helpBtn': '遊び方',
   'title.settingsBtn': '設定',
   'title.customBtn': 'カスタムルール',
-  'result.titleBtn': 'タイトルへ戻る'
+  'result.titleBtn': 'タイトルへ戻る',
+  // Phase 3B: Adaptive BGM & Gamepad
+  'settings.bgmVol': 'BGM 音量',
+  'settings.sfxVol': 'SE 音量',
+  'gamepad.hintTactical': '[十字/L] 移動 · [A] 励起 · [B] 解除 · [X] ツール · [Y] 装備 · [Start] 設定',
+  'gamepad.hintOverdrive': '[十字/L] 移動 · [A] 励起 · [B] 解除 · [RT長押し] 3×加速 · [X] ツール · [Y] 装備',
+  'gamepad.hintModal': '[十字/L] 選択 · [A] 決定 · [B] 閉じる · [X] リロール/コピー'
 };
