@@ -1,3 +1,4 @@
+import { formatScore } from '../src/core/state.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,6 +63,16 @@ assert.equal(validateTuning([]).invalidRoot, true);
 assert.equal(validateTuning(null).invalidRoot, true);
 assert.deepEqual(validateTuning({ speedMult: '1.2', probMult: '2e0' }).values, { speedMult: 1.2, probMult: 2 });
 assert.equal(validateTuning({ probMult: ' ', speedMult: Infinity, odSlots: '0x10' }).ignored.length, 3);
+
+
+// 1b. formatScore boundary checks (Phase 3A)
+assert.equal(formatScore(0), '0');
+assert.equal(formatScore(420), '420');
+assert.equal(formatScore(999999999), '999,999,999');
+assert.equal(formatScore(1e9), '1.00e9');
+assert.equal(formatScore(2.9579955157015765e28), '2.96e28');
+assert.equal(formatScore(NaN), '0');
+assert.equal(formatScore(Infinity), '0');
 
 // 2. OVERDRIVE target formula (90 cases + late scaling + cap)
 for (const curve of [2, 4.5, 8]) {

@@ -503,5 +503,21 @@ export default {
   'relic.bankruptcy.desc': 'Multiply ionization score by ×4 while holding 0 Gold.',
   'relic.glass_accelerator.name': 'Glass Accelerator',
   'relic.glass_accelerator.short': '½ Pulses · ×2/×3',
-  'relic.glass_accelerator.desc': 'Halves starting pulses (rounded up). All beams deal 2× excitation and 3× score.'
+  'relic.glass_accelerator.desc': 'Halves starting pulses (rounded up). All beams deal 2× excitation and 3× score.',
+  // Phase 3A: Title Screen & PC Cockpit
+  'top.titleLabel': 'Return to Title',
+  'title.tagline': 'Quantum Electron-Cloud Chain Roguelike',
+  'title.continue': 'CONTINUE',
+  'title.continueMeta': '{mode} · {stage}',
+  'title.newRun': 'NEW RUN',
+  'title.tacSummary': 'Card-based tactical roguelike with anomalies and bosses',
+  'title.ovdSummary': 'Economy & ionization-engine high-roll chain mode',
+  'title.bestNone': 'No Record',
+  'title.bestTac': 'BEST: {stage} · Max {chain} Chain',
+  'title.bestOvd': 'BEST: {stage} · {score}',
+  'title.confirmOverwrite': 'Existing save data found. Starting a new run will overwrite current progress. Continue?',
+  'title.helpBtn': 'Guide',
+  'title.settingsBtn': 'Settings',
+  'title.customBtn': 'Custom Rules',
+  'result.titleBtn': 'Title'
 };

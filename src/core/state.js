@@ -20,6 +20,12 @@ import {
 import { BOSS_MODS } from '../data/anomalies.js';
 import { normalizeLang } from '../i18n/index.js';
 
+export function formatScore(n) {
+  if (!Number.isFinite(n)) return '0';
+  if (Math.abs(n) >= 1e9) return n.toExponential(2).replace('e+', 'e');
+  return Math.round(n).toLocaleString('en-US');
+}
+
 export function newOverdriveEconomy() {
   return {
     upgrades: defaultUpgrades(),

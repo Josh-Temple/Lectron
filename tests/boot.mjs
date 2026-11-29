@@ -9,7 +9,7 @@ const { bootApp } = await import('../src/main.js');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
-function launch({ search = '', saved = new Map(), blocked = false, reduced = false, rng = () => 0.5, navLang = 'ja-JP' } = {}) {
+function launch({ search = '', saved = new Map(), blocked = false, reduced = false, rng = () => 0.5, navLang = 'ja-JP', innerWidth = 390, innerHeight = 800 } = {}) {
   const byId = new Map();
   let document;
   let clip = '';
@@ -62,8 +62,8 @@ function launch({ search = '', saved = new Map(), blocked = false, reduced = fal
     document,
     Math: Object.assign(Object.create(Math), { random: rng }),
     location: { pathname: '/Lectron/', search },
-    innerWidth: 390,
-    innerHeight: 800,
+    innerWidth,
+    innerHeight,
     devicePixelRatio: 2,
     navigator: {
       language: navLang,
@@ -1163,4 +1163,54 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(fBossResumed.el('stageBadgeWrap').innerHTML.includes('❄ 次で凍結'));
 
   console.log('PASS: Hotfix OVERDRIVE 6x6->7x7 refill transition & end-to-end flow + TACTICAL Freeze Boss 2-tap cadence & HUD countdown');
+}
+
+
+// Phase 3A: Title Screen, Scientific Score Formatting, and PC 16:9 Cockpit Layout
+{
+  const fresh = launch({ navLang: 'ja-JP' });
+  assert.ok(fresh.el('titleOverlay').classList.contains('open'), 'Title overlay opens on boot');
+  assert.equal(fresh.el('titleContinueWrap').hidden, true, 'Continue hidden when no saved run');
+
+  fresh.w.startModeFromTitle('overdrive');
+  assert.ok(!fresh.el('titleOverlay').classList.contains('open'), 'Title closes on mode start');
+  assert.equal(fresh.t.getMode(), 'overdrive');
+
+  fresh.w.openTitleScreen();
+  assert.ok(fresh.el('titleOverlay').classList.contains('open'), 'Title re-opens from gameplay');
+  assert.equal(fresh.el('titleContinueWrap').hidden, false, 'Continue visible after returning to title');
+  assert.ok(fresh.el('titleContinueMeta').textContent.includes('OVERDRIVE'), 'Continue meta shows mode');
+
+  fresh.w.continueFromTitle();
+  assert.ok(!fresh.el('titleOverlay').classList.contains('open'), 'Continue closes title overlay');
+
+  // High-score scientific notation in Result modal, share text, and Title BEST
+  fresh.t.state.stage = 64;
+  fresh.t.state.runScore = 2.9579955157015765e28;
+  fresh.t.state.maxChainRun = 474;
+  fresh.t.onGameOver();
+  assert.ok(fresh.el('resBody').innerHTML.includes('2.96e28'), 'Result modal uses scientific notation');
+  assert.ok(!fresh.el('resBody').innerHTML.includes('29,579,955,157'), 'Result modal avoids 29-digit expansion');
+  assert.ok(fresh.t.state.lastShareText.includes('2.96e28'), 'Share text uses scientific notation');
+
+  fresh.w.returnToTitleFromResult();
+  assert.ok(fresh.el('titleOverlay').classList.contains('open'), 'Returns to title from result');
+  assert.equal(fresh.el('titleContinueWrap').hidden, true, 'Continue hidden after run ended');
+  assert.ok(fresh.el('titleBestOvd').textContent.includes('2.96e28'), 'Title BEST uses scientific notation');
+
+  // PC 16:9 wide cockpit docking & canvas scaling
+  const wide = launch({ navLang: 'en-US', innerWidth: 1280, innerHeight: 720 });
+  assert.equal(wide.t.isWideCockpit(), true, 'Wide cockpit active at 1280x720');
+  assert.ok(wide.el('loadoutSheet').classList.contains('open'), 'Loadout docked open on wide cockpit');
+  assert.equal(wide.el('loadoutSheet').inert, false, 'Loadout interactive on wide cockpit');
+  assert.equal(wide.el('btnCloseLoadout').hidden, true, 'Close button hidden when docked on desktop');
+  wide.w.closeLoadoutSheet();
+  assert.ok(wide.el('loadoutSheet').classList.contains('open'), 'Loadout stays open when closeLoadoutSheet called on desktop');
+  wide.w.startModeFromTitle('overdrive');
+  wide.el('boardWrap').clientWidth = 620;
+  wide.el('boardWrap').clientHeight = 620;
+  wide.t.resizeCanvas();
+  assert.ok(wide.t.game.boardPx > 430, `Wide boardPx (${wide.t.game.boardPx}) expands beyond 430px mobile cap`);
+
+  console.log('PASS: Phase 3A title screen, CONTINUE/autosave flow, formatScore 2.96e28 unification, and PC 16:9 docked cockpit');
 }

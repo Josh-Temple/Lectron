@@ -9,6 +9,7 @@ import {
   clearRunSave,
   commitBestRecords,
   curInv,
+  formatScore,
   maxSlots,
   relicCatalog,
   savePreferences,
@@ -53,6 +54,16 @@ export function createModals({
     if (btnEn) {
       btnEn.classList.toggle('active-lang', lang === 'en');
       btnEn.setAttribute('aria-pressed', String(lang === 'en'));
+    }
+    const btnTitleJa = doc.getElementById('btnTitleLangJa');
+    const btnTitleEn = doc.getElementById('btnTitleLangEn');
+    if (btnTitleJa) {
+      btnTitleJa.classList.toggle('active-lang', lang === 'ja');
+      btnTitleJa.setAttribute('aria-pressed', String(lang === 'ja'));
+    }
+    if (btnTitleEn) {
+      btnTitleEn.classList.toggle('active-lang', lang === 'en');
+      btnTitleEn.setAttribute('aria-pressed', String(lang === 'en'));
     }
   }
 
@@ -206,6 +217,8 @@ export function createModals({
     closeModal('resultOverlay');
     closeModal('shopOverlay');
     closeModal('customOverlay');
+    closeModal('titleOverlay');
+    game.hasActiveRun = true;
     closeLoadoutSheet();
     audio.mechClick('equip');
     startStage(game, true, { custom: true });
@@ -243,6 +256,53 @@ export function createModals({
     return '';
   }
 
+  function renderTitleScreen() {
+    const contWrap = doc.getElementById('titleContinueWrap');
+    if (!contWrap) return;
+    const hasActive = !!game.hasActiveRun && !game.state.runOver;
+    contWrap.hidden = !hasActive;
+    if (hasActive) {
+      const st = game.state;
+      const area = Math.floor((st.stage - 1) / 3) + 1;
+      const sub = ((st.stage - 1) % 3) + 1;
+      const stageDisp = game.mode === 'tactical'
+        ? t('hud.stageTac', { num: String(st.stage).padStart(2, '0') })
+        : t('hud.stageOvd', { area, sub });
+      const metaEl = doc.getElementById('titleContinueMeta');
+      if (metaEl) metaEl.textContent = t('title.continueMeta', { mode: game.mode.toUpperCase(), stage: stageDisp });
+      const badgeEl = doc.getElementById('titleContinueBadge');
+      if (badgeEl) {
+        const tag = runTagLabel();
+        badgeEl.hidden = !tag;
+        badgeEl.textContent = tag;
+        badgeEl.className = st.isDebugUsed ? 'tag-chip dev-badge' : 'tag-chip custom-badge';
+      }
+    }
+
+    const tacBest = game.records.tactical;
+    const ovdBest = game.records.overdrive;
+    const tacEl = doc.getElementById('titleBestTac');
+    if (tacEl) {
+      if (tacBest && tacBest.stage > 0) {
+        const stDisp = t('hud.stageTac', { num: String(tacBest.stage).padStart(2, '0') });
+        tacEl.textContent = t('title.bestTac', { stage: stDisp, chain: tacBest.chain });
+      } else {
+        tacEl.textContent = t('title.bestNone');
+      }
+    }
+    const ovdEl = doc.getElementById('titleBestOvd');
+    if (ovdEl) {
+      if (ovdBest && ovdBest.stage > 0) {
+        const area = Math.floor((ovdBest.stage - 1) / 3) + 1;
+        const sub = ((ovdBest.stage - 1) % 3) + 1;
+        const stDisp = t('hud.stageOvd', { area, sub });
+        ovdEl.textContent = t('title.bestOvd', { stage: stDisp, score: formatScore(ovdBest.score) });
+      } else {
+        ovdEl.textContent = t('title.bestNone');
+      }
+    }
+  }
+
   function renderResultModal() {
     const { state } = game;
     const unranked = state.isCustomRun || state.isDebugUsed;
@@ -264,7 +324,7 @@ export function createModals({
       mode: game.mode.toUpperCase(),
       tag: shareTag,
       stage: stageDisp,
-      score: state.runScore.toLocaleString(),
+      score: formatScore(state.runScore),
       chain: state.maxChainRun,
       eq: inv.equipped.length,
       max: maxS
@@ -296,15 +356,16 @@ export function createModals({
       `<div class="res-stats">` +
         `<div class="res-row"><span>${t('result.rowMode')}</span><span class="res-val-wrap">${game.mode.toUpperCase()}${tag ? ` <span class="tag-chip custom-badge">${tag}</span>` : ''}</span></div>` +
         `<div class="res-row"><span>${t('result.rowStage')}</span><span class="res-val-wrap">${isNewStage ? badge : ''}<span>${stageDisp}</span></span></div>` +
-        `<div class="res-row"><span>${t('result.rowScore')}</span><span class="res-val-wrap">${isNewScore ? badge : ''}<span>${state.runScore.toLocaleString()}</span></span></div>` +
+        `<div class="res-row"><span>${t('result.rowScore')}</span><span class="res-val-wrap">${isNewScore ? badge : ''}<span>${formatScore(state.runScore)}</span></span></div>` +
         `<div class="res-row"><span>${t('result.rowChain')}</span><span class="res-val-wrap">${isNewChain ? badge : ''}<span>${state.maxChainRun}</span></span></div>` +
         `<div class="res-row"><span>${t('result.rowRelics')}</span><span class="res-val-wrap"><span>${inv.equipped.length} / ${maxS}</span></span></div>` +
       `</div>` +
-      `<div class="res-best-foot" style="margin-top:6px;">${t('result.bestFoot', { stage: bestStageDisp, score: best.score.toLocaleString(), chain: best.chain })}</div>`;
+      `<div class="res-best-foot" style="margin-top:6px;">${t('result.bestFoot', { stage: bestStageDisp, score: formatScore(best.score), chain: best.chain })}</div>`;
   }
 
   function onGameOver() {
     game.state.runOver = true;
+    game.hasActiveRun = false;
     clearRunSave(game);
     audio.chime(false);
     commitBestRecords(game);
@@ -401,6 +462,7 @@ export function createModals({
     startCustomRun,
     exportTuneJson,
     importTuneJson,
+    renderTitleScreen,
     renderResultModal,
     onGameOver,
     copyRunShare,

@@ -4,6 +4,7 @@ import { calcUpgradeStats } from '../data/upgrades.js';
 import {
   countRemainingDrops,
   curInv,
+  formatScore,
   hasRelic,
   maxSlots,
   overdriveStartingTaps,
@@ -33,7 +34,8 @@ export function createHud({
   reducedMotion,
   resizeCanvas,
   renderLoadout,
-  describeKeyboardCell
+  describeKeyboardCell,
+  isWideCockpit = () => false
 }) {
   let toastTimer = null;
   let beatTimer = null;
@@ -191,9 +193,8 @@ export function createHud({
       }
       pipEl.innerHTML = pipHtml;
     } else {
-      const fmtNum = n => n >= 1e9 ? n.toExponential(2) : n.toLocaleString();
-      doc.getElementById('valScoreOvd').textContent = fmtNum(state.score);
-      doc.getElementById('valTargetOvd').textContent = `/ ${fmtNum(state.targetScore)}`;
+      doc.getElementById('valScoreOvd').textContent = formatScore(state.score);
+      doc.getElementById('valTargetOvd').textContent = `/ ${formatScore(state.targetScore)}`;
       const pct = Math.min(100, (state.score / Math.max(1, state.targetScore)) * 100);
       const fill = doc.getElementById('pressureFill');
       fill.style.width = pct.toFixed(1) + '%';
@@ -234,7 +235,7 @@ export function createHud({
       hudBest.title = t('hud.bestTitle', {
         mode: game.mode.toUpperCase(),
         stage: best.stage,
-        score: best.score.toLocaleString(),
+        score: formatScore(best.score),
         chain: best.chain
       });
     } else {
@@ -284,6 +285,7 @@ export function createHud({
 
     updateLiveHUD();
     renderMutationStatus();
+    if (isWideCockpit()) renderLoadout();
     if (doc.activeElement === canvas) describeKeyboardCell();
 
     const strip = doc.getElementById('statusStrip');
@@ -481,11 +483,12 @@ export function createHud({
       doc.getElementById(id).hidden = onRoute || (id === 'tacBoardHeader' && !route);
     }
     const sheet = doc.getElementById('loadoutSheet');
-    doc.getElementById(onRoute ? 'routeTray' : 'loadoutHome').appendChild(sheet);
-    sheet.classList.toggle('open', onRoute);
-    sheet.inert = !onRoute;
-    doc.getElementById('btnCloseLoadout').hidden = onRoute;
-    doc.getElementById('relicDeck').setAttribute('aria-expanded', String(onRoute));
+    const wide = isWideCockpit();
+    doc.getElementById(!wide && onRoute ? 'routeTray' : 'loadoutHome').appendChild(sheet);
+    sheet.classList.toggle('open', wide || onRoute);
+    sheet.inert = !(wide || onRoute);
+    doc.getElementById('btnCloseLoadout').hidden = wide || onRoute;
+    doc.getElementById('relicDeck').setAttribute('aria-expanded', String(wide || onRoute));
     if (onRoute) {
       renderTacticalRoute();
       renderLoadout();
