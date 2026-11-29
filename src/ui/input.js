@@ -119,7 +119,7 @@ export function createInput({
       activateCell(game, r, c);
     });
 
-    for (const modalId of ['tuneOverlay', 'customOverlay', 'helpOverlay']) {
+    for (const modalId of ['tuneOverlay', 'customOverlay', 'helpOverlay', 'codexOverlay']) {
       const ov = doc.getElementById(modalId);
       ov.addEventListener('keydown', e => {
         if (e.key === 'Escape') { e.preventDefault(); closeModal(modalId); }
@@ -131,7 +131,9 @@ export function createInput({
 
     doc.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
-      if (doc.getElementById('helpOverlay').classList.contains('open')) {
+      if (doc.getElementById('codexOverlay')?.classList.contains('open')) {
+        e.preventDefault(); closeModal('codexOverlay');
+      } else if (doc.getElementById('helpOverlay').classList.contains('open')) {
         e.preventDefault(); closeModal('helpOverlay');
       } else if (doc.getElementById('customOverlay').classList.contains('open')) {
         e.preventDefault(); closeModal('customOverlay');

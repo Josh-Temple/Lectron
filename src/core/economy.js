@@ -19,14 +19,20 @@ import {
   saveRunState
 } from './state.js';
 import { blessingRank } from './tactical.js';
+import { recordRelicDiscovery } from './meta.js';
 
 export function upgradePrice(game, id) {
   return calcUpgradeCost(id, game.state.inv.overdrive.upgrades[id] || 0);
 }
 
 export function shopPrice(game, offer) {
-  if (game.mode === 'tactical') return Math.max(1, Math.round(offer.item.cost * 0.8 ** blessingRank(game, 'discount')));
-  return game.state.shopMarkup ? Math.ceil(offer.item.cost * 1.25) : offer.item.cost;
+  const modMult = game.state.coreId === 'modular' && offer.kind === 'relic' ? 1.2 : 1;
+  if (game.mode === 'tactical') {
+    const raw = offer.item.cost * (0.8 ** blessingRank(game, 'discount')) * modMult;
+    return Math.max(1, modMult > 1 ? Math.ceil(raw) : Math.round(raw));
+  }
+  const base = game.state.shopMarkup ? Math.ceil(offer.item.cost * 1.25) : offer.item.cost;
+  return modMult > 1 ? Math.ceil(base * modMult) : base;
 }
 
 export function initializeOverdrivePool(game, visible = []) {
@@ -53,7 +59,8 @@ export function rollOverdriveRelics(game, catalog, rng = game.rng) {
   const area = Math.floor((game.state.stage - 1) / 3) + 1;
   const mythic = game.state.shopMarkup ? 0.024 : 0.012;
   const epic = area >= 3 ? 0.12 : 0.045;
-  for (let i = 0; i < 3; i++) {
+  const count = game.state.coreId === 'chaos' ? 2 : 3;
+  for (let i = 0; i < count; i++) {
     const roll = rng();
     const tier = i === 0 && buckets.common.length ? 'common' :
       roll < mythic && !result.some(relic => relic.rarity === 'mythic') ? 'mythic' : roll < mythic + epic ? 'epic' :
@@ -71,7 +78,7 @@ export function generateShopOffers(game) {
   if (game.mode === 'overdrive') initializeOverdrivePool(game);
   const relics = game.mode === 'overdrive'
     ? rollOverdriveRelics(game, cat.filter(relic => game.state.odEconomy.pool.includes(relic.id)))
-    : shuffle(cat, game.rng).slice(0, 3);
+    : shuffle(cat, game.rng).slice(0, game.state.coreId === 'chaos' ? 2 : 3);
   relics.forEach(r => game.shopOffers.push({ kind: 'relic', item: r, bought: false }));
 
   if (game.mode === 'overdrive') {
@@ -88,6 +95,7 @@ export function acquireRelic(game, relic) {
   const t = game.hooks.t;
   const inv = curInv(game);
   inv.owned.push(relic.id);
+  recordRelicDiscovery(game, relic.id);
   const name = t(`relic.${relic.id}.name`);
   if (inv.equipped.length < maxSlots(game)) {
     inv.equipped.push(relic.id);

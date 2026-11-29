@@ -31,7 +31,7 @@ export function createGamepad({
   }
 
   function activeOverlayId() {
-    for (const id of ['helpOverlay', 'customOverlay', 'tuneOverlay', 'shopOverlay', 'resultOverlay', 'titleOverlay']) {
+    for (const id of ['codexOverlay', 'helpOverlay', 'customOverlay', 'tuneOverlay', 'shopOverlay', 'resultOverlay', 'titleOverlay']) {
       if (doc.getElementById(id)?.classList.contains('open')) return id;
     }
     return null;
