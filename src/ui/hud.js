@@ -1,0 +1,476 @@
+import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
+import { relicIcon } from '../data/relics.js';
+import { calcUpgradeStats } from '../data/upgrades.js';
+import { TACTICAL_ANOMALIES, TACTICAL_BLESSINGS } from '../data/anomalies.js';
+import {
+  countRemainingDrops,
+  curInv,
+  hasRelic,
+  maxSlots,
+  overdriveStartingTaps,
+  relicCatalog,
+  saveRunState,
+  shouldAutosaveStage
+} from '../core/state.js';
+import {
+  chooseTacticalBlessing,
+  labBenchRelic,
+  labRareAvailable,
+  resolveTacticalEvent,
+  selectTacticalCard,
+  tacticalBoss,
+  tacticalCard,
+  tacticalTraits
+} from '../core/tactical.js';
+
+export function createHud({
+  game,
+  doc,
+  win,
+  canvas,
+  audio,
+  reducedMotion,
+  resizeCanvas,
+  renderLoadout,
+  describeKeyboardCell
+}) {
+  let toastTimer = null;
+  let beatTimer = null;
+  let anomalyFeedbackTimer = null;
+  const procTimers = {};
+
+  function showToast(msg, color = '#ffb020') {
+    const el = doc.getElementById('toast');
+    el.textContent = msg;
+    el.style.borderColor = color;
+    el.classList.add('show');
+    win.clearTimeout(toastTimer);
+    toastTimer = win.setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function pulseChassis() {
+    if (reducedMotion()) return;
+    const ch = doc.getElementById('boardChassis');
+    if (!ch) return;
+    ch.classList.add('pulse-beat');
+    win.clearTimeout(beatTimer);
+    beatTimer = win.setTimeout(() => ch.classList.remove('pulse-beat'), 75);
+  }
+
+  function pulseCoin() {
+    const el = doc.getElementById('coinBadge');
+    if (!el || reducedMotion()) return;
+    el.classList.remove('pulse');
+    void el.offsetWidth;
+    el.classList.add('pulse');
+    win.setTimeout(() => el.classList.remove('pulse'), 180);
+  }
+
+  function bumpMultCore() {
+    const el = doc.getElementById('multCore');
+    if (!el) return;
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+    win.setTimeout(() => el.classList.remove('bump'), 140);
+  }
+
+  function showCutin(text, color = '#ffb020', ms = 1100) {
+    const el = doc.getElementById('cutin');
+    el.textContent = text;
+    el.style.borderColor = color;
+    el.style.color = color;
+    el.classList.add('show');
+    win.clearTimeout(el._t);
+    el._t = win.setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  function triggerRelicProc(id) {
+    const slot = doc.querySelector(`.relic-slot[data-relic-id="${id}"]`);
+    if (!slot) return;
+    slot.classList.remove('proc');
+    void slot.offsetWidth;
+    slot.classList.add('proc');
+    win.clearTimeout(procTimers[id]);
+    procTimers[id] = win.setTimeout(() => slot.classList.remove('proc'), 240);
+  }
+
+  function flashAnomaly(message) {
+    const badge = doc.getElementById('tacBoardMeta');
+    const feedback = doc.getElementById('anomalyFeedback');
+    win.clearTimeout(anomalyFeedbackTimer);
+    feedback.textContent = message;
+    feedback.hidden = !message;
+    badge.classList.toggle('anomaly-flash', !!message && !reducedMotion());
+    if (!message) return;
+    anomalyFeedbackTimer = win.setTimeout(() => {
+      badge.classList.remove('anomaly-flash');
+      feedback.hidden = true;
+    }, reducedMotion() ? 650 : 900);
+  }
+
+  function renderMutationStatus() {
+    const isOvd = game.mode === 'overdrive';
+    const m = game.state.inv.overdrive.mutations;
+    const inlineEl = doc.getElementById('deckMutInline');
+    inlineEl.hidden = !isOvd;
+    if (isOvd) {
+      inlineEl.innerHTML =
+        `<span class="${m.cross ? 'm-on' : ''}" style="${m.cross ? 'color:#ff7ab8' : ''}">✕${m.cross}</span>` +
+        `<span class="${m.golden ? 'm-on' : ''}" style="${m.golden ? 'color:#ffb020' : ''}">◆${m.golden}</span>` +
+        `<span class="${m.prism ? 'm-on' : ''}" style="${m.prism ? 'color:#c084fc' : ''}">△${m.prism}</span>`;
+    }
+    const barHtml = isOvd
+      ? `<div class="mut-bar-cell"><span>✕クロス</span><strong style="color:${m.cross ? '#ff7ab8' : 'var(--mute)'}">Lv.${m.cross} (+${m.cross * 12}%)</strong></div>` +
+        `<div class="mut-bar-cell"><span>◆黄金</span><strong style="color:${m.golden ? '#ffb020' : 'var(--mute)'}">Lv.${m.golden} (+${m.golden * 10}%)</strong></div>` +
+        `<div class="mut-bar-cell"><span>△プリズム</span><strong style="color:${m.prism ? '#c084fc' : 'var(--mute)'}">Lv.${m.prism} (+${m.prism * 8}%)</strong></div>`
+      : '';
+    for (const id of ['loadoutMutBar', 'shopMutBar']) {
+      const el = doc.getElementById(id);
+      el.hidden = !isOvd;
+      if (isOvd) el.innerHTML = barHtml;
+    }
+  }
+
+  function renderOvdTapStatus() {
+    if (game.mode !== 'overdrive') return;
+    const { state } = game;
+    const baseMax = overdriveStartingTaps(game);
+    const pipCount = Math.max(baseMax, state.taps);
+    const ovdRow = doc.getElementById('ovdTapsRow');
+    ovdRow.classList.toggle('onetry-cover', !!(state.bossMod && state.bossMod.id === 'onetap'));
+    const pipsEl = doc.getElementById('ovdTapPips');
+    let pHtml = '';
+    for (let i = 0; i < pipCount; i++) {
+      const lit = i < state.taps;
+      pHtml += `<div class="ovd-tap-pip${lit ? ' lit' : ''}${lit && state.taps <= 1 ? ' urgent' : ''}"></div>`;
+    }
+    pipsEl.innerHTML = pHtml;
+    const notes = [];
+    if (state.mirrorShieldActive) notes.push('◈ ミラー壁ON');
+    const recLv = state.inv.overdrive.upgrades.pulse_recycle || 0;
+    if (recLv > 0) {
+      const recSt = calcUpgradeStats('pulse_recycle', recLv);
+      if (state.recycleEarnedStage < recSt.stageCap) {
+        const need = recSt.req + state.recycleEarnedStage * recSt.stepInc;
+        notes.push(`還流 ${state.recycleProgress}/${need}`);
+      } else {
+        notes.push('還流 MAX');
+      }
+    } else if (state.snowballBonus) {
+      notes.push(`基礎点+${state.snowballBonus}`);
+    }
+    doc.getElementById('ovdTapNote').textContent = notes.join(' · ');
+  }
+
+  function updateLiveHUD() {
+    const { state } = game;
+    doc.getElementById('valCoins').textContent = game.mode === 'overdrive' ? formatGold(state.coins) : state.coins;
+    if (game.mode === 'tactical') {
+      doc.getElementById('valRemCells').textContent = countRemainingDrops(game);
+      const valTaps = doc.getElementById('valTapsTac');
+      valTaps.textContent = `${state.taps} / ${state.maxTaps}`;
+      valTaps.classList.toggle('low', state.taps <= 2);
+      const magEl = doc.getElementById('magCells');
+      let magHtml = '';
+      for (let i = 0; i < state.maxTaps; i++) {
+        const filled = i < state.taps;
+        magHtml += `<div class="mag-cell${filled ? ' filled' : ''}${filled && state.taps <= 2 ? ' low' : ''}"></div>`;
+      }
+      magEl.style.gridTemplateColumns = `repeat(${state.maxTaps}, minmax(0, 1fr))`;
+      magEl.innerHTML = magHtml;
+
+      const reqChain = hasRelic(game, 'chain_tax') ? 2 : 3;
+      const curMod = state.chainCount % reqChain;
+      doc.getElementById('chainPipLbl').textContent = `${reqChain}連鎖で+1弾`;
+      const pipEl = doc.getElementById('chainPips');
+      let pipHtml = '';
+      for (let i = 0; i < reqChain; i++) {
+        pipHtml += `<div class="c-pip${i < curMod ? ' lit' : ''}"></div>`;
+      }
+      pipEl.innerHTML = pipHtml;
+    } else {
+      const fmtNum = n => n >= 1e9 ? n.toExponential(2) : n.toLocaleString();
+      doc.getElementById('valScoreOvd').textContent = fmtNum(state.score);
+      doc.getElementById('valTargetOvd').textContent = `/ ${fmtNum(state.targetScore)}`;
+      const pct = Math.min(100, (state.score / Math.max(1, state.targetScore)) * 100);
+      const fill = doc.getElementById('pressureFill');
+      fill.style.width = pct.toFixed(1) + '%';
+      fill.classList.toggle('cleared', state.score >= state.targetScore);
+
+      const wc = waveColor(state.wave);
+      doc.getElementById('boardChassis').style.setProperty('--wave-col', wc);
+      const mc = doc.getElementById('multCore');
+      mc.style.borderColor = wc;
+      doc.getElementById('valMult').style.color = wc;
+      doc.getElementById('valMult').textContent = `×${state.waveMult >= 1e6 ? state.waveMult.toExponential(1) : state.waveMult}`;
+      doc.getElementById('valWaveSub').textContent = (state.bossMod && state.bossMod.id === 'onetap') ? `W${state.wave} · 2X` : `WAVE ${state.wave}`;
+      renderOvdTapStatus();
+    }
+  }
+
+  function updateUI() {
+    const { state } = game;
+    const isTac = game.mode === 'tactical';
+    doc.getElementById('tacGaugeRow').style.display = isTac ? 'flex' : 'none';
+    doc.getElementById('ovdGaugeRow').style.display = isTac ? 'none' : 'flex';
+    doc.getElementById('tacScoreReadout').style.display = isTac ? 'inline' : 'none';
+
+    const area = Math.floor((state.stage - 1) / 3) + 1;
+    const sub = ((state.stage - 1) % 3) + 1;
+    doc.getElementById('valStage').textContent = isTac
+      ? `STAGE ${String(state.stage).padStart(2, '0')}`
+      : `AREA ${area}-${sub}`;
+    doc.getElementById('subStage').textContent = `${state.gridSize}×${state.gridSize} · Lv.${state.burstLv}`;
+
+    const best = game.records[game.mode];
+    const hudBest = doc.getElementById('hudBest');
+    if (best && best.stage > 0) {
+      hudBest.hidden = false;
+      hudBest.textContent = `· BEST ${formatBestStage(game.mode, best.stage)}`;
+      hudBest.title = `自己ベスト (${game.mode.toUpperCase()}) — 到達: Stage ${best.stage} / 累計: ${best.score.toLocaleString()} / 最大連鎖: ${best.chain}`;
+    } else {
+      hudBest.hidden = true;
+    }
+
+    const badgeWrap = doc.getElementById('stageBadgeWrap');
+    if (isTac) {
+      const unlocks = [];
+      if (state.stage >= 3) unlocks.push('斜め軌道');
+      if (state.stage >= 5) unlocks.push('偏向板');
+      if (state.stage >= 7) unlocks.push('凍結');
+      if (state.stage >= 9) unlocks.push('装甲');
+      if (state.stage >= 11) unlocks.push('2W');
+      if (state.stage >= 13) unlocks.push('Lv5');
+      badgeWrap.innerHTML = unlocks.length ? `<span class="tag-chip">${unlocks.join('·')}</span>` : '';
+    } else {
+      badgeWrap.innerHTML = state.bossMod ? `<span class="tag-chip boss">BOSS: ${state.bossMod.name}</span>` : '';
+      renderOvdTapStatus();
+    }
+
+    updateLiveHUD();
+    renderMutationStatus();
+    if (doc.activeElement === canvas) describeKeyboardCell();
+
+    const strip = doc.getElementById('statusStrip');
+    const bLeft = doc.getElementById('bannerLeft');
+    const bRight = doc.getElementById('bannerRight');
+    const chassis = doc.getElementById('boardChassis');
+    chassis.classList.remove('aim-swap', 'aim-boom', 'mirror-on');
+    strip.className = 'status-strip';
+    if (state.mirrorShieldActive) chassis.classList.add('mirror-on');
+
+    const legendHtml = `<span class="excite-legend" title="電子雲の励起準位（基底シアン → 臨界ピンク電離）">
+      <span class="leg-cloud" style="width:10px;height:10px;color:#00d8ff;"></span>
+      <span class="leg-cloud" style="width:13px;height:13px;color:#00e58b;"></span>
+      <span class="leg-cloud" style="width:16px;height:16px;color:#ff7a2b;"></span>
+      <span class="leg-cloud" style="width:19px;height:19px;color:#ff2e7e;"></span>
+    </span>`;
+
+    if (state.activeTool) {
+      strip.classList.add('aim-mode');
+      if (state.activeTool === 'blast') {
+        strip.classList.add('aim-boom');
+        chassis.classList.add('aim-boom');
+        bLeft.textContent = '✹ 強制電離させる原子をタップ（ここをタップで解除）';
+      } else if (state.activeTool === 'swap') {
+        chassis.classList.add('aim-swap');
+        bLeft.textContent = state.swapFirst ? '⇄ 入替先の2マス目をタップ（ここをタップで解除）' : '⇄ 入替える1マス目をタップ（ここをタップで解除）';
+      } else if (state.activeTool === 'phase_shift') {
+        chassis.classList.add('aim-swap');
+        bLeft.textContent = '🔄 軌道を十字↔斜め切替する原子をタップ（解除可）';
+      } else if (state.activeTool === 'push_one') {
+        chassis.classList.add('aim-swap');
+        bLeft.textContent = state.swapFirst ? '👆 移動先の隣接空きマスをタップ（解除可）' : '👆 1マス移動させる原子をタップ（解除可）';
+      }
+      bRight.textContent = 'CANCEL';
+    } else if (isTac) {
+      bLeft.textContent = state.wave2Preview ? '四隅ブラケットは2Wave目の予告配置' : '電子雲を励起させ臨界から電離連鎖させろ';
+      bRight.innerHTML = legendHtml;
+    } else {
+      bLeft.textContent = (state.bossMod && state.bossMod.id === 'wind')
+        ? '左射撃封鎖 · 右方向2連射の偏西磁場'
+        : '全消しリフィルで盤面拡大＆高倍率電離連鎖';
+      bRight.innerHTML = state.chainCount > 0 ? `<span style="color:#ffb020;font-weight:900;">${state.chainCount} CHAIN</span>` : legendHtml;
+    }
+
+    const tBar = doc.getElementById('toolBar');
+    tBar.innerHTML = '';
+    curInv(game).tools.forEach((tid, idx) => {
+      const t = TOOLS.find(x => x.id === tid);
+      if (!t) return;
+      const btn = doc.createElement('button');
+      const armedCls = state.activeTool === tid ? (tid === 'blast' ? ' armed-boom' : ' armed-swap') : '';
+      btn.className = 'tool-btn' + armedCls;
+      btn.textContent = `${t.icon} ${t.name}`;
+      btn.onclick = e => {
+        if (state.busy) return;
+        if (tid === 'mirror') {
+          state.mirrorShieldActive = true;
+          curInv(game).tools.splice(idx, 1);
+          audio.reflect(true);
+          showCutin('◈ ミラーシールド展開！', '#00e5ff', 850);
+          updateUI();
+          if (!state.tappedThisStage && shouldAutosaveStage(game)) saveRunState(game, 'stage');
+        } else {
+          state.activeTool = state.activeTool === tid ? null : tid;
+          state.swapFirst = null;
+          audio.mechClick('equip');
+          updateUI();
+        }
+        if (e.detail === 0) canvas.focus();
+      };
+      tBar.appendChild(btn);
+    });
+
+    if (isTac && hasRelic(game, 'phase_shift')) {
+      const btn = doc.createElement('button');
+      btn.className = 'tool-btn skill-btn' + (state.activeTool === 'phase_shift' ? ' armed-swap' : '');
+      btn.textContent = '🔄 方向切替' + (state.phaseShiftUsed ? '(済)' : '');
+      btn.disabled = state.phaseShiftUsed;
+      btn.onclick = e => {
+        if (state.busy || state.phaseShiftUsed) return;
+        state.activeTool = state.activeTool === 'phase_shift' ? null : 'phase_shift';
+        state.swapFirst = null;
+        audio.mechClick('equip');
+        updateUI();
+        if (e.detail === 0) canvas.focus();
+      };
+      tBar.appendChild(btn);
+    }
+    if (isTac && hasRelic(game, 'push_one')) {
+      const btn = doc.createElement('button');
+      btn.className = 'tool-btn skill-btn' + (state.activeTool === 'push_one' ? ' armed-swap' : '');
+      btn.textContent = '👆 1マス移動' + (state.pushUsed ? '(済)' : '');
+      btn.disabled = state.pushUsed;
+      btn.onclick = e => {
+        if (state.busy || state.pushUsed) return;
+        state.activeTool = state.activeTool === 'push_one' ? null : 'push_one';
+        state.swapFirst = null;
+        audio.mechClick('equip');
+        updateUI();
+        if (e.detail === 0) canvas.focus();
+      };
+      tBar.appendChild(btn);
+    }
+    if (tBar.children.length === 0) {
+      tBar.innerHTML = '<div class="tool-empty-note">所持ツールなし（ショップで購入可能）</div>';
+    }
+
+    const inv = curInv(game);
+    const cat = relicCatalog(game);
+    const maxS = maxSlots(game);
+    const benchCount = inv.owned.filter(id => !inv.equipped.includes(id)).length;
+    const canSwap = !state.tappedThisStage && !state.busy && !state.stageCleared;
+    const deck = doc.getElementById('relicDeck');
+    deck.classList.toggle('unlocked', canSwap);
+    doc.getElementById('lockLabel').textContent = canSwap
+      ? (isTac ? 'UNLOCKED · タップで装備入替' : 'UNLOCKED · 装備入替')
+      : (isTac ? 'LOCKED · 戦闘中（次面で入替可）' : 'LOCKED · 戦闘中');
+    doc.getElementById('slotSummary').textContent = `装備 ${inv.equipped.length}/${maxS} · 控え ${benchCount}`;
+
+    const slotsEl = doc.getElementById('relicSlots');
+    slotsEl.classList.toggle('compact', maxS >= 7);
+    let sHtml = '';
+    inv.equipped.forEach(id => {
+      const r = cat.find(x => x.id === id);
+      const label = r ? (maxS >= 7 ? r.short : r.name) : id;
+      sHtml += `<div class="relic-slot" data-relic-id="${id}">${relicIcon(id)}<span>${label}</span></div>`;
+    });
+    const emptyCount = Math.max(0, Math.min(maxS - inv.equipped.length, maxS >= 7 ? 3 : maxS));
+    for (let i = 0; i < emptyCount; i++) {
+      sHtml += `<div class="relic-slot empty-slot">＋</div>`;
+    }
+    slotsEl.innerHTML = sHtml;
+  }
+
+  function renderTacticalRoute() {
+    const { area, open, deck, phase, choices, blessings } = game.tacticalRoute;
+    const header = doc.getElementById('routeMeta');
+    header.textContent = `${area <= 3 ? 'AREA ' + area : '深層 ' + (area - 3)} · 残カード ${open.length + deck.length} · BOSS: ${tacticalBoss(game).name}`;
+    const earned = Object.entries(blessings).map(([id, rank]) => TACTICAL_BLESSINGS[id].name + (rank > 1 ? ` ×${rank}` : ''));
+    doc.getElementById('routeBlessings').textContent = earned.length ? '祝福 · ' + earned.join(' / ') : '';
+    doc.getElementById('routeBlessings').hidden = !earned.length;
+    const list = doc.getElementById('routeActions');
+    list.innerHTML = '';
+    function action(icon, name, rule, reward, run, disabled = false) {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.className = 'route-card';
+      button.disabled = disabled;
+      button.innerHTML = `<span aria-hidden="true" class="route-icon">${icon}</span>
+        <span class="route-copy"><strong>${name}</strong><span>${rule}</span></span>
+        <span class="route-reward">${reward}</span>`;
+      button.onclick = run;
+      list.appendChild(button);
+    }
+    if (phase === 'cards') {
+      for (const id of open.length ? open : ['boss']) {
+        const { icon, name, rule, reward } = tacticalCard(game, id);
+        action(icon, name, rule, reward, () => selectTacticalCard(game, id));
+      }
+    } else if (phase === 'supply') {
+      action('⚡', 'パルス回復', '最大残弾まで回復する。', '+5弾', () => resolveTacticalEvent(game, 'heal'));
+      action('▥', 'マガジン拡張', 'このランの最大残弾を増やす。', '+2枠',
+        () => resolveTacticalEvent(game, 'capacity'), game.state.maxTaps >= MAX_TACTICAL_TAPS);
+    } else if (phase === 'lab') {
+      const rare = labRareAvailable(game).length;
+      const bench = labBenchRelic(game);
+      action('⚗', 'レアレリックを取得', rare ? '未取得のレアから1つ取得。' : '未取得のレアがありません。',
+        '−3弾', () => resolveTacticalEvent(game, 'rare'), !rare || game.state.taps < 3);
+      action('◈', '控えを売却', bench ? bench.name + 'を手放す。' : '控えに売却できるレリックがありません。',
+        '+6 🪙', () => resolveTacticalEvent(game, 'sell'), !bench);
+      action('↩', '立ち去る', 'このカードを消化して戻る。', '', () => resolveTacticalEvent(game, 'leave'));
+    } else if (phase === 'blessing') {
+      for (const id of choices) {
+        const { name, rule } = TACTICAL_BLESSINGS[id];
+        action('✦', name, rule, '祝福', () => chooseTacticalBlessing(game, id));
+      }
+    }
+  }
+
+  function syncTacticalScreen() {
+    const route = game.mode === 'tactical' ? game.tacticalRoute : null;
+    const onRoute = !!route && route.phase !== 'stage';
+    doc.getElementById('boardChassis').classList.toggle('mirror-boundary', tacticalTraits(game).includes('mirror'));
+    flashAnomaly('');
+    const panel = doc.getElementById('routePanel');
+    panel.hidden = !onRoute;
+    panel.inert = route?.phase === 'shop';
+    for (const id of ['statusStrip', 'boardWrap', 'thumbDeck', 'tacBoardHeader']) {
+      doc.getElementById(id).hidden = onRoute || (id === 'tacBoardHeader' && !route);
+    }
+    const sheet = doc.getElementById('loadoutSheet');
+    doc.getElementById(onRoute ? 'routeTray' : 'loadoutHome').appendChild(sheet);
+    sheet.classList.toggle('open', onRoute);
+    sheet.inert = !onRoute;
+    doc.getElementById('btnCloseLoadout').hidden = onRoute;
+    doc.getElementById('relicDeck').setAttribute('aria-expanded', String(onRoute));
+    if (onRoute) {
+      renderTacticalRoute();
+      renderLoadout();
+    } else {
+      const card = route ? tacticalCard(game, route.active) : null;
+      const rules = tacticalTraits(game).map(id => TACTICAL_ANOMALIES[id].rule);
+      if (card) doc.getElementById('tacBoardMeta').textContent =
+        `${card.icon} ${card.name} · ${rules.length ? rules.join(' / ') : card.rule}`;
+      resizeCanvas();
+    }
+  }
+
+  return {
+    showToast,
+    pulseChassis,
+    pulseCoin,
+    bumpMultCore,
+    showCutin,
+    triggerRelicProc,
+    flashAnomaly,
+    renderMutationStatus,
+    renderOvdTapStatus,
+    updateLiveHUD,
+    updateUI,
+    renderTacticalRoute,
+    syncTacticalScreen
+  };
+}

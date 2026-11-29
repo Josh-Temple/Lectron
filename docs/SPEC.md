@@ -6,7 +6,9 @@
 
 ## 1. アーキテクチャ方針
 
-- **配布形態**：外部CDN・外部フォント・外部画像・外部音声に一切依存しない単一HTMLファイル（`index.html`）。
+- **配布形態・モジュール構成**：外部CDN・外部フォント・外部画像・外部音声・外部ランタイムライブラリに一切依存しない **Vite + ES Modules** 構成（ビルドツールのみ `devDependencies`）。`vite.config.js` で `base: './'` を指定し、GitHub Pages（GitHub Actions 経由で `dist/` を配信）と将来のデスクトップ化（Tauri / Electron）の両方に対応する。
+  - **依存方向（循環参照禁止）**：`src/data/` → `src/core/` → `src/render/`・`src/audio/`・`src/ui/` → `src/main.js`
+  - **純粋ロジック分離**：`src/data/`（`config.js`, `relics.js`, `upgrades.js`, `anomalies.js`）と `src/core/`（`state.js`, `board.js`, `simulation.js`, `economy.js`, `tactical.js`）は DOM・Canvas・Web Audio・`localStorage` に直接依存しない純粋JSとし、ストレージや乱数はDI経由で注入する。
 - **対応環境**：PCブラウザおよびスマートフォン縦持ち（最小幅 360px、標準100dvh・通常時縦スクロール禁止、短い／狭い画面ではスクロール可・ブラウザ拡大を許可）。
 - **音声（Web Audio 完全シンセ合成）**：
   - 初回操作で `AudioContext` を起動・再開し、ミュート状態と完全同期する。
@@ -271,4 +273,4 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 
 - キーボード：盤面へのフォーカス、矢印、Enter/Space、Escape。選択セルの行列・残耐久・種別を読み上げ用テキストに反映。数字表示と演出軽減は任意。端末の reduced-motion 指定も尊重する。通常時の電子雲デザインを維持する。
 - ショップ抽選は Fisher-Yates 法。外部由来文字列（将来のランキング名など）は innerHTML に補間せず textContent 等を使う。現行の内部定数によるテンプレートは維持する。
-- Node.js 22：`node tests/smoke.cjs`。本体のスクリプトを解析して、入力検証、目標式、Wave、ビーム上限、ショップの抽選・価格、設定スキーマとデバッグの境界を検査。加えて `node tests/boot.cjs` で簡易DOMモック上の起動・入力・設定復元・Wave遷移・ビーム上限・ショップに加え、TACTICALのカード補充、6種の異常、ボス、祝福、深層、途中復帰と不安定炉心の最後の1体、OVERDRIVEの妨害密度・アシスト減衰・上限を実行検証する。ブラウザ実機確認とは別に扱う。タッチは指を離した時に確定し、複数指・移動・pointercancel では取り消す。
+- 開発・ビルド・検証（Node.js 22）：`npm install` 後、`npm run dev` でローカル起動、`npm run build` / `npm run preview` でプロダクションビルドとプレビュー、`npm test` で `tests/smoke.mjs` と `tests/boot.mjs` を一括実行する。`tests/smoke.mjs` は `src/data/` を直接インポートして入力検証・目標式・無限アップグレード上限・シャッフル・デバッグ境界・`src/data/` と `src/core/` のDOM非依存・循環参照なし・`shadowBlur` 不使用・`vite build` 成果物を検査する。`tests/boot.mjs` は `src/main.js` をモックDOM上で起動し、入力・設定復元・Wave遷移・ビーム上限・ショップ・PR #8無限アップグレード・TACTICALのカード補充/6種異常/ボス/祝福/深層/途中復帰・OVERDRIVEの妨害密度/アシスト減衰/上限を実行検証する。ブラウザ実機確認とは別に扱う。タッチは指を離した時に確定し、複数指・移動・pointercancel では取り消す。

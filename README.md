@@ -1,7 +1,7 @@
 # Lectron
 
 **Lectron** は、量子力学の「電子雲（Electron Cloud）」の励起・電離連鎖をテーマにした、ローグライク連鎖パズル・ブラウザゲームです。  
-外部CDN・外部フォント不使用の完全自己完結型単一HTMLファイルで動作し、PCおよびスマートフォン縦持ち（360px〜）の両方に対応しています。
+外部CDN・外部フォント・外部ランタイム依存ゼロ（Vite + ES Modules 構成）で動作し、PCおよびスマートフォン縦持ち（360px〜）の両方に対応しています。
 
 ## 特徴
 
@@ -26,35 +26,54 @@
   - 上部バーの `?` から1画面完結のミニヘルプを確認可能。
   - `⚙` モーダル上部に一般設定（残耐久数字表示・演出軽減・設定初期化）を集約し、詳細バランス調整スライダー（7項目）と検証付きJSON入出力は折りたたみ収納（透過Peekモード対応、デバッグ機能は `?debug=1` のみ有効）。
 
-## 遊び方・公開（GitHub Pages）
+## ローカル開発・ビルド・公開（GitHub Pages）
 
-1. ローカルで確認する場合は `index.html` をブラウザで直接開きます。
-2. GitHub Pages で公開する場合：
-   - リポジトリの **Settings → Pages** を開く
-   - **Source** を `Deploy from a branch`、Branch を `main` / `/ (root)` に設定して保存
-   - 公開URL（`https://josh-temple.github.io/Lectron/`）からスマホ・PCでそのままプレイできます
+1. ローカル開発（Node.js 22 推奨）：
+   ```bash
+   npm install
+   npm run dev       # Vite開発サーバ起動
+   npm test          # 静的・純粋ロジック・モックDOM・ビルド検証を一括実行
+   npm run build     # dist/ へプロダクションビルド（base: './'）
+   npm run preview   # dist/ のローカルプレビュー
+   ```
+2. GitHub Pages 公開（GitHub Actions 自動デプロイ）：
+   - `.github/workflows/deploy-pages.yml` により、`main` へのプッシュ時に `npm ci` → `npm test` → `npm run build` を実行し、`dist/` を公開します。
+   - リポジトリの **Settings → Pages → Source** を `GitHub Actions` に設定してください。
+   - 公開URL（`https://josh-temple.github.io/Lectron/`）からスマホ・PCでそのままプレイできます。
 
 ## リポジトリ構成
 
 ```text
 Lectron/
-├── index.html      # ゲーム本体（完全自己完結・単一HTML/CSS/JS）
-├── README.md       # プロジェクト概要・公開手順
+├── index.html                    # 最小限のHTMLシェル（/src/styles/main.css & /src/main.js 読込）
+├── package.json                  # ESM設定・dev/build/preview/test スクリプト（ランタイム依存ゼロ）
+├── vite.config.js                # base: './'（GitHub Pages & 将来のデスクトップ化両対応）
+├── .github/workflows/
+│   └── deploy-pages.yml          # mainマージ時のテスト・ビルド・GitHub Pages公開ワークフロー
+├── README.md                     # プロジェクト概要・開発/公開手順
 ├── docs/
-│   └── SPEC.md     # システム・レリック・UI描画の正本仕様書
+│   └── SPEC.md                   # システム・レリック・UI描画・モジュール構成の正本仕様書
+├── src/
+│   ├── main.js                   # アプリ起動・モジュール結線・ライフサイクル管理
+│   ├── styles/main.css           # スタイルシート
+│   ├── data/                     # 静的定義（DOM非依存：config / relics / upgrades / anomalies）
+│   ├── core/                     # ゲームロジック本体（DOM非依存：state / board / simulation / economy / tactical）
+│   ├── render/                   # Canvas描画層（sprites / renderer、shadowBlur不使用）
+│   ├── audio/                    # Web Audioシンセ層（synth）
+│   └── ui/                       # DOM・入力層（hud / loadout / shop / modals / input）
 └── tests/
-    ├── smoke.cjs   # 静的制約・数値式・設定検証のスモークテスト
-    └── boot.cjs    # モックDOM上の起動・操作・保存復帰・v4機能テスト
+    ├── smoke.mjs                 # 静的制約・数値式・依存境界（DOM非依存/循環なし/shadowBlurなし）・ビルド検証
+    └── boot.mjs                  # モックDOM上の起動・両モード操作・PR #8・保存復帰テスト
 ```
 
 ## 開発ガイドライン
 
 - 変更は `main` へ直接コミットせず、フィーチャーブランチ＋Pull Requestで管理します。
-- 詳細なゲームシステム・数値設計・描画ルールは [`docs/SPEC.md`](./docs/SPEC.md) を参照してください。
+- 詳細なゲームシステム・数値設計・描画ルール・モジュール依存境界は [`docs/SPEC.md`](./docs/SPEC.md) を参照してください。
 
 ## 操作・設定・検証
 
 - PC：盤面にTabで移動し、矢印キーで選択、Enter/Spaceで実行、Escapeでツール解除またはモーダル終了。`?` でミニガイド、`⚙` から残耐久の数字表示・演出軽減を選べます。
 - 設定・モード別自己ベスト・進行中ランのオートセーブ（ステージ開始／ショップ時点）を `localStorage` に保存します（`↻` リスタートでオートセーブ破棄、ストレージ不可環境や破損データ検出時も安全に動作）。
 - TACTICALには解けないランダム盤面も含まれます。解可能性の保証・再生成による選別は行いません。
-- 開発用の最小検証：Node.js 22で `node tests/smoke.cjs` と `node tests/boot.cjs`。外部ライブラリ不要。後者は簡易DOMモックを利用するため、実ブラウザの描画・読み上げは保証しません。実機では両モード、タップ・キーボード、オートセーブ復帰、通常URLと `?debug=1`、PC幅とスマホ縦幅（360×740）の表示を確認してください。
+- 開発用の自動検証：Node.js 22で `npm test`（`node tests/smoke.mjs && node tests/boot.mjs`）。ランタイム外部ライブラリ不要。`boot.mjs` は簡易DOMモックを利用するため、実ブラウザの描画・読み上げは保証しません。実機では両モード、タップ・キーボード、オートセーブ復帰、通常URLと `?debug=1`、PC幅とスマホ縦幅（360×740）の表示を確認してください。
