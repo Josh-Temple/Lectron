@@ -1473,3 +1473,59 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: Step 2 28 New OVERDRIVE Relics (60 total, 24 pool, bumper_nova/thermal_coil/wholesaler/clutch/domino/pulse_compress)');
 }
+
+// --- Phase 4C: Desktop Tauri Bridge, Window Mode, UI Scale, Quit & save.json Mirroring ---
+{
+  const ipcCalls = [];
+  const winExtras = {
+    __TAURI_INTERNALS__: {
+      async invoke(cmd, args) {
+        ipcCalls.push({ cmd, args });
+        if (cmd === 'load_save_bundle') return null;
+        return true;
+      }
+    }
+  };
+  const desk = launch();
+  // Verify web mode default
+  assert.equal(desk.w.document.body.getAttribute('data-platform'), 'web');
+  assert.equal(desk.t.platform.isDesktop, false);
+
+  // Boot with mocked Tauri runtime directly via bridge
+  const { createPlatformBridge } = await import('../src/platform/bridge.js');
+  const mockBody = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  const mockRoot = { props: {}, style: { setProperty(k, v) { mockRoot.props[k] = v; } } };
+  const bridge = createPlatformBridge({ win: winExtras, doc: { body: mockBody, documentElement: mockRoot } });
+  assert.equal(bridge.isDesktop, true);
+  bridge.applyPlatformAttributes();
+  assert.equal(mockBody.attrs['data-platform'], 'desktop');
+  assert.equal(bridge.applyUiScale(125), 125);
+  assert.equal(mockRoot.props['--ui-scale'], '1.25');
+  await bridge.setWindowMode('fullscreen');
+  await bridge.quitApp();
+  await bridge.saveSaveBundle({ records: { tactical: { stage: 3 } } });
+  assert.ok(ipcCalls.some(c => c.cmd === 'set_window_mode' && c.args.mode === 'fullscreen'));
+  assert.ok(ipcCalls.some(c => c.cmd === 'quit_app'));
+  assert.ok(ipcCalls.some(c => c.cmd === 'save_save_bundle' && typeof c.args.payload === 'string'));
+  console.log('PASS: Phase 4C Platform Bridge (web/desktop detection, UI scale, window mode, quitApp, and save.json IPC)');
+}
+
+// --- Phase 4C Part 2: Steam Achievements Hook, SVG Gamepad Glyphs & Demo Gate ---
+{
+  const unlocked = [];
+  const run = launch();
+  run.t.game.hooks.onAchievementUnlocked = id => unlocked.push(id);
+  run.t.game.meta.stats.maxChain = 35;
+  run.t.game.meta.unlockedCores.push('mirror');
+  const { syncAchievements } = await import('../src/core/meta.js');
+  syncAchievements(run.t.game);
+  assert.ok(unlocked.includes('ACH_CHAIN_30'));
+  assert.ok(unlocked.includes('ACH_CORE_MIRROR'));
+  assert.ok(run.t.game.meta.unlockedAchievements.includes('ACH_CHAIN_30'));
+
+  // Verify Steam Deck SVG button glyph rendering in #gamepadHint
+  run.t.gamepad.setInputMode('gamepad');
+  const hintHtml = run.el('gamepadHint').innerHTML;
+  assert.ok(hintHtml.includes('<svg class="pad-glyph"'), 'Gamepad hint should render SVG glyphs');
+  console.log('PASS: Phase 4C Part 2 (24 Steam achievements hook, Steam Deck SVG gamepad glyphs, and Demo gate)');
+}

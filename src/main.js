@@ -1,3 +1,4 @@
+import { createPlatformBridge } from './platform/bridge.js';
 import {
   MAX_OVERDRIVE_REFILLS,
   TUNING_SCHEMA,
@@ -78,11 +79,20 @@ export function bootApp(win = globalThis.window, opts = {}) {
   const i18n = createI18n(initialLang);
   const t = (key, params) => i18n.t(key, params);
 
+  const platform = createPlatformBridge({ win, doc });
+  platform.applyPlatformAttributes();
+
   const game = createGameContext({
     pathname: win.location.pathname,
     storage: win.localStorage,
     rng,
     initialLang
+  });
+  game.storage = platform.wrapStorage(win.localStorage, {
+    storageKey: game.storageKey,
+    recordsKey: game.recordsKey,
+    metaKey: game.metaKey,
+    runSaveKey: game.runSaveKey
   });
 
   const reducedMotion = () => game.preferences.reduceMotion || motionQuery.matches;
@@ -235,6 +245,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
 
   modals = createModals({
     game,
+    platform,
     doc,
     win,
     audio,
@@ -481,8 +492,34 @@ export function bootApp(win = globalThis.window, opts = {}) {
     resizeCanvas();
   }
 
+  function setWindowMode(mode) {
+    game.preferences.windowMode = ['windowed', 'borderless', 'fullscreen'].includes(mode) ? mode : 'windowed';
+    platform.setWindowMode(game.preferences.windowMode);
+    modals.syncPreferencesUI();
+    savePreferences(game);
+  }
+
+  function setUiScale(scale) {
+    game.preferences.uiScale = platform.applyUiScale(scale);
+    modals.syncPreferencesUI();
+    savePreferences(game);
+    resizeCanvas();
+  }
+
+  function quitDesktopApp() {
+    return platform.quitApp();
+  }
+
+  function openDemoWishlist() {
+    return platform.openStorePage();
+  }
+
   Object.assign(win, {
     switchMode,
+    setWindowMode,
+    setUiScale,
+    quitDesktopApp,
+    openDemoWishlist,
     restartRun,
     openTitleScreen,
     continueFromTitle,
@@ -529,6 +566,23 @@ export function bootApp(win = globalThis.window, opts = {}) {
   loadPreferences(game);
   loadRecords(game);
   loadMeta(game);
+  platform.applyUiScale(game.preferences.uiScale);
+  if (platform.isDesktop) {
+    platform.setWindowMode(game.preferences.windowMode);
+    platform.hydrateFromDesktop(win.localStorage, {
+      storageKey: game.storageKey,
+      recordsKey: game.recordsKey,
+      metaKey: game.metaKey,
+      runSaveKey: game.runSaveKey
+    }, () => {
+      loadPreferences(game);
+      loadRecords(game);
+      loadMeta(game);
+      platform.applyUiScale(game.preferences.uiScale);
+      modals.syncPreferencesUI();
+      modals.renderTitleScreen();
+    });
+  }
   for (const [, min, max, step, id, labelKey] of Object.values(TUNING_SCHEMA)) {
     const inputEl = doc.getElementById(id);
     inputEl.min = min;
@@ -606,6 +660,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     AudioSys: audio,
     bgm,
     gamepad,
+    platform,
     getGrid: () => game.grid,
     getArcs: () => game.arcs,
     drawBoard: renderFrame,

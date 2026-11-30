@@ -1,3 +1,4 @@
+import { renderGamepadHintHtml } from './icons.js';
 import { activateCell } from '../core/simulation.js';
 import { curInv } from '../core/state.js';
 
@@ -44,13 +45,8 @@ export function createGamepad({
     hint.hidden = !isPad;
     if (!isPad) return;
     const ov = activeOverlayId();
-    if (ov) {
-      hint.textContent = t('gamepad.hintModal');
-    } else if (game.mode === 'overdrive') {
-      hint.textContent = t('gamepad.hintOverdrive');
-    } else {
-      hint.textContent = t('gamepad.hintTactical');
-    }
+    const raw = ov ? t('gamepad.hintModal') : (game.mode === 'overdrive' ? t('gamepad.hintOverdrive') : t('gamepad.hintTactical'));
+    hint.innerHTML = renderGamepadHintHtml(raw);
   }
 
   function focusablesIn(root) {
