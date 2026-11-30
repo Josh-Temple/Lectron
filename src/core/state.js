@@ -177,7 +177,7 @@ export function createGameContext(options = {}) {
     tacticalRoute: null,
     tuning: defaultTuning(),
     customTuning: defaultTuning(),
-    preferences: { numbers: false, reduceMotion: false, lang: initialLang, bgmVolume: 55, sfxVolume: 85 },
+    preferences: { numbers: false, reduceMotion: false, lang: initialLang, bgmVolume: 55, sfxVolume: 85, windowMode: 'windowed', uiScale: 100 },
     records: {
       tactical: { stage: 0, score: 0, chain: 0 },
       overdrive: { stage: 0, score: 0, chain: 0 }
@@ -317,6 +317,11 @@ export function loadPreferences(game) {
       const v = Number(saved.preferences?.[key]);
       if (Number.isFinite(v)) game.preferences[key] = Math.max(0, Math.min(100, Math.round(v)));
     }
+    if (['windowed', 'borderless', 'fullscreen'].includes(saved.preferences?.windowMode)) {
+      game.preferences.windowMode = saved.preferences.windowMode;
+    }
+    const rawScale = Number(saved.preferences?.uiScale);
+    if ([90, 100, 110, 125].includes(rawScale)) game.preferences.uiScale = rawScale;
     const savedLang = normalizeLang(saved.lang ?? saved.preferences?.lang);
     if (savedLang) {
       game.preferences.lang = savedLang;
@@ -338,7 +343,9 @@ export function savePreferences(game) {
         reduceMotion: game.preferences.reduceMotion,
         lang: game.preferences.lang,
         bgmVolume: game.preferences.bgmVolume,
-        sfxVolume: game.preferences.sfxVolume
+        sfxVolume: game.preferences.sfxVolume,
+        windowMode: game.preferences.windowMode,
+        uiScale: game.preferences.uiScale
       }
     }));
     return true;

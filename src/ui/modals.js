@@ -28,6 +28,7 @@ import { startStage } from '../core/simulation.js';
 
 export function createModals({
   game,
+  platform,
   doc,
   win,
   audio,
@@ -65,6 +66,22 @@ export function createModals({
     if (sfxVal) sfxVal.textContent = `${sfxVol}%`;
     audio.setSfxVolume?.(sfxVol);
     bgm?.setVolume?.(bgmVol);
+    const winMode = game.preferences.windowMode || 'windowed';
+    for (const [id, m] of [['btnWinWindowed', 'windowed'], ['btnWinBorderless', 'borderless'], ['btnWinFullscreen', 'fullscreen']]) {
+      const el = doc.getElementById(id);
+      if (el) {
+        el.classList.toggle('active-lang', winMode === m);
+        el.setAttribute('aria-pressed', String(winMode === m));
+      }
+    }
+    const uiScale = Number(game.preferences.uiScale) || 100;
+    for (const sc of [90, 100, 110, 125]) {
+      const el = doc.getElementById('btnScale' + sc);
+      if (el) {
+        el.classList.toggle('active-lang', uiScale === sc);
+        el.setAttribute('aria-pressed', String(uiScale === sc));
+      }
+    }
     const lang = i18n.getLang();
     const btnJa = doc.getElementById('btnLangJa');
     const btnEn = doc.getElementById('btnLangEn');
@@ -135,6 +152,10 @@ export function createModals({
     game.preferences.reduceMotion = false;
     game.preferences.bgmVolume = 55;
     game.preferences.sfxVolume = 85;
+    game.preferences.windowMode = 'windowed';
+    game.preferences.uiScale = 100;
+    platform?.applyUiScale?.(100);
+    if (platform?.isDesktop) platform.setWindowMode('windowed');
     audio.muted = false;
     syncPreferencesUI();
     afterCustomDraftChange();

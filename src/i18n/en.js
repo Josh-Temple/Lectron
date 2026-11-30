@@ -518,6 +518,13 @@ export default {
   'title.confirmOverwrite': 'Existing save data found. Starting a new run will overwrite current progress. Continue?',
   'title.helpBtn': 'Guide',
   'title.settingsBtn': 'Settings',
+  'title.quitBtn': 'Quit to Desktop',
+  'settings.secDisplay': 'Display (Desktop)',
+  'settings.windowMode': 'Window Mode',
+  'settings.winWindowed': 'Windowed',
+  'settings.winBorderless': 'Borderless',
+  'settings.winFullscreen': 'Fullscreen',
+  'settings.uiScale': 'UI Scale',
   'title.customBtn': 'Custom Rules',
   'result.titleBtn': 'Title',
   // Phase 3B: Adaptive BGM & Gamepad

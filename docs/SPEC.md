@@ -322,6 +322,20 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - UTC日付（`YYYY-MM-DD`）から決定論的PRNG（Mulberry32）を生成し、全プレイヤー同一のモード・初期コア・盤面列・ショップ抽選で挑める1日1回の公式チャレンジを提供する。
   - 戦績コピーには `#LectronDaily` と日付を付与し、`meta.dailyRecords[dateKey]` に保存する。
 
+## 5.7 デスクトップ化（Tauri v2）・プラットフォーム抽象化・セーブミラーリング（Phase 4C 前半）
+
+- **単一コードベース抽象化（`src/platform/bridge.js`）**：
+  - Web版（GitHub Pages）とデスクトップ版（Tauri v2）を単一ソースで両立させる。`window.__TAURI_INTERNALS__.invoke` の有無で `body[data-platform="desktop" | "web"]` と `body[data-build="full" | "demo"]` を設定する。
+  - 依存層は `src/render/`・`src/audio/`・`src/ui/` と同格（Layer 2）とし、外部ランタイム依存ゼロを維持する。
+- **デスクトップ専用UI（`body[data-platform="desktop"]` 時のみ表示）**：
+  - タイトル画面フッターに「ゲームを終了 / Quit」（`#btnTitleQuit` → Tauri `quit_app`）を表示。
+  - 設定モーダルに「画面モード（ウィンドウ / ボーダレス / フルスクリーン）」および「UIスケール（90% / 100% / 110% / 125%）」を追加し、`game.preferences.windowMode` / `uiScale` として保存する。
+- **ローカル `save.json` ミラーリング ＆ 和集合マージ**：
+  - デスクトップ起動時は `localStorage` を `platform.wrapStorage()` で透過ラップし、全セーブ書き込みを Tauri IPC `save_save_bundle` 経由で `%APPDATA%/Lectron/save.json`（Linux/SteamOS: `$XDG_DATA_HOME/Lectron/save.json`）へアトミック保存する。
+  - 起動時ハイドレーション（`hydrateFromDesktop`）では `records` を最高値マージ（`mergeRecordsBest`）、`meta` を解放コア・発見レリック・遭遇異常/ボス・最大アセンション・デイリー記録の和集合マージ（`mergeMetaUnion`）で統合し、端末間同期での進行消失を防ぐ。
+- **Tauri v2 スキャフォールド（`src-tauri/`）**：
+  - `tauri.conf.json` で `frontendDist: "../dist"`、既定ウィンドウ `1280×720`（最小 `960×580`）を定義。`Cargo.toml` に `steam` フィーチャーゲート（`steamworks = "0.11"`、optional）および `unlock_achievement` / `submit_daily_score` IPCスタブを備え、PR #20 の Steamworks 本統合へ接続する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

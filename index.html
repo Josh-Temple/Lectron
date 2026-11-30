@@ -223,6 +223,7 @@
         <button type="button" class="btn-ghost" id="btnTitleHelp" onclick="openHelp()" data-i18n="title.helpBtn">遊び方</button>
         <button type="button" class="btn-ghost" id="btnTitleSettings" onclick="openTuning()" data-i18n="title.settingsBtn">設定</button>
         <button type="button" class="btn-amber" id="btnTitleCustom" onclick="openCustomRules()" data-i18n="title.customBtn">カスタムルール</button>
+        <button type="button" class="btn-ghost desktop-only" id="btnTitleQuit" onclick="quitDesktopApp()" data-i18n="title.quitBtn">ゲームを終了</button>
       </div>
     </div>
   </div>
@@ -277,6 +278,22 @@
         <input type="range" id="prefSfxVol" min="0" max="100" step="5" value="85">
       </div>
       <div><button class="btn-ghost" onclick="resetPreferences()" data-i18n="settings.resetBtn">設定を初期化</button></div>
+    </div>
+    <div class="pref-box desktop-only" id="desktopDisplayBox">
+      <div class="sec-lbl" data-i18n="settings.secDisplay">画面表示（デスクトップ版）</div>
+      <div class="tune-head"><span data-i18n="settings.windowMode">画面モード</span></div>
+      <div class="desktop-choice-row" role="group">
+        <button type="button" class="btn-ghost lang-btn" id="btnWinWindowed" onclick="setWindowMode('windowed')" data-i18n="settings.winWindowed">ウィンドウ</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnWinBorderless" onclick="setWindowMode('borderless')" data-i18n="settings.winBorderless">ボーダレス</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnWinFullscreen" onclick="setWindowMode('fullscreen')" data-i18n="settings.winFullscreen">フルスクリーン</button>
+      </div>
+      <div class="tune-head" style="margin-top:6px;"><span data-i18n="settings.uiScale">UIスケール</span></div>
+      <div class="desktop-choice-row" role="group">
+        <button type="button" class="btn-ghost lang-btn" id="btnScale90" onclick="setUiScale(90)">90%</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnScale100" onclick="setUiScale(100)">100%</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnScale110" onclick="setUiScale(110)">110%</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnScale125" onclick="setUiScale(125)">125%</button>
+      </div>
     </div>
     <div class="custom-entry-box">
       <div class="sec-lbl" style="color:var(--amber);border-left-color:var(--amber);" data-i18n="settings.secCustom">カスタムルール（実験・調整用）</div>

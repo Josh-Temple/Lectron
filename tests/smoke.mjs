@@ -1,3 +1,4 @@
+import { isDesktopEnv, mergeMetaUnion, mergeRecordsBest, normalizeUiScale, normalizeWindowMode } from '../src/platform/bridge.js';
 import { MAX_ASCENSION, ascensionEffects, clampAscension } from '../src/data/ascension.js';
 import { createSeededRng, getDailyConfig } from '../src/core/daily.js';
 import { QUANTUM_CORES, normalizeCoreId } from '../src/data/cores.js';
@@ -243,7 +244,7 @@ for (const [rel, code] of Object.entries(allSources)) {
 const layerOf = rel => {
   if (rel.startsWith('src/i18n/') || rel.startsWith('src/data/')) return 0;
   if (rel.startsWith('src/core/')) return 1;
-  if (rel.startsWith('src/render/') || rel.startsWith('src/audio/') || rel.startsWith('src/ui/')) return 2;
+  if (rel.startsWith('src/render/') || rel.startsWith('src/audio/') || rel.startsWith('src/ui/') || rel.startsWith('src/platform/')) return 2;
   if (rel === 'src/main.js') return 3;
   throw Error('Unknown layer: ' + rel);
 };
@@ -286,6 +287,31 @@ assert.ok(!emojiGuardRe.test(html), 'Unicode emoji found in index.html');
 for (const [rel, code] of Object.entries(allSources)) {
   assert.ok(!emojiGuardRe.test(code), `Unicode emoji found in ${rel}`);
 }
+
+// 9c. Phase 4C Platform Bridge & Tauri v2 scaffold checks
+assert.equal(isDesktopEnv({}), false);
+assert.equal(isDesktopEnv({ __TAURI_INTERNALS__: { invoke: () => {} } }), true);
+assert.equal(normalizeWindowMode('fullscreen'), 'fullscreen');
+assert.equal(normalizeWindowMode('invalid'), 'windowed');
+assert.equal(normalizeUiScale(112), 110);
+const mergedRec = mergeRecordsBest(
+  { tactical: { stage: 5, score: 100, chain: 12 }, overdrive: { stage: 3, score: 500, chain: 20 } },
+  { tactical: { stage: 8, score: 90, chain: 15 }, overdrive: { stage: 2, score: 1200, chain: 10 } }
+);
+assert.deepEqual(mergedRec.tactical, { stage: 8, score: 100, chain: 15 });
+assert.deepEqual(mergedRec.overdrive, { stage: 3, score: 1200, chain: 20 });
+const mergedMeta = mergeMetaUnion(
+  { unlockedCores: ['standard', 'mirror'], stats: { maxChain: 25 }, maxAscension: { tactical: 2, overdrive: 0 } },
+  { unlockedCores: ['standard', 'cryo'], stats: { maxChain: 40 }, maxAscension: { tactical: 1, overdrive: 3 } }
+);
+assert.ok(mergedMeta.unlockedCores.includes('mirror') && mergedMeta.unlockedCores.includes('cryo'));
+assert.equal(mergedMeta.stats.maxChain, 40);
+assert.deepEqual(mergedMeta.maxAscension, { tactical: 2, overdrive: 3 });
+const tauriConf = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+assert.equal(tauriConf.productName, 'Lectron');
+assert.equal(tauriConf.build.frontendDist, '../dist');
+assert.ok(fs.existsSync(path.join(root, 'src-tauri', 'Cargo.toml')));
+assert.ok(fs.existsSync(path.join(root, 'src-tauri', 'src', 'lib.rs')));
 
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

@@ -518,6 +518,13 @@ export default {
   'title.confirmOverwrite': '進行中のセーブデータがあります。新しく開始すると現在の進行状況が消去されます。よろしいですか？',
   'title.helpBtn': '遊び方',
   'title.settingsBtn': '設定',
+  'title.quitBtn': 'ゲームを終了',
+  'settings.secDisplay': '画面表示（デスクトップ版）',
+  'settings.windowMode': '画面モード',
+  'settings.winWindowed': 'ウィンドウ',
+  'settings.winBorderless': 'ボーダレス',
+  'settings.winFullscreen': 'フルスクリーン',
+  'settings.uiScale': 'UIスケール',
   'title.customBtn': 'カスタムルール',
   'result.titleBtn': 'タイトルへ戻る',
   // Phase 3B: Adaptive BGM & Gamepad
