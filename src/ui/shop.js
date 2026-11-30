@@ -1,3 +1,4 @@
+import { renderIcon } from './icons.js';
 import { ascensionEffects } from '../data/ascension.js';
 import { MAX_GOLD_PRICE, formatGold } from '../data/config.js';
 import { relicIcon, roleBadgeHtml } from '../data/relics.js';
@@ -75,13 +76,13 @@ export function createShop({
       const uName = t(`upg.${u.id}.name`);
       const uDesc = t(`upg.${u.id}.desc`);
       const deltaText = maxed ? t('upg.delta.max', { lv }) : formatUpgradeDelta(u.id, lv, tuning.probMult, t);
-      card.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;color:var(--cyan);">${u.icon}</div>
+      card.innerHTML = `<div class="card-icon" style="color:var(--cyan);">${renderIcon(u.icon, { size: 16 })}</div>
         <div class="card-info">
           <div class="card-title-row"><span class="card-name">${uName}</span>${roleBadgeHtml('upgrade', u, t)}</div>
           <div class="upg-delta">${deltaText}</div>
           <div class="card-desc">${uDesc}</div>
         </div>
-        <button class="btn-amber" data-upg-id="${u.id}" aria-label="${uName} ${maxed ? t('shop.maxAria') : formatGold(price) + ' GOLD'}" ${maxed || state.coins < price ? 'disabled' : ''}>${maxed ? t('shop.max') : formatGold(price) + '🪙'}</button>`;
+        <button class="btn-amber" data-upg-id="${u.id}" aria-label="${uName} ${maxed ? t('shop.maxAria') : formatGold(price) + ' GOLD'}" ${maxed || state.coins < price ? 'disabled' : ''}>${maxed ? t('shop.max') : formatGold(price) + 'G'}</button>`;
       card.querySelector('button').onclick = () => {
         if (!doc.getElementById('shopOverlay').classList.contains('open')) return;
         if (buyOverdriveUpgrade(game, u.id)) {
@@ -120,10 +121,10 @@ export function createShop({
       const price = shopPrice(game, o);
       const iconHtml = o.kind === 'relic'
         ? relicIcon(o.item.id)
-        : (o.kind === 'tool' ? o.item.icon : (o.kind === 'mutation' ? '✦' : '+3'));
+        : (o.kind === 'tool' ? renderIcon(o.item.icon, { size: 16 }) : (o.kind === 'mutation' ? renderIcon('mut_star', { size: 16 }) : '+3'));
       div.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;">${iconHtml}</div>
         <div class="card-info"><div class="card-title-row"><span class="card-name">${offerName(o)}</span>${roleBadgeHtml(o.kind, o.item, t)}</div><div class="card-desc">${offerDesc(o)}</div></div>
-        <button class="btn-amber" ${o.bought || state.coins < price ? 'disabled' : ''}>${o.bought ? t('shop.bought') : price + '🪙'}</button>`;
+        <button class="btn-amber" ${o.bought || state.coins < price ? 'disabled' : ''}>${o.bought ? t('shop.bought') : price + 'G'}</button>`;
       div.querySelector('button').onclick = () => {
         if (o.bought || state.coins < price) return;
         if (o.kind === 'tool' && curInv(game).tools.length >= 3) {

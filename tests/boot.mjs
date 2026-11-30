@@ -40,7 +40,7 @@ function launch({ search = '', saved = new Map(), blocked = false, reduced = fal
       click() { this.onclick?.({ detail: 0 }); },
       getContext() { return ctx; },
       getBoundingClientRect() { return { left: 0, top: 0, width: 340, height: 340 }; },
-      set innerHTML(v) { this._html = v; this.children = []; },
+      set innerHTML(v) { this._html = String(v); this.textContent = String(v).replace(/<[^>]+>/g, ''); this.children = []; },
       get innerHTML() { return this._html || ''; },
       clientWidth: 360, clientHeight: 450, offsetWidth: 1
     };
@@ -551,7 +551,7 @@ for (const [coins, interest] of [[4, 0], [5, 1], [24, 4], [25, 5], [60, 5]]) {
   run.t.onStageClear();
   run.t.onStageClear();
   assert.equal(run.t.state.coins, coins + 4 + interest);
-  assert.ok(run.el('cutin').textContent.includes(`利子 +${interest}🪙`));
+  assert.ok(run.el('cutin').textContent.includes(`利子 +${interest}G`));
 }
 const saving = overdrive(['saver_wallet', 'compound_interest', 'pulse_cashout']);
 saving.t.state.coins = 55;
@@ -808,7 +808,7 @@ const updatedShop = launch({ saved: storeRun.saved });
 assert.deepEqual(updatedShop.t.state.odEconomy, storeRun.t.state.odEconomy);
 assert.equal(updatedShop.t.upgradePrice('over_excite'), 9);
 assert.equal(updatedShop.t.state.rerollCost, 32);
-assert.match(updatedShop.el('upgradeItems').children[1].innerHTML, /9🪙/);
+assert.match(updatedShop.el('upgradeItems').children[1].innerHTML, /9G/);
 updatedShop.w.nextStageFromShop();
 updatedShop.t.openShop();
 assert.equal(updatedShop.t.state.rerollCost, 2);
@@ -1094,9 +1094,9 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   // 2. TACTICAL Freeze Boss: refreezes every 2 pulse-spending taps + HUD countdown preview (ja & en)
   const fBoss = scenario('boss');
   assert.equal(fBoss.t.state.freezeTurnCount, 0);
-  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ あと2手'));
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('あと2手'));
   fBoss.w.setLanguage('en');
-  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ Freeze in 2'));
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('Freeze in 2'));
   fBoss.w.setLanguage('ja');
   assert.ok(fBoss.el('tacBoardMeta').textContent.includes('2タップ終了ごと'));
 
@@ -1111,9 +1111,9 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   fBoss.t.finishTurn();
   assert.equal(fBoss.t.state.freezeTurnCount, 1);
   assert.equal(countFrozen(fBoss), f0, '1st tap on Freeze Boss must NOT refreeze');
-  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ 次で凍結'));
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('次で凍結'));
   fBoss.w.setLanguage('en');
-  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ Freezes Next'));
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('Freezes Next'));
   fBoss.w.setLanguage('ja');
 
   // Tap 2: refreezes 1 cell, countdown resets to "あと2手"
@@ -1121,7 +1121,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   fBoss.t.finishTurn();
   assert.equal(fBoss.t.state.freezeTurnCount, 2);
   assert.equal(countFrozen(fBoss), f0 + 1, '2nd tap on Freeze Boss MUST refreeze 1 cell');
-  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('❄ あと2手'));
+  assert.ok(fBoss.el('stageBadgeWrap').innerHTML.includes('あと2手'));
 
   // Tap 3: NO refreeze; Tap 4: refreezes 1 cell
   fBoss.t.state.spentPulseThisTurn = true;
@@ -1136,7 +1136,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   fBoss.t.saveRunState('stage');
   const fBossResumed = launch({ saved: fBoss.saved });
   assert.equal(fBossResumed.t.state.freezeTurnCount, 1);
-  assert.ok(fBossResumed.el('stageBadgeWrap').innerHTML.includes('❄ 次で凍結'));
+  assert.ok(fBossResumed.el('stageBadgeWrap').innerHTML.includes('次で凍結'));
 
   console.log('PASS: Hotfix OVERDRIVE 6x6->7x7 refill transition & end-to-end flow + TACTICAL Freeze Boss 2-tap cadence & HUD countdown');
 }

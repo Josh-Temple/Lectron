@@ -1,9 +1,9 @@
 import { t as defaultT } from '../i18n/index.js';
 
 export const OVERDRIVE_UPGRADES = [
-  { id: 'pre_charge', icon: '⚡', roleKey: 'role.ion', roleCls: 'role-ion', baseCost: 3, costRate: 1.45 },
-  { id: 'over_excite', icon: '✦', roleKey: 'role.pierce', roleCls: 'role-pierce', baseCost: 4, costRate: 1.50 },
-  { id: 'pulse_recycle', icon: '↻', roleKey: 'role.taps', roleCls: 'role-taps', baseCost: 5, costRate: 1.55 }
+  { id: 'pre_charge', icon: 'upg_charge', roleKey: 'role.ion', roleCls: 'role-ion', baseCost: 3, costRate: 1.45 },
+  { id: 'over_excite', icon: 'upg_excite', roleKey: 'role.pierce', roleCls: 'role-pierce', baseCost: 4, costRate: 1.50 },
+  { id: 'pulse_recycle', icon: 'upg_recycle', roleKey: 'role.taps', roleCls: 'role-taps', baseCost: 5, costRate: 1.55 }
 ];
 
 export const OVERDRIVE_UPGRADE_MAP = Object.fromEntries(OVERDRIVE_UPGRADES.map(u => [u.id, u]));

@@ -248,6 +248,10 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **エリア別配色テーマ（`AREA_THEMES` in `src/data/config.js`）＆軽量演出強化**：
   - `area = Math.floor((stage - 1) / 3)` に応じて5種の低彩度ダークテーマ（`quantum_lab` / `cryo_vault` / `plasma_core` / `void_rift` / `solar_singularity`）を巡回切替し、`body[data-theme]` とCSS変数（`--board-floor`, `--board-grid-line`, `--area-accent`）およびCanvas盤面描画へ反映する。
   - 段階的画面シェイク（`state.shake` 最大10pxクランプ）および20連鎖・Wave昇格・ボス撃破時の盤面エッジパルス（`state.edgePulse`：半透明二重 `strokeRect`、`shadowBlur` 不使用）を備え、`reducedMotion()` 有効時は完全停止する。
+- **脱絵文字カスタムSVGアイコン体系（`src/ui/icons.js`）＆ ローカル同梱フォント（`src/assets/fonts/`）**：
+  - OS依存のUnicode絵文字を全廃し、`RELIC_SVG` と同一の16×16幾何学・高コントラストSVGアイコン（`stroke="currentColor"`、`src/ui/icons.js`）へ統一する。`src/data/`・`src/core/` 層はDOM非依存を維持するため `iconId` 文字列のみを保持し、UI層で `renderIcon(id)` により描画する。
+  - `tests/smoke.mjs` にて `index.html` および `src/` 全体のUnicode絵文字残存を禁止する静的検査（`no-emoji`）を常時実行する。
+  - 外部CDN・外部ネットワーク依存ゼロを維持したまま、SIL OFL 1.1ライセンスの `Space Grotesk`（500/700）および `JetBrains Mono`（500/700）のWOFF2を `src/assets/fonts/` にローカル同梱し、見出し・計器UI・等幅数値（`tabular-nums`）へ適用する。
 - **超高スコア指数表記の統一（`formatScore`）**：
   - DOM非依存の純粋関数 `formatScore(n)`（`src/core/state.js`）で統一フォーマットを提供する。非有限値は `'0'`、`Math.abs(n) >= 1e9` は `n.toExponential(2).replace('e+', 'e')`（例：`1.00e9`, `2.96e28`）、`1e9` 未満は `Math.round(n).toLocaleString('en-US')`。
   - OVERDRIVEのHUDスコア・目標スコア・BESTツールチップ・リザルト画面・戦績コピー文・タイトル画面BEST表示すべてに適用する。

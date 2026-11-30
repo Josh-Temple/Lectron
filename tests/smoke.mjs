@@ -188,7 +188,7 @@ assert.equal(detectInitialLang('en-US'), 'en');
 assert.equal(detectInitialLang('zh-CN'), 'en');
 assert.equal(detectInitialLang(''), 'en');
 assert.equal(enI18n.t('missing.key.fallback'), 'missing.key.fallback');
-assert.equal(enI18n.t('shop.reroll', { cost: 4 }), '🎲 Reroll (4🪙)');
+assert.equal(enI18n.t('shop.reroll', { cost: 4 }), 'Reroll (4G)');
 
 // 5. Fisher-Yates shuffle & HTML/UI invariants
 const original = [1, 2, 3];
@@ -279,6 +279,13 @@ assert.ok(!html.includes('user-scalable=no'));
 assert.ok(html.includes('aria-live="polite"'));
 assert.equal((html.match(/<script(?:\s|>)/g) || []).length, 1);
 assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["']https?:/i.test(html));
+
+// 9b. Zero Unicode emoji guard across index.html and src/
+const emojiGuardRe = /\p{Extended_Pictographic}/u;
+assert.ok(!emojiGuardRe.test(html), 'Unicode emoji found in index.html');
+for (const [rel, code] of Object.entries(allSources)) {
+  assert.ok(!emojiGuardRe.test(code), `Unicode emoji found in ${rel}`);
+}
 
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
