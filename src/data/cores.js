@@ -1,49 +1,49 @@
 export const QUANTUM_CORES = [
   {
     id: 'standard',
-    icon: '⚛',
+    icon: 'core_standard',
     defaultUnlocked: true,
     progress: () => ({ current: 1, target: 1 })
   },
   {
     id: 'mirror',
-    icon: '🪞',
+    icon: 'core_mirror',
     defaultUnlocked: false,
     progress: meta => ({ current: Math.min(100, meta.stats.totalReflections || 0), target: 100 })
   },
   {
     id: 'cryo',
-    icon: '❄',
+    icon: 'core_cryo',
     defaultUnlocked: false,
     progress: meta => ({ current: meta.stats.freezeBossDefeated ? 1 : 0, target: 1 })
   },
   {
     id: 'broker',
-    icon: '🪙',
+    icon: 'core_broker',
     defaultUnlocked: false,
     progress: meta => ({ current: Math.min(60, meta.stats.maxGold || 0), target: 60 })
   },
   {
     id: 'ionizer',
-    icon: '⚡',
+    icon: 'core_ionizer',
     defaultUnlocked: false,
     progress: meta => ({ current: Math.min(30, meta.stats.maxChain || 0), target: 30 })
   },
   {
     id: 'modular',
-    icon: '🧩',
+    icon: 'core_modular',
     defaultUnlocked: false,
     progress: meta => ({ current: Math.min(6, meta.stats.maxRelicsInRun || 0), target: 6 })
   },
   {
     id: 'glass',
-    icon: '💎',
+    icon: 'core_glass',
     defaultUnlocked: false,
     progress: meta => ({ current: meta.stats.area3BossDefeated ? 1 : 0, target: 1 })
   },
   {
     id: 'chaos',
-    icon: '🌀',
+    icon: 'core_chaos',
     defaultUnlocked: false,
     progress: meta => {
       const others = (meta.unlockedCores || []).filter(id => id !== 'standard' && id !== 'chaos').length;

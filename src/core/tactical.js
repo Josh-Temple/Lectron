@@ -82,7 +82,7 @@ export function tacticalCard(game, id) {
   if (id === 'boss') {
     const boss = tacticalBoss(game);
     return {
-      icon: '⚠',
+      icon: 'route_boss',
       name: t(`tacBoss.${boss.id}.name`),
       rule: boss.traits.map(trait => t(`anomaly.${trait}.name`)).join(t('route.bossTraitsJoin')),
       reward: t('route.cardBossReward')
@@ -96,10 +96,10 @@ export function tacticalCard(game, id) {
       reward: t('route.cardAnomalyReward')
     };
   }
-  if (id === 'shop') return { icon: '◈', name: t('route.cardShopName'), rule: t('route.cardShopRule'), reward: t('route.cardShopReward') };
-  if (id === 'supply') return { icon: '⚡', name: t('route.cardSupplyName'), rule: t('route.cardSupplyRule'), reward: t('route.cardSupplyReward') };
-  if (id === 'lab') return { icon: '⚗', name: t('route.cardLabName'), rule: t('route.cardLabRule'), reward: t('route.cardLabReward') };
-  return { icon: '▦', name: t('route.cardNormalName'), rule: t('route.cardNormalRule'), reward: t('route.cardNormalReward') };
+  if (id === 'shop') return { icon: 'route_shop', name: t('route.cardShopName'), rule: t('route.cardShopRule'), reward: t('route.cardShopReward') };
+  if (id === 'supply') return { icon: 'route_supply', name: t('route.cardSupplyName'), rule: t('route.cardSupplyRule'), reward: t('route.cardSupplyReward') };
+  if (id === 'lab') return { icon: 'route_lab', name: t('route.cardLabName'), rule: t('route.cardLabRule'), reward: t('route.cardLabReward') };
+  return { icon: 'route_normal', name: t('route.cardNormalName'), rule: t('route.cardNormalRule'), reward: t('route.cardNormalReward') };
 }
 
 export function enterTacticalRoute(game, focus = true) {

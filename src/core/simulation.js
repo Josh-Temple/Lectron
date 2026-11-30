@@ -370,7 +370,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
       } else {
         state.coins++;
         game.hooks.pulseCoin();
-        addFloater(game, cx, cy - 10, '+1 🪙', '#ffb020', 13);
+        addFloater(game, cx, cy - 10, '+1G', '#ffb020', 13);
       }
     }
     if (state.chainCount === 3 && blessingRank(game, 'chain')) state.taps = Math.min(state.maxTaps, state.taps + 1);
@@ -384,7 +384,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
       base *= 2;
       state.coins++;
       game.hooks.pulseCoin();
-      addFloater(game, cx, cy - 16, '+1 🪙', '#ffb020', 13);
+      addFloater(game, cx, cy - 16, '+1G', '#ffb020', 13);
     }
     let mult = state.waveMult + reflections * 0.5;
     if (hasRelic(game, 'ion_mining') && ++state.miningProgress === 10) {
@@ -592,7 +592,7 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
     } else {
       game.hooks.audio('armorBlock', false);
       spawnParticles(game, cx, cy, '#b4c6e0', 6);
-      addFloater(game, cx, cy, '🛡', '#cbd5e1', 12);
+      addFloater(game, cx, cy, 'BLK', '#cbd5e1', 11);
       return true;
     }
   }
@@ -658,7 +658,7 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
         spawnRing(game, cx, cy, '#00e5ff', cellSz * 0.96);
         spawnParticles(game, cx, cy, '#e0fbff', 6);
       }
-      addFloater(game, cx, cy - 10, '+2⚡', '#7df3ff', 11);
+      addFloater(game, cx, cy - 10, '+2', '#7df3ff', 11);
     }
   }
   exciteCell(game, r, c, damage, directTap, reflections);

@@ -1,3 +1,31 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../assets/fonts/space-grotesk-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../assets/fonts/space-grotesk-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../assets/fonts/jetbrains-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../assets/fonts/jetbrains-mono-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --void: #07090e;
   --surface: #0e131e;
@@ -32,7 +60,7 @@ html, body {
   height: 100%;
   background: var(--void);
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: "Space Grotesk", "Hiragino Sans", "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
@@ -983,7 +1011,7 @@ textarea#jsonBox {
   border: 1px solid var(--hair-bright);
   padding: 6px;
   font-size: 10px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* Mini Help Modal (1-screen compact visual guide) */
@@ -1852,4 +1880,24 @@ body.reduce-motion .title-emblem {
   color: var(--amber);
   font-size: 12px;
   font-weight: 800;
+}
+
+/* ===== Unified Custom SVG Icons ===== */
+.ui-icon {
+  display: inline-block;
+  vertical-align: -0.16em;
+  flex-shrink: 0;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tool-btn, .core-chip, .codex-name, .codex-recent-row > span:first-child, .tac-board-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.title-logo, .mult-val, .coin-badge, #valScore, #valTarget, .mag-count {
+  font-family: "JetBrains Mono", "Space Grotesk", monospace;
 }

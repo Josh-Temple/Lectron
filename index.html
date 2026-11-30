@@ -19,12 +19,12 @@
       <button id="btnOvd" class="mode-btn" onclick="switchMode('overdrive')">OVERDRIVE</button>
     </div>
     <div class="top-actions">
-      <div class="coin-badge" id="coinBadge" data-i18n-title="top.coinsTitle" title="所持コイン">🪙 <span id="valCoins">4</span></div>
-      <button class="icon-btn" id="btnTitle" onclick="openTitleScreen()" data-i18n-title="top.titleLabel" data-i18n-aria="top.titleLabel" title="タイトルへ戻る" aria-label="タイトルへ戻る">⌂</button>
-      <button class="icon-btn" id="btnHelp" onclick="openHelp()" data-i18n-title="top.helpLabel" data-i18n-aria="top.helpLabel" title="遊び方ミニガイド" aria-label="遊び方ミニガイド">?</button>
-      <button class="icon-btn" id="btnTune" onclick="openTuning()" data-i18n-title="top.settingsLabel" data-i18n-aria="top.settingsLabel" title="設定" aria-label="設定">⚙</button>
-      <button class="icon-btn" id="btnMute" onclick="toggleMute()" data-i18n-title="top.muteLabel" data-i18n-aria="top.muteLabel" title="音声ミュート" aria-label="音声ミュート">🔊</button>
-      <button class="icon-btn" id="btnRestart" onclick="restartRun()" data-i18n-title="top.restartLabel" data-i18n-aria="top.restartLabel" title="最初からやり直す" aria-label="最初からやり直す">↻</button>
+      <div class="coin-badge" id="coinBadge" data-i18n-title="top.coinsTitle" title="所持コイン"><svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v6M6 8h4"/></svg> <span id="valCoins">4</span></div>
+      <button class="icon-btn" id="btnTitle" onclick="openTitleScreen()" data-i18n-title="top.titleLabel" data-i18n-aria="top.titleLabel" title="タイトルへ戻る" aria-label="タイトルへ戻る"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M2.5 8L8 3l5.5 5M4 7v6h8V7"/></svg></button>
+      <button class="icon-btn" id="btnHelp" onclick="openHelp()" data-i18n-title="top.helpLabel" data-i18n-aria="top.helpLabel" title="遊び方ミニガイド" aria-label="遊び方ミニガイド"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5.5 5.5a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2.9-1.2 1.8"/><path d="M8 12.2v.6"/></svg></button>
+      <button class="icon-btn" id="btnTune" onclick="openTuning()" data-i18n-title="top.settingsLabel" data-i18n-aria="top.settingsLabel" title="設定" aria-label="設定"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M12.4 3.6l-1.3 1.3M4.9 11.1l-1.3 1.3"/></svg></button>
+      <button class="icon-btn" id="btnMute" onclick="toggleMute()" data-i18n-title="top.muteLabel" data-i18n-aria="top.muteLabel" title="音声ミュート" aria-label="音声ミュート"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5V6z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M13 3.8a6 6 0 0 1 0 8.4"/></svg></button>
+      <button class="icon-btn" id="btnRestart" onclick="restartRun()" data-i18n-title="top.restartLabel" data-i18n-aria="top.restartLabel" title="最初からやり直す" aria-label="最初からやり直す"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5v2.8h-2.8"/></svg></button>
     </div>
   </div>
 
@@ -188,7 +188,7 @@
 
     <div class="title-daily-wrap">
       <button type="button" class="title-daily-btn" id="btnTitleDaily" onclick="startDailyRun()">
-        <span class="title-daily-head" id="titleDailyHead">📅 デイリーラン</span>
+        <span class="title-daily-head" id="titleDailyHead">デイリーラン</span>
         <span class="title-daily-sub" id="titleDailyMeta"></span>
       </button>
     </div>
@@ -198,7 +198,7 @@
       <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
         <div class="title-mode-head">
           <span class="title-mode-name">TACTICAL</span>
-          <span class="title-mode-arrow">▶</span>
+          <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
         </div>
         <div class="title-mode-desc" data-i18n="title.tacSummary">3枚カード選択と異常盤面・ボス攻略の戦術ローグライク</div>
         <div class="title-mode-best" id="titleBestTac"></div>
@@ -206,7 +206,7 @@
       <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
         <div class="title-mode-head">
           <span class="title-mode-name">OVERDRIVE</span>
-          <span class="title-mode-arrow">▶</span>
+          <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
         </div>
         <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離エンジンで爆発的連鎖を狙うハイロールモード</div>
         <div class="title-mode-best" id="titleBestOvd"></div>
@@ -219,7 +219,7 @@
         <button type="button" class="btn-ghost lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">English</button>
       </div>
       <div class="title-sub-actions">
-        <button type="button" class="btn-ghost" id="btnTitleCodex" onclick="openCodex()" data-i18n="title.codexBtn">📖 図鑑 / 統計</button>
+        <button type="button" class="btn-ghost" id="btnTitleCodex" onclick="openCodex()" data-i18n="title.codexBtn">図鑑 / 統計</button>
         <button type="button" class="btn-ghost" id="btnTitleHelp" onclick="openHelp()" data-i18n="title.helpBtn">遊び方</button>
         <button type="button" class="btn-ghost" id="btnTitleSettings" onclick="openTuning()" data-i18n="title.settingsBtn">設定</button>
         <button type="button" class="btn-amber" id="btnTitleCustom" onclick="openCustomRules()" data-i18n="title.customBtn">カスタムルール</button>
@@ -233,18 +233,18 @@
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="shopTitle">STAGE CLEAR</div>
-      <div class="coin-badge">🪙 <span id="shopCoins">0</span></div>
+      <div class="coin-badge"><svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v6M6 8h4"/></svg> <span id="shopCoins">0</span></div>
     </div>
     <div id="shopSummary" style="font-size:12px;color:var(--emerald);font-weight:700;line-height:1.45;"></div>
     <div class="mut-bar" id="shopMutBar" hidden></div>
     <div class="card-grid" id="shopItems"></div>
     <section id="shopUpgrades" class="upg-section" aria-labelledby="upgradeTitle" hidden>
-      <div class="sec-lbl" id="upgradeTitle" data-i18n="shop.upgradeTitle">⚡ 電離エンジン強化 · 装備枠不要（重複購入可）</div>
+      <div class="sec-lbl" id="upgradeTitle" data-i18n="shop.upgradeTitle">電離エンジン強化 · 装備枠不要（重複購入可）</div>
       <div class="card-grid" id="upgradeItems"></div>
     </section>
     <div class="shop-actions">
-      <button class="btn-ghost" id="btnReroll" onclick="rerollShop()">🎲 リロール (2🪙)</button>
-      <button class="btn-primary" id="shopExit" onclick="nextStageFromShop()">次のステージへ ▶</button>
+      <button class="btn-ghost" id="btnReroll" onclick="rerollShop()">リロール (2G)</button>
+      <button class="btn-primary" id="shopExit" onclick="nextStageFromShop()">次のステージへ</button>
     </div>
   </div>
 </div>
@@ -253,7 +253,7 @@
 <div class="overlay" id="tuneOverlay" role="dialog" aria-labelledby="tuneTitle">
   <div class="modal">
     <div class="modal-head">
-      <div class="modal-title" id="tuneTitle" data-i18n="settings.title">⚙ 設定</div>
+      <div class="modal-title" id="tuneTitle" data-i18n="settings.title">設定</div>
       <button class="btn-ghost" id="btnSettingsClose" onclick="closeModal('tuneOverlay')" data-i18n="settings.close">閉じる</button>
     </div>
     <div class="pref-box">
@@ -281,15 +281,15 @@
     <div class="custom-entry-box">
       <div class="sec-lbl" style="color:var(--amber);border-left-color:var(--amber);" data-i18n="settings.secCustom">カスタムルール（実験・調整用）</div>
       <div class="custom-entry-desc" data-i18n="settings.customDesc">難易度やスロット数を自由に調整できるサンドボックス。有効時は公式自己ベストに記録されません。</div>
-      <button class="btn-amber" id="btnOpenCustom" onclick="openCustomRules()" data-i18n="settings.openCustomBtn">🧪 カスタムルールを開く</button>
+      <button class="btn-amber" id="btnOpenCustom" onclick="openCustomRules()" data-i18n="settings.openCustomBtn">カスタムルールを開く</button>
     </div>
     <div id="debugBench" hidden class="dev-bench">
       <div class="sec-lbl" style="color:var(--amber);border-left-color:var(--amber);" data-i18n="dev.title">DEV BENCH（デバッグ専用 · 記録対象外）</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn-amber" onclick="debugUnlockAll()" data-i18n="dev.unlockAll">🔓 全レリック解放</button>
-        <button class="btn-amber" onclick="debugAddCoins()" data-i18n="dev.addCoins">🪙 +50</button>
-        <button class="btn-ghost" onclick="debugSkipStage()" data-i18n="dev.skipStage">⏭ 次面へ</button>
-        <button class="btn-ghost" onclick="regenCurrentStage()" data-i18n="dev.regenStage">🎲 再生成</button>
+        <button class="btn-amber" onclick="debugUnlockAll()" data-i18n="dev.unlockAll">全レリック解放</button>
+        <button class="btn-amber" onclick="debugAddCoins()" data-i18n="dev.addCoins">G +50</button>
+        <button class="btn-ghost" onclick="debugSkipStage()" data-i18n="dev.skipStage">次面へ</button>
+        <button class="btn-ghost" onclick="regenCurrentStage()" data-i18n="dev.regenStage">再生成</button>
       </div>
     </div>
   </div>
@@ -299,13 +299,13 @@
 <div class="overlay" id="customOverlay" role="dialog" aria-labelledby="customTitle">
   <div class="modal">
     <div class="modal-head">
-      <div class="modal-title" id="customTitle" style="color:var(--amber);" data-i18n="custom.title">🧪 カスタムルール（Sandbox）</div>
+      <div class="modal-title" id="customTitle" style="color:var(--amber);" data-i18n="custom.title">カスタムルール（Sandbox）</div>
       <div style="display:flex;gap:5px;">
-        <button class="btn-ghost" id="btnPeek" onclick="toggleTunePeek()" data-i18n="custom.peek">👁 透過Peek</button>
+        <button class="btn-ghost" id="btnPeek" onclick="toggleTunePeek()" data-i18n="custom.peek">透過Peek</button>
         <button class="btn-ghost" onclick="closeModal('customOverlay')" data-i18n="custom.close">閉じる</button>
       </div>
     </div>
-    <div class="custom-warn" data-i18n="custom.warning">⚠ カスタムルール有効時は公式自己ベスト（および将来の実績・ランキング）に記録されません。</div>
+    <div class="custom-warn" data-i18n="custom.warning">カスタムルール有効時は公式自己ベスト（および将来の実績・ランキング）に記録されません。</div>
     <div class="custom-status" id="customRunStatus"></div>
     <div class="tune-details-body" style="padding:0;">
       <div class="tune-row">
@@ -341,8 +341,8 @@
       </div>
       <textarea id="jsonBox" data-i18n-aria="custom.jsonAria" data-i18n-placeholder="custom.jsonPlaceholder" aria-label="カスタムルール設定JSON" placeholder="設定JSON"></textarea>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn-ghost" onclick="exportTuneJson()" data-i18n="custom.exportJson">📋 JSON更新</button>
-        <button class="btn-ghost" onclick="importTuneJson()" data-i18n="custom.importJson">📥 JSON適用</button>
+        <button class="btn-ghost" onclick="exportTuneJson()" data-i18n="custom.exportJson">JSON更新</button>
+        <button class="btn-ghost" onclick="importTuneJson()" data-i18n="custom.importJson">JSON適用</button>
         <button class="btn-ghost" onclick="resetCustomTuning()" data-i18n="custom.resetDefaults">公式デフォルトに戻す</button>
       </div>
     </div>
@@ -405,7 +405,7 @@
 <div class="overlay" id="codexOverlay" role="dialog" aria-labelledby="codexTitle">
   <div class="modal codex-modal">
     <div class="modal-head">
-      <div class="modal-title" id="codexTitle" data-i18n="codex.title">📖 QUANTUM CODEX · 図鑑＆統計</div>
+      <div class="modal-title" id="codexTitle" data-i18n="codex.title">QUANTUM CODEX · 図鑑＆統計</div>
       <button class="btn-ghost" id="btnCodexClose" onclick="closeModal('codexOverlay')" data-i18n="codex.close">閉じる</button>
     </div>
     <div class="codex-tabs" role="tablist">
@@ -421,11 +421,11 @@
 <!-- Run Victory Modal (Phase 4B) -->
 <div class="overlay" id="victoryOverlay" role="dialog" aria-labelledby="victoryTitle">
   <div class="modal" style="text-align:center;">
-    <div class="modal-title" id="victoryTitle" style="color:var(--emerald);" data-i18n="victory.title">🏆 RUN VICTORY!</div>
+    <div class="modal-title" id="victoryTitle" style="color:var(--emerald);" data-i18n="victory.title">RUN VICTORY!</div>
     <div id="victoryDesc" style="font-size:12.5px;color:var(--ink2);line-height:1.55;"></div>
     <div id="victoryAscNote" class="victory-asc-note" hidden></div>
     <div class="res-actions" style="margin-top:8px;">
-      <button class="btn-primary" id="btnVictoryFinish" onclick="finishVictoryRun()" data-i18n="victory.finishBtn">🏆 勝利で終了（戦績確定）</button>
+      <button class="btn-primary" id="btnVictoryFinish" onclick="finishVictoryRun()" data-i18n="victory.finishBtn">勝利で終了（戦績確定）</button>
       <button class="btn-amber" id="btnVictoryEndless" onclick="continueEndlessRun()" data-i18n="victory.endlessBtn">∞ エンドレスへ続行</button>
     </div>
   </div>
@@ -434,10 +434,10 @@
 <!-- Result Modal -->
 <div class="overlay" id="resultOverlay" role="dialog" aria-labelledby="resTitle">
   <div class="modal" style="text-align:center;">
-    <div class="modal-title" id="resTitle" style="color:var(--pink);">💥 RUN ENDED</div>
+    <div class="modal-title" id="resTitle" style="color:var(--pink);">RUN ENDED</div>
     <div id="resBody" style="font-size:13px;color:var(--ink2);line-height:1.6;"></div>
     <div class="res-actions">
-      <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()" data-i18n="result.copyBtn">📋 戦績をコピー</button>
+      <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()" data-i18n="result.copyBtn">戦績をコピー</button>
       <button class="btn-ghost" id="btnResultTitle" onclick="returnToTitleFromResult()" data-i18n="result.titleBtn">タイトルへ戻る</button>
       <button class="btn-primary" onclick="restartRun()" data-i18n="result.retryBtn">もう一度挑戦する</button>
     </div>

@@ -1,3 +1,4 @@
+import { renderIcon } from './icons.js';
 import { getAreaTheme } from '../data/config.js';
 import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
 import { relicIcon } from '../data/relics.js';
@@ -348,7 +349,7 @@ export function createHud({
       const btn = doc.createElement('button');
       const armedCls = state.activeTool === tid ? (tid === 'blast' ? ' armed-boom' : ' armed-swap') : '';
       btn.className = 'tool-btn' + armedCls;
-      btn.textContent = `${tool.icon} ${t(`tool.${tool.id}.name`)}`;
+      btn.innerHTML = `${renderIcon(tool.icon, { size: 13 })} <span>${t(`tool.${tool.id}.name`)}</span>`;
       btn.onclick = e => {
         if (state.busy) return;
         if (tid === 'mirror') {
@@ -449,7 +450,7 @@ export function createHud({
       button.type = 'button';
       button.className = 'route-card';
       button.disabled = disabled;
-      button.innerHTML = `<span aria-hidden="true" class="route-icon">${icon}</span>
+      button.innerHTML = `<span aria-hidden="true" class="route-icon">${renderIcon(icon, { size: 18 })}</span>
         <span class="route-copy"><strong>${name}</strong><span>${rule}</span></span>
         <span class="route-reward">${reward}</span>`;
       button.onclick = run;
@@ -461,20 +462,20 @@ export function createHud({
         action(icon, name, rule, reward, () => selectTacticalCard(game, id));
       }
     } else if (phase === 'supply') {
-      action('⚡', t('route.supplyHealName'), t('route.supplyHealRule'), t('route.supplyHealReward'), () => resolveTacticalEvent(game, 'heal'));
-      action('▥', t('route.supplyCapName'), t('route.supplyCapRule'), t('route.supplyCapReward'),
+      action('route_supply', t('route.supplyHealName'), t('route.supplyHealRule'), t('route.supplyHealReward'), () => resolveTacticalEvent(game, 'heal'));
+      action('route_supply_cap', t('route.supplyCapName'), t('route.supplyCapRule'), t('route.supplyCapReward'),
         () => resolveTacticalEvent(game, 'capacity'), game.state.maxTaps >= MAX_TACTICAL_TAPS);
     } else if (phase === 'lab') {
       const rare = labRareAvailable(game).length;
       const bench = labBenchRelic(game);
-      action('⚗', t('route.labRareName'), rare ? t('route.labRareRule') : t('route.labRareEmpty'),
+      action('route_lab', t('route.labRareName'), rare ? t('route.labRareRule') : t('route.labRareEmpty'),
         t('route.labRareReward'), () => resolveTacticalEvent(game, 'rare'), !rare || game.state.taps < 3);
-      action('◈', t('route.labSellName'), bench ? t('route.labSellRule', { name: t(`relic.${bench.id}.name`) }) : t('route.labSellEmpty'),
+      action('coin', t('route.labSellName'), bench ? t('route.labSellRule', { name: t(`relic.${bench.id}.name`) }) : t('route.labSellEmpty'),
         t('route.labSellReward'), () => resolveTacticalEvent(game, 'sell'), !bench);
-      action('↩', t('route.labLeaveName'), t('route.labLeaveRule'), '', () => resolveTacticalEvent(game, 'leave'));
+      action('back', t('route.labLeaveName'), t('route.labLeaveRule'), '', () => resolveTacticalEvent(game, 'leave'));
     } else if (phase === 'blessing') {
       for (const id of choices) {
-        action('✦', t(`blessing.${id}.name`), t(`blessing.${id}.rule`), t('route.blessingReward'), () => chooseTacticalBlessing(game, id));
+        action('blessing', t(`blessing.${id}.name`), t(`blessing.${id}.rule`), t('route.blessingReward'), () => chooseTacticalBlessing(game, id));
       }
     }
   }
@@ -504,8 +505,8 @@ export function createHud({
       const card = route ? tacticalCard(game, route.active) : null;
       const isFreezeBoss = isTacticalFreezeBoss(game);
       const rules = tacticalTraits(game).map(id => t(isFreezeBoss && id === 'freeze' ? 'anomaly.freezeBossRule' : `anomaly.${id}.rule`));
-      if (card) doc.getElementById('tacBoardMeta').textContent =
-        `${card.icon} ${card.name} · ${rules.length ? rules.join(' / ') : card.rule}`;
+      if (card) doc.getElementById('tacBoardMeta').innerHTML =
+        `${renderIcon(card.icon, { size: 13 })} <span>${card.name} · ${rules.length ? rules.join(' / ') : card.rule}</span>`;
       resizeCanvas();
     }
   }

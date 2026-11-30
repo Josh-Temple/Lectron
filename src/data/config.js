@@ -13,9 +13,9 @@ export const MUTATIONS = [
 ];
 
 export const TOOLS = [
-  { id: 'swap', icon: '⇄', cost: 3 },
-  { id: 'blast', icon: '✹', cost: 3 },
-  { id: 'mirror', icon: '◈', cost: 3 }
+  { id: 'swap', icon: 'tool_swap', cost: 3 },
+  { id: 'blast', icon: 'tool_blast', cost: 3 },
+  { id: 'mirror', icon: 'tool_mirror', cost: 3 }
 ];
 
 export const TUNING_SCHEMA = Object.freeze({

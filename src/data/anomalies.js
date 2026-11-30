@@ -1,10 +1,10 @@
 export const TACTICAL_ANOMALIES = {
-  freeze: { icon: '❄' },
-  armor: { icon: '⬢' },
-  mirror: { icon: '◇' },
-  cooling: { icon: '◈' },
-  gap: { icon: '✚' },
-  damping: { icon: '≋' }
+  freeze: { icon: 'anom_freeze' },
+  armor: { icon: 'anom_armor' },
+  mirror: { icon: 'anom_mirror' },
+  cooling: { icon: 'anom_cooling' },
+  gap: { icon: 'anom_gap' },
+  damping: { icon: 'anom_damping' }
 };
 
 export const TACTICAL_BOSSES = [
