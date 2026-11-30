@@ -1,3 +1,4 @@
+import { OVERDRIVE_STAGE_TRAIT_MAP } from '../data/anomalies.js';
 import { renderIcon } from './icons.js';
 import { getAreaTheme } from '../data/config.js';
 import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
