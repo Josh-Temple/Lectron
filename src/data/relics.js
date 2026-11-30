@@ -68,7 +68,36 @@ export const OVERDRIVE_RELICS = [
   { id: 'inertia_drive', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 25 },
   { id: 'refill_overdose', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'mythic', cost: 165 },
   { id: 'bankruptcy', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'epic', cost: 75 },
-  { id: 'glass_accelerator', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'mythic', cost: 185 }
+  { id: 'glass_accelerator', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'mythic', cost: 185 },
+  // Step 2: 28 New Board-Interference, Beam-Physics, Chain-Engine, Clutch & Economy Relics
+  { id: 'bumper_shatter', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'rare', cost: 20 },
+  { id: 'bumper_amp', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'common', cost: 6 },
+  { id: 'bumper_nova', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'mythic', cost: 155 },
+  { id: 'thermal_coil', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'common', cost: 7 },
+  { id: 'armor_converter', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'epic', cost: 62 },
+  { id: 'void_magnet', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'rare', cost: 22 },
+  { id: 'pierce_lens', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'mythic', cost: 165 },
+  { id: 'wall_prism', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'mythic', cost: 170 },
+  { id: 'orbital_shift', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 22 },
+  { id: 'perimeter_rail', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'epic', cost: 60 },
+  { id: 'short_boost', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'common', cost: 6 },
+  { id: 'edge_homing', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 20 },
+  { id: 'domino_tap', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'common', cost: 6 },
+  { id: 'chain_arc', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 22 },
+  { id: 'wave_shock', roleKey: 'role.surge', roleCls: 'role-surge', rarity: 'epic', cost: 58 },
+  { id: 'crit_contagion', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'epic', cost: 65 },
+  { id: 'twin_tap', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'mythic', cost: 160 },
+  { id: 'echo_finisher', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'epic', cost: 55 },
+  { id: 'clutch_spark', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'rare', cost: 20 },
+  { id: 'pulse_compress', roleKey: 'role.risk', roleCls: 'role-risk', rarity: 'rare', cost: 24 },
+  { id: 'overheat_core', roleKey: 'role.risk', roleCls: 'role-risk', rarity: 'epic', cost: 64 },
+  { id: 'final_spark', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'common', cost: 7 },
+  { id: 'refill_gamble', roleKey: 'role.taps', roleCls: 'role-taps', rarity: 'rare', cost: 22 },
+  { id: 'hazard_bounty', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'common', cost: 7 },
+  { id: 'tool_fab', roleKey: 'role.tool', roleCls: 'role-tool', rarity: 'rare', cost: 24 },
+  { id: 'mut_catalyst', roleKey: 'role.mut', roleCls: 'role-mut', rarity: 'epic', cost: 58 },
+  { id: 'quantum_wholesaler', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'rare', cost: 26 },
+  { id: 'reroll_charge', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'common', cost: 6 }
 ];
 
 export function roleBadgeHtml(kind, item, t = defaultT) {

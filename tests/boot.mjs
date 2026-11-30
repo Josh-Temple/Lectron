@@ -597,7 +597,7 @@ assert.equal(market.t.shopPrice(marketOffers.at(-1)), 4);
 const marketRestored = launch({ saved: market.saved });
 assert.deepEqual(marketRestored.t.getOffers().map(marketRestored.t.shopPrice), marketOffers.map(market.t.shopPrice));
 const ordinaryCatalog = overdrive().t;
-assert.equal(marketCatalog.length, 32);
+assert.equal(marketCatalog.length, 60);
 for (const item of marketCatalog) {
   const [min, max] = { common: [5, 8], rare: [18, 28], epic: [50, 75], mythic: [120, 200] }[item.rarity];
   assert.ok(item.cost >= min && item.cost <= max && item.roleKey);
@@ -781,7 +781,7 @@ const storeRun = overdrive(['wall_reflect', 'chain_ripple', 'overload_reactor', 
 storeRun.t.state.coins = 1000;
 storeRun.t.openShop();
 assert.equal(storeRun.el('upgradeItems').children.length, 3);
-assert.equal(storeRun.t.state.odEconomy.pool.length, 18);
+assert.equal(storeRun.t.state.odEconomy.pool.length, 24);
 const rankBefore = storeRun.t.state.inv.overdrive.equipped.length;
 const upgrade = (run, i) => run.el('upgradeItems').children[i].querySelector('button').click();
 upgrade(storeRun, 0); // pre_charge: 3
@@ -1416,4 +1416,60 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(ls.t.getGrid()[0][0].lv, 3, 'Reworked last_stand doubles beam excitation damage at <=1 tap');
 
   console.log('PASS: Step 1 Balance Rework (normal freeze 2-tap cadence, 3 infinite upgrades, score-free reworked relics)');
+}
+
+
+// Step 2: 28 New OVERDRIVE Relics (60 total, 24 pool) — Bumper Destruction, Physics, Chain & Shop
+{
+  // 1. Bumper Shatter & Bumper Nova destroy bumpers and spawn beams
+  const nova = overdrive(['bumper_nova', 'hazard_bounty'], () => 0);
+  nova.t.createEmptyBoard(6);
+  nova.t.getBumpers()[2][3] = '/';
+  nova.t.spawnDroplet(2, 2, 1, 0);
+  const coinsBefore = nova.t.state.coins;
+  for (let i = 0; i < 12; i++) nova.t.stepChain(0.016, 0.016);
+  assert.equal(nova.t.getBumpers()[2][3], null, 'bumper_nova shatters bumper on hit');
+  assert.ok(nova.t.getDroplets().length >= 8, 'bumper_nova fires 8-way piercing burst');
+  assert.equal(nova.t.state.coins, coinsBefore + 1, 'hazard_bounty awards +1G on bumper break');
+
+  // 2. Thermal Coil chains ice thawing in same row/col
+  const coil = overdrive(['thermal_coil']);
+  coil.t.createEmptyBoard(6);
+  coil.t.getGrid()[1][1] = coil.t.makeDrop(1, 4, { frozen: true });
+  coil.t.getGrid()[1][4] = coil.t.makeDrop(1, 4, { frozen: true });
+  coil.t.hitCell(1, 1, 1, 0, false, false, 0, 0, { bridge: 0 });
+  assert.equal(coil.t.getGrid()[1][1].frozen, false);
+  assert.equal(coil.t.getGrid()[1][4].frozen, false, 'thermal_coil thaws another frozen cell in same row');
+
+  // 3. Quantum Wholesaler expands shop relic offers from 3 -> 4
+  const ws = overdrive(['quantum_wholesaler']);
+  ws.t.openShop();
+  const relicOffers = ws.t.getOffers().filter(o => o.kind === 'relic');
+  assert.equal(relicOffers.length, 4, 'quantum_wholesaler provides 4 shop relic offers');
+
+  // 4. Clutch Spark forces 1 burst when a tap causes 0 ionizations
+  const clutch = overdrive(['clutch_spark']);
+  clutch.t.createEmptyBoard(6);
+  clutch.t.getGrid()[2][2] = clutch.t.makeDrop(2, 4);
+  clutch.t.state.chainCount = 0;
+  clutch.t.finishTurn();
+  assert.equal(clutch.t.state.clutchSparkUsed, true, 'clutch_spark triggers on 0-chain turn');
+  assert.equal(clutch.t.getGrid()[2][2], null, 'clutch_spark forces burst on closest cell');
+
+  // 5. Domino Tap excites 4 orthogonal neighbors on direct tap burst
+  const dom = overdrive(['domino_tap']);
+  dom.t.createEmptyBoard(6);
+  dom.t.getGrid()[2][2] = dom.t.makeDrop(3, 4);
+  dom.t.getGrid()[2][3] = dom.t.makeDrop(1, 5);
+  dom.t.burstCell(2, 2, true);
+  assert.equal(dom.t.getGrid()[2][3].lv, 2, 'domino_tap excites orthogonal neighbor +1');
+
+  // 6. Pulse Compress reduces starting taps by 1 and primes 5 critical cells
+  const pc = overdrive(['pulse_compress']);
+  pc.t.startStage(false);
+  assert.equal(pc.t.state.taps, 4, 'pulse_compress reduces starting taps 5 -> 4');
+  const pcCrits = pc.t.getGrid().flat().filter(d => d && d.lv >= d.burstLv - 1).length;
+  assert.ok(pcCrits >= 5, `pulse_compress primes >=5 critical cells (got ${pcCrits})`);
+
+  console.log('PASS: Step 2 28 New OVERDRIVE Relics (60 total, 24 pool, bumper_nova/thermal_coil/wholesaler/clutch/domino/pulse_compress)');
 }
