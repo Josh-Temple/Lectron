@@ -187,7 +187,7 @@ export function startStage(game, newRun = false, opts = {}) {
     for (let r = 0; r < state.gridSize; r++) {
       for (let c = 0; c < state.gridSize; c++) {
         const d = game.grid[r]?.[c];
-        if (d && d.level < d.burstLv - 1) cands.push(d);
+        if (d && d.lv < d.burstLv - 1) cands.push(d);
       }
     }
     for (let i = 0; i < 2 && cands.length; i++) {
@@ -211,6 +211,7 @@ export function startStage(game, newRun = false, opts = {}) {
 
 export function beamRange(game) {
   if (game.mode !== 'overdrive') return Infinity;
+  if (hasRelic(game, 'last_stand') && game.state.taps <= 1) return Infinity;
   const { short, range } = overdriveHazards(game.state.burstLv, game.state.wave);
   return short && game.rng() < short ? range * game.boardPx / game.state.gridSize : Infinity;
 }
@@ -345,23 +346,14 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
     state.runScore += tacPts;
     game.hooks.audio('pop', state.chainCount, directTap, false);
   } else {
-    const bankrupt = state.coins === 0 && hasRelic(game, 'bankruptcy');
-    let base = 10 + state.snowballBonus + (drop.bonusBase || 0);
+    let base = 10;
     if (drop.type === 'golden') {
       base *= 2;
       state.coins++;
       game.hooks.pulseCoin();
       addFloater(game, cx, cy - 16, '+1 🪙', '#ffb020', 13);
     }
-    const economy = state.odEconomy;
-    const compression = economy.compression ? Math.floor(economy.spent / 20) * 0.5 : 0;
-    let mult = (state.waveMult + reflections * 0.5) * state.reactorMult * (1 + compression);
-    if (bankrupt) mult *= 4;
-    if (hasRelic(game, 'glass_accelerator')) mult *= 3;
-    if (hasRelic(game, 'golden_excitation')) {
-      mult *= 1.5 ** Math.floor(state.coins / 10);
-      if (state.coins >= 10) game.hooks.relicProc('golden_excitation');
-    }
+    let mult = state.waveMult + reflections * 0.5;
     if (hasRelic(game, 'ion_mining') && ++state.miningProgress === 10) {
       state.miningProgress = 0;
       awardGold(game, 'ion_mining', 1);
@@ -370,16 +362,6 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
       mult *= 10;
       crit = true;
       awardGold(game, 'quantum_gambler', 1);
-    }
-    if (hasRelic(game, 'last_stand') && state.taps <= 1) {
-      mult *= 2.5;
-      game.hooks.relicProc('last_stand');
-    }
-    if (hasRelic(game, 'crit_pop') && game.rng() < prob(game, 0.20)) {
-      mult *= 4.0;
-      crit = true;
-      game.hooks.relicProc('crit_pop');
-      triggerHitstop(game, 26);
     }
     const pts = Math.min(1e300, Math.round((base + state.chainCount * 2) * mult));
     state.score = Math.min(1e300, state.score + pts);
@@ -560,10 +542,7 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
     if (directTap || !blessingRank(game, 'ice')) return true;
   }
 
-  if (bounced && game.mode === 'overdrive' && hasRelic(game, 'bounce_charge')) {
-    drop.bonusBase = (drop.bonusBase || 0) + 25;
-    game.hooks.relicProc('bounce_charge');
-  }
+
 
   if (grid[r][c] !== drop) return true;
   if (drop.type === 'prism') {
@@ -572,8 +551,10 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
   }
 
   const cooledBonus = directTap && drop.cooled === true && tacticalTraits(game).includes('cooling');
+  const lastStandMult = game.mode === 'overdrive' && hasRelic(game, 'last_stand') && state.taps <= 1 ? 2 : 1;
+  if (beam && lastStandMult > 1) game.hooks.relicProc('last_stand');
   let damage = beam
-    ? (1 + reflections + beam.bridge) * (hasRelic(game, 'glass_accelerator') ? 2 : 1)
+    ? (1 + reflections + beam.bridge) * (hasRelic(game, 'glass_accelerator') ? 2 : 1) * lastStandMult
     : 1 + reflections + pulseBoost + Number(cooledBonus);
   if (game.mode === 'overdrive') {
     const oeLv = state.inv.overdrive.upgrades.over_excite || 0;
@@ -625,10 +606,16 @@ export function onBeamReflection(game) {
 }
 
 export function splitOnHit(game, r, c, beam) {
-  if (game.mode !== 'overdrive' || !hasRelic(game, 'electron_split') || game.state.beamSplits >= 8 ||
-      game.droplets.length > 78 || beam.rangeLeft <= 0 || game.rng() >= prob(game, 0.15)) return;
+  if (game.mode !== 'overdrive' || game.state.beamSplits >= 8 ||
+      game.droplets.length > 78 || beam.rangeLeft <= 0) return;
+  const hasSplit = hasRelic(game, 'electron_split');
+  const bankruptSplit = game.state.coins === 0 && hasRelic(game, 'bankruptcy');
+  if (!hasSplit && !bankruptSplit) return;
+  const chance = (hasSplit ? 0.15 : 0) + (bankruptSplit ? 0.20 : 0);
+  if (game.rng() >= prob(game, chance)) return;
   game.state.beamSplits++;
-  game.hooks.relicProc('electron_split');
+  if (hasSplit) game.hooks.relicProc('electron_split');
+  if (bankruptSplit) game.hooks.relicProc('bankruptcy');
   for (const side of [-1, 1]) {
     spawnDroplet(game, r, c, beam.vx - side * beam.vy, beam.vy + side * beam.vx, { color: '#ffd7a3' });
     const child = game.droplets.at(-1);
@@ -668,10 +655,7 @@ export function triggerEscalationRefill(game) {
     state.waveMult = previousMult + (state.waveMult - previousNormal) * 1.5;
     game.hooks.relicProc('extreme_inflation');
   }
-  if (hasRelic(game, 'overload_reactor') && state.refillsThisTap <= MAX_REACTOR_PROCS_PER_TURN) {
-    state.reactorMult = Math.min(1e300, state.reactorMult * 1.25);
-    game.hooks.relicProc('overload_reactor');
-  }
+  const reactorTriggered = hasRelic(game, 'overload_reactor') && state.refillsThisTap <= MAX_REACTOR_PROCS_PER_TURN;
   if (state.wave === 3 && hasRelic(game, 'wave_dividend')) {
     awardGold(game, 'wave_dividend', 3);
   }
@@ -694,8 +678,39 @@ export function triggerEscalationRefill(game) {
   populateGrid(game, true);
   for (const beam of game.droplets) beam.lastCell = '';
   if (game.mode === 'overdrive') {
-    const surgeLv = state.inv.overdrive.upgrades.refill_surge || 0;
-    if (surgeLv > 0) fireRefillSurge(game, calcUpgradeStats('refill_surge', surgeLv).pulses);
+    if (hasRelic(game, 'golden_excitation') && state.coins >= 25) {
+      const count = Math.min(6, Math.floor(state.coins / 25));
+      const cands = [];
+      for (let r = 0; r < state.gridSize; r++) {
+        for (let c = 0; c < state.gridSize; c++) {
+          const d = game.grid[r]?.[c];
+          if (d && d.type !== 'prism') cands.push(d);
+        }
+      }
+      for (let i = 0; i < count && cands.length; i++) {
+        const d = cands.splice(Math.floor(game.rng() * cands.length), 1)[0];
+        d.type = 'golden';
+        d.lv = Math.max(d.lv, d.burstLv - 1);
+      }
+      game.hooks.relicProc('golden_excitation');
+    }
+    if (reactorTriggered) {
+      let critTarget = null;
+      for (let r = 0; r < state.gridSize; r++) {
+        for (let c = 0; c < state.gridSize; c++) {
+          const d = game.grid[r]?.[c];
+          if (d && d.lv < d.burstLv - 1) d.lv++;
+          if (d && d.lv >= d.burstLv - 1 && !critTarget) critTarget = { r, c };
+        }
+      }
+      if (critTarget) {
+        spawnDroplet(game, critTarget.r, critTarget.c, 1, 0);
+        spawnDroplet(game, critTarget.r, critTarget.c, -1, 0);
+        spawnDroplet(game, critTarget.r, critTarget.c, 0, 1);
+        spawnDroplet(game, critTarget.r, critTarget.c, 0, -1);
+      }
+      game.hooks.relicProc('overload_reactor');
+    }
   }
   game.hooks.updateUI();
 }
@@ -707,11 +722,7 @@ export function finishTurn(game) {
   state.mirrorShieldActive = false;
 
   if (game.mode === 'overdrive') {
-    if (hasRelic(game, 'snowball') && state.chainCount >= 15) {
-      state.snowballBonus += 3;
-      game.hooks.relicProc('snowball');
-      game.hooks.cutin(game.hooks.t('cutin.snowball'), '#00e5ff', 900);
-    }
+
     state.inertiaBoost = hasRelic(game, 'inertia_drive') ? state.wave >= 5 ? 2 : state.wave >= 3 ? 1 : 0 : 0;
     if (state.score >= state.targetScore) { onStageClear(game); return; }
     if (state.taps <= 0) { game.hooks.onGameOver(); return; }

@@ -66,7 +66,7 @@ export function calcOverdriveTarget(stage, curve = TUNING_SCHEMA.odCurve[0]) {
   const mid = Math.max(0, stage - 9);
   const late = Math.max(0, stage - 22);
   const base = 420 * Math.pow(curve, area) * Math.pow(Math.max(1, 2.7 / curve), Math.max(0, area - 2)) *
-    Math.exp(0.007 * mid ** 2 + 0.004 * late ** 2);
+    Math.exp(0.0055 * mid ** 2 + 0.003 * late ** 2);
   const subMult = sub === 0 ? 1.0 : sub === 1 ? 1.7 : 2.6;
   return Math.min(1e300, Math.round((base * subMult) / 10) * 10);
 }

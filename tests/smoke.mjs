@@ -135,15 +135,15 @@ for (const curve of [2, 4.5, 8]) {
 for (const curve of [2, 4.5, 8]) {
   const areaGrowth = (stage) => calcOverdriveTarget(stage + 3, curve) / calcOverdriveTarget(stage, curve);
   assert.ok(areaGrowth(18) > areaGrowth(9));
-  assert.ok(areaGrowth(39) > areaGrowth(18) * 3);
+  assert.ok(areaGrowth(39) > areaGrowth(18) * 2);
   assert.ok(Number.isFinite(calcOverdriveTarget(100, curve)));
   assert.equal(calcOverdriveTarget(999, curve), 1e300);
 }
 
 // 3. OVERDRIVE infinite upgrade formulas, caps & Lv.0-50 boundary safety
 assert.equal(OVERDRIVE_UPGRADE_MAX_LV, 99);
-assert.deepEqual(defaultUpgrades(), { pre_charge: 0, over_excite: 0, resonance_arc: 0, refill_surge: 0, pulse_recycle: 0 });
-assert.deepEqual(OVERDRIVE_UPGRADES.map(u => u.id), ['pre_charge', 'over_excite', 'resonance_arc', 'refill_surge', 'pulse_recycle']);
+assert.deepEqual(defaultUpgrades(), { pre_charge: 0, over_excite: 0, pulse_recycle: 0 });
+assert.deepEqual(OVERDRIVE_UPGRADES.map(u => u.id), ['pre_charge', 'over_excite', 'pulse_recycle']);
 const enI18n = createI18n('en');
 for (const u of OVERDRIVE_UPGRADES) {
   let prevCost = 0;

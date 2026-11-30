@@ -51,6 +51,10 @@ export function initializeOverdrivePool(game, visible = []) {
       count++;
     }
   }
+  for (const relic of shuffle(OVERDRIVE_RELICS.filter(r => !selected.has(r.id)), game.rng)) {
+    if (selected.size >= OVERDRIVE_POOL_LIMIT) break;
+    selected.add(relic.id);
+  }
   economy.pool = [...selected].slice(0, OVERDRIVE_POOL_LIMIT);
 }
 

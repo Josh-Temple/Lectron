@@ -3,8 +3,6 @@ import { t as defaultT } from '../i18n/index.js';
 export const OVERDRIVE_UPGRADES = [
   { id: 'pre_charge', icon: '⚡', roleKey: 'role.ion', roleCls: 'role-ion', baseCost: 3, costRate: 1.45 },
   { id: 'over_excite', icon: '✦', roleKey: 'role.pierce', roleCls: 'role-pierce', baseCost: 4, costRate: 1.50 },
-  { id: 'resonance_arc', icon: '↯', roleKey: 'role.chain', roleCls: 'role-chain', baseCost: 4, costRate: 1.50 },
-  { id: 'refill_surge', icon: '✴', roleKey: 'role.surge', roleCls: 'role-surge', baseCost: 4, costRate: 1.48 },
   { id: 'pulse_recycle', icon: '↻', roleKey: 'role.taps', roleCls: 'role-taps', baseCost: 5, costRate: 1.55 }
 ];
 
@@ -12,7 +10,7 @@ export const OVERDRIVE_UPGRADE_MAP = Object.fromEntries(OVERDRIVE_UPGRADES.map(u
 export const OVERDRIVE_UPGRADE_MAX_LV = 99;
 
 export function defaultUpgrades() {
-  return { pre_charge: 0, over_excite: 0, resonance_arc: 0, refill_surge: 0, pulse_recycle: 0 };
+  return { pre_charge: 0, over_excite: 0, pulse_recycle: 0 };
 }
 
 export function calcUpgradeCost(id, lv) {
