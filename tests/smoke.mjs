@@ -1,3 +1,4 @@
+import { ACHIEVEMENT_IDS, DEMO_LIMITS, STEAM_ACHIEVEMENTS, evaluateSteamAchievements, isCoreAllowedInBuild, isDemoCapReached } from '../src/data/achievements.js';
 import { isDesktopEnv, mergeMetaUnion, mergeRecordsBest, normalizeUiScale, normalizeWindowMode } from '../src/platform/bridge.js';
 import { MAX_ASCENSION, ascensionEffects, clampAscension } from '../src/data/ascension.js';
 import { createSeededRng, getDailyConfig } from '../src/core/daily.js';
@@ -312,6 +313,29 @@ assert.equal(tauriConf.productName, 'Lectron');
 assert.equal(tauriConf.build.frontendDist, '../dist');
 assert.ok(fs.existsSync(path.join(root, 'src-tauri', 'Cargo.toml')));
 assert.ok(fs.existsSync(path.join(root, 'src-tauri', 'src', 'lib.rs')));
+
+// 9d. Phase 4C Part 2 Steamworks 24 achievements, Demo build gate & Rust steam feature checks
+assert.equal(STEAM_ACHIEVEMENTS.length, 24);
+assert.equal(new Set(ACHIEVEMENT_IDS).size, 24);
+const unlockedSample = evaluateSteamAchievements({
+  mode: 'overdrive',
+  state: { victoryAchieved: true, maxChainRun: 35, wave: 6, runScore: 2e9 },
+  records: { overdrive: { score: 2e9 } },
+  meta: { unlockedCores: ['standard', 'mirror'], unlockedAchievements: [], maxAscension: { tactical: 0, overdrive: 1 }, stats: { totalIonizations: 10000 } }
+});
+for (const expected of ['ACH_WIN_OVERDRIVE', 'ACH_ASC_1', 'ACH_CORE_MIRROR', 'ACH_CHAIN_30', 'ACH_WAVE_5', 'ACH_SCORE_1E9', 'ACH_IONIZE_10000']) {
+  assert.ok(unlockedSample.includes(expected), `Expected achievement ${expected}`);
+}
+assert.equal(isCoreAllowedInBuild('standard', 'demo'), true);
+assert.equal(isCoreAllowedInBuild('mirror', 'demo'), true);
+assert.equal(isCoreAllowedInBuild('chaos', 'demo'), false);
+assert.equal(isCoreAllowedInBuild('chaos', 'full'), true);
+assert.equal(isDemoCapReached({ mode: 'tactical', area: 3, buildTarget: 'demo' }), true);
+assert.equal(isDemoCapReached({ mode: 'overdrive', stage: 7, buildTarget: 'demo' }), true);
+assert.equal(isDemoCapReached({ mode: 'overdrive', stage: 7, buildTarget: 'full' }), false);
+const rustLib = fs.readFileSync(path.join(root, 'src-tauri', 'src', 'lib.rs'), 'utf8');
+assert.ok(rustLib.includes('#[cfg(feature = "steam")]'), 'Rust steamworks feature gate missing');
+assert.ok(rustLib.includes('open_store_page'), 'Rust open_store_page IPC missing');
 
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

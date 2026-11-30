@@ -1509,3 +1509,23 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(ipcCalls.some(c => c.cmd === 'save_save_bundle' && typeof c.args.payload === 'string'));
   console.log('PASS: Phase 4C Platform Bridge (web/desktop detection, UI scale, window mode, quitApp, and save.json IPC)');
 }
+
+// --- Phase 4C Part 2: Steam Achievements Hook, SVG Gamepad Glyphs & Demo Gate ---
+{
+  const unlocked = [];
+  const run = launch();
+  run.t.game.hooks.onAchievementUnlocked = id => unlocked.push(id);
+  run.t.game.meta.stats.maxChain = 35;
+  run.t.game.meta.unlockedCores.push('mirror');
+  const { syncAchievements } = await import('../src/core/meta.js');
+  syncAchievements(run.t.game);
+  assert.ok(unlocked.includes('ACH_CHAIN_30'));
+  assert.ok(unlocked.includes('ACH_CORE_MIRROR'));
+  assert.ok(run.t.game.meta.unlockedAchievements.includes('ACH_CHAIN_30'));
+
+  // Verify Steam Deck SVG button glyph rendering in #gamepadHint
+  run.t.gamepad.setInputMode('gamepad');
+  const hintHtml = run.el('gamepadHint').innerHTML;
+  assert.ok(hintHtml.includes('<svg class="pad-glyph"'), 'Gamepad hint should render SVG glyphs');
+  console.log('PASS: Phase 4C Part 2 (24 Steam achievements hook, Steam Deck SVG gamepad glyphs, and Demo gate)');
+}

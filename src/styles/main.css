@@ -1911,3 +1911,10 @@ body:not([data-platform="desktop"]) .desktop-only {
   flex-wrap: wrap;
   gap: 5px;
 }
+
+/* ===== Phase 4C Part 2: Steam Deck SVG Gamepad Glyphs ===== */
+.pad-glyph {
+  display: inline-block;
+  vertical-align: -4px;
+  margin: 0 2px;
+}

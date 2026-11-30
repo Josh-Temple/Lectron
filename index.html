@@ -449,6 +449,18 @@
 </div>
 
 <!-- Result Modal -->
+<!-- Next Fest Demo Completion Modal -->
+<div class="overlay" id="demoEndOverlay" role="dialog" aria-labelledby="demoEndTitle">
+  <div class="modal" style="text-align:center;">
+    <div class="modal-title" id="demoEndTitle" style="color:var(--cyan);" data-i18n="demo.endTitle">DEMO COMPLETE</div>
+    <p id="demoEndDesc" style="font-size:12.5px;color:var(--ink2);line-height:1.5;margin:6px 0 12px;" data-i18n="demo.endDesc">体験版の到達上限に達しました。製品版では全60種レリック・8コア・アセンションLv.10・デイリーランが解放されます。</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn-primary" id="btnDemoWishlist" onclick="openDemoWishlist()" data-i18n="demo.wishlistBtn">Steamでウィッシュリストに追加</button>
+      <button class="btn-ghost" onclick="closeModal('demoEndOverlay');openTitleScreen();" data-i18n="result.titleBtn">タイトルへ戻る</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="resultOverlay" role="dialog" aria-labelledby="resTitle">
   <div class="modal" style="text-align:center;">
     <div class="modal-title" id="resTitle" style="color:var(--pink);">RUN ENDED</div>
