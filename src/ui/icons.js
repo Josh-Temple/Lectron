@@ -67,3 +67,16 @@ export function renderIcon(id, { size = 14, cls = '', ariaLabel = '' } = {}) {
   const classAttr = cls ? `ui-icon ${cls}` : 'ui-icon';
   return `<svg class="${classAttr}" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter"${aria}>${body}</svg>`;
 }
+
+export function renderGamepadGlyph(label) {
+  const clean = String(label || '').trim();
+  const isFace = ['A', 'B', 'X', 'Y'].includes(clean);
+  const w = isFace ? 18 : Math.max(24, clean.length * 7 + 10);
+  const rx = isFace ? 9 : 3;
+  const accent = clean === 'A' ? '#00e58b' : clean === 'B' ? '#ff2e7e' : clean === 'X' ? '#00e5ff' : clean === 'Y' ? '#ffb020' : 'currentColor';
+  return `<svg class="pad-glyph" width="${w}" height="18" viewBox="0 0 ${w} 18" aria-hidden="true"><rect x="1" y="1" width="${w - 2}" height="16" rx="${rx}" fill="rgba(14,19,30,0.9)" stroke="${accent}" stroke-width="1.5"/><text x="${w / 2}" y="12.5" text-anchor="middle" fill="${accent}" font-size="9.5" font-weight="700" font-family="JetBrains Mono, monospace">${clean}</text></svg>`;
+}
+
+export function renderGamepadHintHtml(rawText) {
+  return String(rawText || '').replace(/\[([^\]]+)\]/g, (_, token) => renderGamepadGlyph(token));
+}

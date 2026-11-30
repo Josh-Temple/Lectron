@@ -510,11 +510,16 @@ export function bootApp(win = globalThis.window, opts = {}) {
     return platform.quitApp();
   }
 
+  function openDemoWishlist() {
+    return platform.openStorePage();
+  }
+
   Object.assign(win, {
     switchMode,
     setWindowMode,
     setUiScale,
     quitDesktopApp,
+    openDemoWishlist,
     restartRun,
     openTitleScreen,
     continueFromTitle,

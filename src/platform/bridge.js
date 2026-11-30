@@ -60,6 +60,7 @@ export function mergeMetaUnion(localMeta, remoteMeta) {
   const a = localMeta && typeof localMeta === 'object' ? localMeta : {};
   const b = remoteMeta && typeof remoteMeta === 'object' ? remoteMeta : {};
   const unlockedCores = [...new Set(['standard', ...(a.unlockedCores || []), ...(b.unlockedCores || [])])];
+  const unlockedAchievements = [...new Set([...(a.unlockedAchievements || []), ...(b.unlockedAchievements || [])])];
   const seenAnomalies = [...new Set([...(a.seenAnomalies || []), ...(b.seenAnomalies || [])])];
   const seenBosses = [...new Set([...(a.seenBosses || []), ...(b.seenBosses || [])])];
 
@@ -86,7 +87,10 @@ export function mergeMetaUnion(localMeta, remoteMeta) {
     maxRelicsInRun: Math.max(Number(sa.maxRelicsInRun) || 0, Number(sb.maxRelicsInRun) || 0),
     freezeBossDefeated: Boolean(sa.freezeBossDefeated || sb.freezeBossDefeated),
     area3BossDefeated: Boolean(sa.area3BossDefeated || sb.area3BossDefeated),
-    totalRuns: Math.max(Number(sa.totalRuns) || 0, Number(sb.totalRuns) || 0)
+    totalRuns: Math.max(Number(sa.totalRuns) || 0, Number(sb.totalRuns) || 0),
+    tacticalVictories: Math.max(Number(sa.tacticalVictories) || 0, Number(sb.tacticalVictories) || 0),
+    overdriveVictories: Math.max(Number(sa.overdriveVictories) || 0, Number(sb.overdriveVictories) || 0),
+    maxWave: Math.max(Number(sa.maxWave) || 1, Number(sb.maxWave) || 1)
   };
 
   const maxAscension = {
@@ -115,6 +119,7 @@ export function mergeMetaUnion(localMeta, remoteMeta) {
   return {
     version: 1,
     unlockedCores,
+    unlockedAchievements,
     discoveredRelics,
     seenAnomalies,
     seenBosses,
@@ -275,6 +280,12 @@ export function createPlatformBridge({ win = globalThis, doc = win?.document } =
     return Boolean(res);
   }
 
+  async function openStorePage() {
+    if (!desktop) return false;
+    const res = await invoke('open_store_page');
+    return Boolean(res);
+  }
+
   return {
     isDesktop: desktop,
     buildTarget,
@@ -287,6 +298,7 @@ export function createPlatformBridge({ win = globalThis, doc = win?.document } =
     wrapStorage,
     hydrateFromDesktop,
     unlockAchievement,
-    submitDailyScore
+    submitDailyScore,
+    openStorePage
   };
 }

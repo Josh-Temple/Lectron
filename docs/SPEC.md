@@ -336,6 +336,18 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **Tauri v2 スキャフォールド（`src-tauri/`）**：
   - `tauri.conf.json` で `frontendDist: "../dist"`、既定ウィンドウ `1280×720`（最小 `960×580`）を定義。`Cargo.toml` に `steam` フィーチャーゲート（`steamworks = "0.11"`、optional）および `unlock_achievement` / `submit_daily_score` IPCスタブを備え、PR #20 の Steamworks 本統合へ接続する。
 
+## 5.8 Steamworks 本統合・24実績・Steam Deck SVGグリフ・Next Fest Demo分岐（Phase 4C 後半）
+
+- **Steam実績 24種（`src/data/achievements.js`）**：
+  - 進行・勝利6種（`ACH_WIN_TACTICAL`, `ACH_WIN_OVERDRIVE`, `ACH_ASC_1/5/10`, `ACH_DAILY_CLEAR`）、コア解放7種（`ACH_CORE_*`）、連鎖・インフレ6種（`ACH_CHAIN_30/100`, `ACH_WAVE_5/10`, `ACH_SCORE_1E9/1E18`）、収集5種（`ACH_RELICS_30/ALL`, `ACH_ANOMALIES_ALL`, `ACH_BOSSES_ALL`, `ACH_IONIZE_10000`）をDOM非依存の純粋評価関数 `evaluateSteamAchievements()` で管理する。
+  - 公式ランのみ `meta.unlockedAchievements` に永続化し、Desktop時は `platform.unlockAchievement(id)` → Rust `steamworks-rs` へ転送する。
+- **デイリーリーダーボード ＆ Steamストア誘導**：
+  - 公式デイリーラン終了時に `platform.submitDailyScore(dateKey, score, chain)` を呼び出し、`--features steam` ビルド時は Steam リーダーボード `daily_YYYY-MM-DD` へ送信する（未起動・Web時は安全フォールバック）。
+- **Steam Deck Verified SVGパッドグリフ（`src/ui/icons.js` / `src/ui/gamepad.js`）**：
+  - `#gamepadHint` 内の `[A]` `[B]` `[X]` `[Y]` `[RT...]` `[Start]` `[D-Pad/L]` を高コントラスト幾何学SVGバッジへ変換描画し、1280×800画面での視認性を確保する。
+- **Steam Next Fest デモビルド分岐（`VITE_BUILD_TARGET=demo`）**：
+  - デモ版では `DEMO_LIMITS`（TACTICAL Area 1〜2、OVERDRIVE Stage 1〜6、使用可能コア `standard` / `mirror`、デイリーラン無効）を適用し、完走時はウィッシュリスト誘導モーダル（`#demoEndOverlay` → `platform.openStorePage()`）を表示する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

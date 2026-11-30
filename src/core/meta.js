@@ -1,3 +1,4 @@
+import { evaluateSteamAchievements } from '../data/achievements.js';
 import { QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
 import { MAX_ASCENSION, clampAscension } from '../data/ascension.js';
 
@@ -5,6 +6,7 @@ export function createDefaultMeta() {
   return {
     version: 1,
     unlockedCores: ['standard'],
+    unlockedAchievements: [],
     discoveredRelics: {},
     seenAnomalies: [],
     seenBosses: [],
@@ -16,7 +18,10 @@ export function createDefaultMeta() {
       maxRelicsInRun: 0,
       freezeBossDefeated: false,
       area3BossDefeated: false,
-      totalRuns: 0
+      totalRuns: 0,
+      tacticalVictories: 0,
+      overdriveVictories: 0,
+      maxWave: 1
     },
     maxAscension: { tactical: 0, overdrive: 0 },
     dailyRecords: {},
@@ -45,6 +50,9 @@ export function sanitizeMeta(raw) {
     }
   }
   base.unlockedCores = [...unlocked];
+  if (Array.isArray(raw.unlockedAchievements)) {
+    base.unlockedAchievements = [...new Set(raw.unlockedAchievements.filter(x => typeof x === 'string'))];
+  }
 
   if (raw.discoveredRelics && typeof raw.discoveredRelics === 'object') {
     for (const [id, entry] of Object.entries(raw.discoveredRelics)) {
@@ -62,7 +70,7 @@ export function sanitizeMeta(raw) {
     base.seenBosses = [...new Set(raw.seenBosses.filter(x => typeof x === 'string'))];
   }
   if (raw.stats && typeof raw.stats === 'object') {
-    for (const k of ['totalIonizations', 'totalReflections', 'maxChain', 'maxGold', 'maxRelicsInRun', 'totalRuns']) {
+    for (const k of ['totalIonizations', 'totalReflections', 'maxChain', 'maxGold', 'maxRelicsInRun', 'totalRuns', 'tacticalVictories', 'overdriveVictories', 'maxWave']) {
       const v = Number(raw.stats[k]);
       if (Number.isFinite(v) && v >= 0) base.stats[k] = Math.floor(v);
     }
@@ -119,6 +127,27 @@ export function saveMeta(game) {
   }
 }
 
+export function syncAchievements(game) {
+  if (!isOfficialRun(game) || !game.meta) return [];
+  const newly = evaluateSteamAchievements({
+    meta: game.meta,
+    state: game.state,
+    records: game.records,
+    mode: game.mode
+  });
+  if (newly.length) {
+    if (!Array.isArray(game.meta.unlockedAchievements)) game.meta.unlockedAchievements = [];
+    for (const id of newly) {
+      if (!game.meta.unlockedAchievements.includes(id)) {
+        game.meta.unlockedAchievements.push(id);
+        game.hooks?.onAchievementUnlocked?.(id);
+      }
+    }
+    saveMeta(game);
+  }
+  return newly;
+}
+
 export function evaluateCoreUnlocks(game) {
   if (!isOfficialRun(game) || !game.meta) return [];
   const newlyUnlocked = [];
@@ -146,6 +175,7 @@ export function evaluateCoreUnlocks(game) {
       game.hooks?.toast?.(game.hooks?.t?.('toast.coreUnlocked', { name }) || name, '#00e58b');
     }
   }
+  syncAchievements(game);
   return newlyUnlocked;
 }
 
@@ -169,6 +199,7 @@ export function recordThreatSeen(game, kind, id) {
   if (!list.includes(id)) {
     list.push(id);
     saveMeta(game);
+    syncAchievements(game);
   }
 }
 
@@ -209,6 +240,7 @@ export function recordRunFinished(game, nowTs = Date.now()) {
   if (!isOfficialRun(game) || !game.meta) return;
   const st = game.state;
   game.meta.stats.totalRuns += 1;
+  if ((st.wave || 1) > (game.meta.stats.maxWave || 1)) game.meta.stats.maxWave = st.wave || 1;
   if (st.maxChainRun > game.meta.stats.maxChain) game.meta.stats.maxChain = st.maxChainRun;
   const inv = st.inv[game.mode];
   if (inv && inv.owned.length > game.meta.stats.maxRelicsInRun) {
@@ -233,11 +265,14 @@ export function recordOfficialVictory(game) {
   const curMax = clampAscension(game.meta.maxAscension?.[mode] ?? 0);
   const runAsc = clampAscension(game.state.ascension ?? 0);
   let unlockedAscension = null;
+  if (mode === 'overdrive') game.meta.stats.overdriveVictories = (game.meta.stats.overdriveVictories || 0) + 1;
+  else game.meta.stats.tacticalVictories = (game.meta.stats.tacticalVictories || 0) + 1;
   if (runAsc >= curMax && curMax < MAX_ASCENSION) {
     game.meta.maxAscension[mode] = curMax + 1;
     unlockedAscension = curMax + 1;
   }
   saveMeta(game);
+  syncAchievements(game);
   return { unlockedAscension };
 }
 
