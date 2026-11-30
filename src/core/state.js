@@ -73,6 +73,16 @@ export function createInitialState() {
     refillsThisTap: 0,
     snowballBonus: 0,
     crossBurstCount: 0,
+    perimeterRailCount: 0,
+    edgeHomingCount: 0,
+    critContagionCount: 0,
+    hazardBountyGold: 0,
+    clutchSparkUsed: false,
+    refillGambleUsed: false,
+    finalSparkFired: false,
+    echoFinisherUsed: false,
+    rerollCharges: 0,
+    novaSites: [],
     resonanceArcCount: 0,
     inResonanceArc: false,
     recycleProgress: 0,
@@ -268,7 +278,7 @@ export function overdriveStartingTaps(game) {
   let base = game.state.bossMod?.id === 'onetap' ? 2 : game.state.stage >= tapDropStage ? 4 : 5;
   if (cid === 'glass' && game.state.bossMod?.id !== 'onetap') base = 3;
   else if (cid === 'ionizer' && game.state.bossMod?.id !== 'onetap') base = Math.max(3, base - 1);
-  const taps = Math.max(1, base - (hasRelic(game, 'one_shot_pulse') ? 3 : 0));
+  const taps = Math.max(1, base - (hasRelic(game, 'one_shot_pulse') ? 3 : 0) - (hasRelic(game, 'pulse_compress') ? 1 : 0));
   return hasRelic(game, 'glass_accelerator') ? Math.ceil(taps / 2) : taps;
 }
 

@@ -1,5 +1,5 @@
 export const MAX_TACTICAL_TAPS = 35;
-export const OVERDRIVE_POOL_LIMIT = 18;
+export const OVERDRIVE_POOL_LIMIT = 24;
 export const MAX_GOLD_PRICE = 1e300;
 export const MAX_OVERDRIVE_REFILLS = 32;
 export const MAX_OVERDRIVE_LEVEL = 512;

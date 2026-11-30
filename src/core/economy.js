@@ -41,7 +41,7 @@ export function initializeOverdrivePool(game, visible = []) {
   const economy = game.state.odEconomy;
   if (economy.pool) return;
   const selected = new Set([...curInv(game).owned, ...visible]);
-  const quotas = { common: 5, rare: 6, epic: 4, mythic: 3 };
+  const quotas = { common: 6, rare: 8, epic: 6, mythic: 4 };
   for (const [tier, quota] of Object.entries(quotas)) {
     const group = OVERDRIVE_RELICS.filter(relic => relic.rarity === tier);
     let count = group.filter(relic => selected.has(relic.id)).length;
@@ -65,7 +65,7 @@ export function rollOverdriveRelics(game, catalog, rng = game.rng) {
   const area = Math.floor((game.state.stage - 1) / 3) + 1;
   const mythic = game.state.shopMarkup ? 0.024 : 0.012;
   const epic = area >= 3 ? 0.12 : 0.045;
-  const count = game.state.coreId === 'chaos' ? 2 : 3;
+  const count = (game.state.coreId === 'chaos' ? 2 : 3) + (hasRelic(game, 'quantum_wholesaler') ? 1 : 0);
   for (let i = 0; i < count; i++) {
     const roll = rng();
     const tier = i === 0 && buckets.common.length ? 'common' :
