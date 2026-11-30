@@ -1,3 +1,4 @@
+import { OVERDRIVE_STAGE_TRAITS } from '../src/data/anomalies.js';
 import { ACHIEVEMENT_IDS, DEMO_LIMITS, STEAM_ACHIEVEMENTS, evaluateSteamAchievements, isCoreAllowedInBuild, isDemoCapReached } from '../src/data/achievements.js';
 import { isDesktopEnv, mergeMetaUnion, mergeRecordsBest, normalizeUiScale, normalizeWindowMode } from '../src/platform/bridge.js';
 import { MAX_ASCENSION, ascensionEffects, clampAscension } from '../src/data/ascension.js';
@@ -12,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
+  MAX_BUMPER_BOUNCES,
   MAX_DROPLETS,
   TUNING_SCHEMA,
   calcOverdriveTarget,
@@ -336,6 +338,10 @@ assert.equal(isDemoCapReached({ mode: 'overdrive', stage: 7, buildTarget: 'full'
 const rustLib = fs.readFileSync(path.join(root, 'src-tauri', 'src', 'lib.rs'), 'utf8');
 assert.ok(rustLib.includes('#[cfg(feature = "steam")]'), 'Rust steamworks feature gate missing');
 assert.ok(rustLib.includes('open_store_page'), 'Rust open_store_page IPC missing');
+
+// 9e. Bumper loop guard & OVERDRIVE per-stage trait checks
+assert.equal(MAX_BUMPER_BOUNCES, 12);
+assert.equal(OVERDRIVE_STAGE_TRAITS.length, 6);
 
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

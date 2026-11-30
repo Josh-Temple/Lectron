@@ -1,5 +1,6 @@
 import { OVERDRIVE_RELICS } from '../data/relics.js';
 import {
+  MAX_BUMPER_BOUNCES,
   MAX_DROPLETS,
   MAX_OVERDRIVE_LEVEL,
   MAX_OVERDRIVE_REFILLS,
@@ -12,7 +13,7 @@ import {
   waveColor,
   waveTempo
 } from '../data/config.js';
-import { BOSS_MODS } from '../data/anomalies.js';
+import { BOSS_MODS, OVERDRIVE_STAGE_TRAITS } from '../data/anomalies.js';
 import { calcUpgradeStats, defaultUpgrades } from '../data/upgrades.js';
 import {
   addFloater,
@@ -174,6 +175,7 @@ export function startStage(game, newRun = false, opts = {}) {
 
   if (game.mode === 'overdrive') {
     state.bossMod = (state.stage % 3 === 0) ? BOSS_MODS[(Math.floor(state.stage / 3) - 1) % BOSS_MODS.length] : null;
+    state.stageTrait = OVERDRIVE_STAGE_TRAITS[Math.floor(game.rng() * OVERDRIVE_STAGE_TRAITS.length)].id;
     const rawTarget = calcOverdriveTarget(state.stage, tuning.odCurve);
     const ascBossMult = state.bossMod ? ascensionEffects(state.ascension).bossMult : 1;
     state.targetScore = ascBossMult > 1 ? Math.round((rawTarget * ascBossMult) / 10) * 10 : rawTarget;
@@ -182,6 +184,7 @@ export function startStage(game, newRun = false, opts = {}) {
     if (state.bossMod?.id === 'onetap') state.waveMult = 2.0;
   } else {
     state.bossMod = null;
+    state.stageTrait = null;
     if (newRun) state.taps = Math.max(4, (state.coreId === 'glass' ? 6 : state.coreId === 'ionizer' ? 9 : 10) - ascensionEffects(state.ascension).tapPenalty);
   }
 
@@ -1261,9 +1264,18 @@ export function stepChain(game, dt, simDt) {
       d.lastCell = key;
       const b = game.bumpers[r][c];
       const ovx = d.vx, ovy = d.vy;
+      const bx = (c + 0.5) * cellSz, by = (r + 0.5) * cellSz;
+      const loopKey = `${r},${c},${Math.sign(ovx)},${Math.sign(ovy)}`;
+      if (!d.visitedBumpers) d.visitedBumpers = new Set();
+      d.bumperBounces = (d.bumperBounces || 0) + 1;
+      if (d.visitedBumpers.has(loopKey) || d.bumperBounces > MAX_BUMPER_BOUNCES) {
+        spawnRing(game, bx, by, '#7c8ca8', cellSz * 0.45);
+        game.droplets.splice(i, 1);
+        continue;
+      }
+      d.visitedBumpers.add(loopKey);
       if (b === '/') { d.vx = -ovy; d.vy = -ovx; }
       else { d.vx = ovy; d.vy = ovx; }
-      const bx = (c + 0.5) * cellSz, by = (r + 0.5) * cellSz;
       game.hooks.audio('reflect', true);
       onBeamReflection(game);
       if (hasRelic(game, 'reflection_singularity')) d.reflections++;

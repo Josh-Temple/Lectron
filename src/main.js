@@ -387,6 +387,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     }
     audio.mechClick('equip');
     modals.renderTitleScreen();
+    modals.setTitleStep('main');
     doc.getElementById('titleOverlay')?.classList.add('open');
   }
 
@@ -522,6 +523,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     openDemoWishlist,
     restartRun,
     openTitleScreen,
+    openTitleSetup: modals.openTitleSetup,
+    closeTitleSetup: modals.closeTitleSetup,
     continueFromTitle,
     startModeFromTitle,
     returnToTitleFromResult,
@@ -705,6 +708,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     onBeamReflection: () => onBeamReflection(game),
     splitOnHit: (r, c, beam) => splitOnHit(game, r, c, beam),
     openTitleScreen,
+    openTitleSetup: modals.openTitleSetup,
+    closeTitleSetup: modals.closeTitleSetup,
     continueFromTitle,
     startModeFromTitle,
     returnToTitleFromResult,

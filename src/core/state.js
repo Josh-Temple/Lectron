@@ -64,6 +64,7 @@ export function createInitialState() {
     gridSize: 6,
     burstLv: 4,
     bossMod: null,
+    stageTrait: null,
     tappedThisStage: false,
     busy: false,
     spentPulseThisTurn: false,

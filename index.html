@@ -144,86 +144,100 @@
 </div>
 </div>
 
-<!-- Product Title Screen Overlay -->
+<!-- Product Title Screen Overlay (2-Step Sleek Flow) -->
 <div class="overlay title-overlay" id="titleOverlay" role="dialog" aria-labelledby="titleLogoText">
   <div class="title-shell">
     <div class="title-hero">
       <div class="title-emblem" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="56" height="56">
-          <circle cx="32" cy="32" r="24" fill="none" stroke="#00e5ff" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>
-          <ellipse cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#ff2e7e" stroke-width="1.6" transform="rotate(32 32 32)" opacity="0.75"/>
-          <ellipse cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#00e58b" stroke-width="1.6" transform="rotate(-32 32 32)" opacity="0.75"/>
-          <circle cx="32" cy="32" r="8" fill="#ff2e7e"/>
-          <circle cx="32" cy="32" r="3.2" fill="#ffffff"/>
+        <svg class="title-emblem-svg" viewBox="0 0 64 64" width="60" height="60">
+          <circle class="emblem-ring-outer" cx="32" cy="32" r="25" fill="none" stroke="#00e5ff" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.85"/>
+          <ellipse class="emblem-orbit-a" cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#ff2e7e" stroke-width="1.6" transform="rotate(32 32 32)" opacity="0.8"/>
+          <ellipse class="emblem-orbit-b" cx="32" cy="32" rx="26" ry="11" fill="none" stroke="#00e58b" stroke-width="1.6" transform="rotate(-32 32 32)" opacity="0.8"/>
+          <circle cx="32" cy="32" r="7.5" fill="#ff2e7e"/>
+          <circle cx="32" cy="32" r="3" fill="#ffffff"/>
         </svg>
       </div>
       <h1 class="title-logo" id="titleLogoText">LECTRON</h1>
       <div class="title-tagline" data-i18n="title.tagline">量子電子雲・連鎖ローグライクパズル</div>
     </div>
 
-    <div class="title-continue-wrap" id="titleContinueWrap" hidden>
-      <button type="button" class="title-continue-btn" id="btnTitleContinue" onclick="continueFromTitle()">
-        <span class="title-continue-main" data-i18n="title.continue">前回の続きから</span>
-        <span class="title-continue-sub">
-          <span id="titleContinueMeta"></span>
-          <span class="tag-chip custom-badge" id="titleContinueBadge" hidden></span>
-        </span>
-      </button>
-    </div>
+    <!-- Step 1: Primary Landing Menu (Max 3 clear actions) -->
+    <div class="title-main-view" id="titleMainView">
+      <div class="title-primary-stack">
+        <div class="title-continue-wrap" id="titleContinueWrap" hidden>
+          <button type="button" class="title-continue-btn" id="btnTitleContinue" onclick="continueFromTitle()">
+            <span class="title-continue-main" data-i18n="title.continue">前回の続きから</span>
+            <span class="title-continue-sub">
+              <span id="titleContinueMeta"></span>
+              <span class="tag-chip custom-badge" id="titleContinueBadge" hidden></span>
+            </span>
+          </button>
+        </div>
 
-        <div class="title-core-box">
-      <div class="title-sec-lbl" data-i18n="title.coreSection">初期コア選択（QUANTUM CORE）</div>
-      <div class="title-core-list" id="titleCoreList" role="radiogroup"></div>
-      <div class="title-core-desc" id="titleCoreDesc"></div>
-    </div>
+        <button type="button" class="title-play-btn" id="btnTitlePlay" onclick="openTitleSetup()">
+          <span class="title-play-main"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg> <span data-i18n="title.playBtn">新しく始める</span></span>
+          <span class="title-play-sub" data-i18n="title.playSub">モード・初期コアを選んで出撃</span>
+        </button>
 
-        <div class="title-asc-row" id="titleAscRow">
-      <span class="title-sec-lbl" data-i18n="title.ascLabel">アセンション難易度</span>
-      <div class="asc-stepper">
-        <button type="button" class="btn-ghost asc-btn" id="btnAscDec" onclick="stepAscension(-1)">−</button>
-        <span class="asc-val" id="valTitleAsc">ASC 0 / 解放上限 0</span>
-        <button type="button" class="btn-ghost asc-btn" id="btnAscInc" onclick="stepAscension(1)">+</button>
+        <button type="button" class="title-daily-btn" id="btnTitleDaily" onclick="startDailyRun()">
+          <span class="title-daily-head" id="titleDailyHead">デイリーラン</span>
+          <span class="title-daily-sub" id="titleDailyMeta"></span>
+        </button>
+      </div>
+
+      <div class="title-footer">
+        <div class="title-sub-actions">
+          <button type="button" class="btn-ghost" id="btnTitleCodex" onclick="openCodex()" data-i18n="title.codexBtn">図鑑 / 統計</button>
+          <button type="button" class="btn-ghost" id="btnTitleHelp" onclick="openHelp()" data-i18n="title.helpBtn">遊び方</button>
+          <button type="button" class="btn-ghost" id="btnTitleSettings" onclick="openTuning()" data-i18n="title.settingsBtn">設定</button>
+          <button type="button" class="btn-ghost desktop-only" id="btnTitleQuit" onclick="quitDesktopApp()" data-i18n="title.quitBtn">ゲームを終了</button>
+        </div>
+        <div class="lang-switch title-lang-switch" role="group" aria-label="Language">
+          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangJa" onclick="setLanguage('ja')">日本語</button>
+          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">English</button>
+        </div>
       </div>
     </div>
 
-    <div class="title-daily-wrap">
-      <button type="button" class="title-daily-btn" id="btnTitleDaily" onclick="startDailyRun()">
-        <span class="title-daily-head" id="titleDailyHead">デイリーラン</span>
-        <span class="title-daily-sub" id="titleDailyMeta"></span>
-      </button>
-    </div>
-
-    <div class="title-sec-lbl" data-i18n="title.newRun">新しく始める</div>
-    <div class="title-modes">
-      <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
-        <div class="title-mode-head">
-          <span class="title-mode-name">TACTICAL</span>
-          <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
-        </div>
-        <div class="title-mode-desc" data-i18n="title.tacSummary">3枚カード選択と異常盤面・ボス攻略の戦術ローグライク</div>
-        <div class="title-mode-best" id="titleBestTac"></div>
-      </button>
-      <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
-        <div class="title-mode-head">
-          <span class="title-mode-name">OVERDRIVE</span>
-          <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
-        </div>
-        <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離エンジンで爆発的連鎖を狙うハイロールモード</div>
-        <div class="title-mode-best" id="titleBestOvd"></div>
-      </button>
-    </div>
-
-    <div class="title-footer">
-      <div class="lang-switch title-lang-switch" role="group" aria-label="Language">
-        <button type="button" class="btn-ghost lang-btn" id="btnTitleLangJa" onclick="setLanguage('ja')">日本語</button>
-        <button type="button" class="btn-ghost lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">English</button>
+    <!-- Step 2: Launch Setup (Mode, Quantum Core, Ascension) -->
+    <div class="title-setup-view" id="titleSetupView" hidden>
+      <div class="title-setup-head">
+        <button type="button" class="btn-ghost title-back-btn" id="btnTitleSetupBack" onclick="closeTitleSetup()"><svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M13 8H3.8M7 4.5L3.5 8 7 11.5"/></svg> <span data-i18n="title.backBtn">戻る</span></button>
+        <div class="title-sec-lbl" data-i18n="title.setupTitle">出撃セットアップ</div>
       </div>
-      <div class="title-sub-actions">
-        <button type="button" class="btn-ghost" id="btnTitleCodex" onclick="openCodex()" data-i18n="title.codexBtn">図鑑 / 統計</button>
-        <button type="button" class="btn-ghost" id="btnTitleHelp" onclick="openHelp()" data-i18n="title.helpBtn">遊び方</button>
-        <button type="button" class="btn-ghost" id="btnTitleSettings" onclick="openTuning()" data-i18n="title.settingsBtn">設定</button>
-        <button type="button" class="btn-amber" id="btnTitleCustom" onclick="openCustomRules()" data-i18n="title.customBtn">カスタムルール</button>
-        <button type="button" class="btn-ghost desktop-only" id="btnTitleQuit" onclick="quitDesktopApp()" data-i18n="title.quitBtn">ゲームを終了</button>
+
+      <div class="title-modes">
+        <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
+          <div class="title-mode-head">
+            <span class="title-mode-name">TACTICAL</span>
+            <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
+          </div>
+          <div class="title-mode-desc" data-i18n="title.tacSummary">3枚カード選択と異常盤面・ボス攻略の戦術ローグライク</div>
+          <div class="title-mode-best" id="titleBestTac"></div>
+        </button>
+        <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
+          <div class="title-mode-head">
+            <span class="title-mode-name">OVERDRIVE</span>
+            <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
+          </div>
+          <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離エンジンで爆発的連鎖を狙うハイロールモード</div>
+          <div class="title-mode-best" id="titleBestOvd"></div>
+        </button>
+      </div>
+
+      <div class="title-core-box">
+        <div class="title-sec-lbl" data-i18n="title.coreSection">初期コア選択（QUANTUM CORE）</div>
+        <div class="title-core-list" id="titleCoreList" role="radiogroup"></div>
+        <div class="title-core-desc" id="titleCoreDesc"></div>
+      </div>
+
+      <div class="title-asc-row" id="titleAscRow" hidden>
+        <span class="title-sec-lbl" data-i18n="title.ascLabel">アセンション難易度</span>
+        <div class="asc-stepper">
+          <button type="button" class="btn-ghost asc-btn" id="btnAscDec" onclick="stepAscension(-1)">−</button>
+          <span class="asc-val" id="valTitleAsc">ASC 0 / 解放上限 0</span>
+          <button type="button" class="btn-ghost asc-btn" id="btnAscInc" onclick="stepAscension(1)">+</button>
+        </div>
       </div>
     </div>
   </div>

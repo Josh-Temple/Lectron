@@ -227,7 +227,9 @@ export function populateGrid(game, isRefill = false) {
     const bLv = state.burstLv;
     const isOneTapBoss = !isRefill && state.bossMod && state.bossMod.id === 'onetap';
     const pressure = Math.min(3, Math.max(0, Math.floor((bLv - 19) / 6)));
-    const density = isRefill ? 0.68 : (isOneTapBoss ? 0.78 : Math.min(0.82, 0.60 + state.stage * 0.015));
+    const trait = state.stageTrait || 'standard';
+    const baseDensity = isRefill ? 0.68 : (isOneTapBoss ? 0.78 : Math.min(0.82, 0.60 + state.stage * 0.015));
+    const density = trait === 'dense' ? Math.min(0.90, baseDensity + 0.10) : baseDensity;
 
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
@@ -246,9 +248,11 @@ export function populateGrid(game, isRefill = false) {
           let type = 'normal';
           const rMut = rng();
           const prismRate = pressure ? Math.min(muts.prism * 0.08, 0.20 / pressure) : muts.prism * 0.08;
+          const goldRate = muts.golden * 0.10 + (trait === 'gold_vein' ? 0.06 : 0);
+          const crossRate = muts.cross * 0.12 + (trait === 'diagonal' ? 0.15 : 0);
           if (rMut < prismRate) type = 'prism';
-          else if (rMut < prismRate + muts.golden * 0.10) type = 'golden';
-          else if (rMut < prismRate + muts.golden * 0.10 + muts.cross * 0.12) type = 'cross';
+          else if (rMut < prismRate + goldRate) type = 'golden';
+          else if (rMut < prismRate + goldRate + crossRate) type = 'cross';
           grid[r][c] = makeDrop(game, lv, bLv, { type });
         }
       }
@@ -288,6 +292,21 @@ export function populateGrid(game, isRefill = false) {
       while (f < 6 && tries++ < 80) {
         const r = Math.floor(rng() * size), c = Math.floor(rng() * size);
         if (grid[r][c] && !grid[r][c].frozen) { grid[r][c].frozen = true; f++; }
+      }
+    }
+    if (trait === 'cryo') {
+      const unfrozen = shuffle(grid.flatMap((row, r) => row.flatMap((drop, c) => drop && !drop.frozen ? [{ r, c }] : [])), rng);
+      const targetFreeze = Math.min(unfrozen.length, Math.max(isRefill ? 1 : 2, Math.round(unfrozen.length * 0.12)));
+      for (const { r, c } of unfrozen.slice(0, targetFreeze)) grid[r][c].frozen = true;
+    } else if (trait === 'deflector') {
+      const emptyOrDrop = shuffle(grid.flatMap((row, r) => row.flatMap((_, c) => !bumpers[r][c] ? [{ r, c }] : [])), rng);
+      let placed = 0;
+      for (const { r, c } of emptyOrDrop) {
+        if (placed >= 2) break;
+        if (grid[r][c] && countRemainingDrops(game) <= 4) continue;
+        grid[r][c] = null;
+        bumpers[r][c] = rng() < 0.5 ? '/' : '\\';
+        placed++;
       }
     }
     applyPreCharge(game);

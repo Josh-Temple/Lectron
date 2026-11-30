@@ -29,3 +29,14 @@ export const BOSS_MODS = [
   { id: 'wind' },
   { id: 'onetap' }
 ];
+
+export const OVERDRIVE_STAGE_TRAITS = [
+  { id: 'standard', icon: 'route_normal' },
+  { id: 'cryo', icon: 'anom_freeze' },
+  { id: 'deflector', icon: 'anom_mirror' },
+  { id: 'diagonal', icon: 'tool_swap' },
+  { id: 'dense', icon: 'core_modular' },
+  { id: 'gold_vein', icon: 'coin' }
+];
+
+export const OVERDRIVE_STAGE_TRAIT_MAP = Object.fromEntries(OVERDRIVE_STAGE_TRAITS.map(t => [t.id, t]));
