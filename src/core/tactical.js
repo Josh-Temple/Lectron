@@ -74,7 +74,7 @@ export function tacticalTraits(game) {
 
 export function isTacticalFreezeBoss(game) {
   return game.mode === 'tactical' && game.tacticalRoute?.phase === 'stage' &&
-    game.tacticalRoute.active === 'boss' && tacticalTraits(game).includes('freeze');
+    tacticalTraits(game).includes('freeze');
 }
 
 export function tacticalCard(game, id) {

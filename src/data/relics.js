@@ -38,23 +38,20 @@ export const TACTICAL_RELICS = [
 
 export const OVERDRIVE_RELICS = [
   { id: 'wall_reflect', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'common', cost: 5 },
-  { id: 'bounce_charge', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'common', cost: 6 },
   { id: 'cross_burst', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 22 },
   { id: 'crit_refill', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 24 },
   { id: 'chain_ripple', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'common', cost: 7 },
   { id: 'chain_lucky', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 20 },
   { id: 'split_bounce', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'rare', cost: 18 },
-  { id: 'crit_pop', roleKey: 'role.mult', roleCls: 'role-mult', rarity: 'epic', cost: 50 },
-  { id: 'last_stand', roleKey: 'role.mult', roleCls: 'role-mult', rarity: 'rare', cost: 20 },
-  { id: 'snowball', roleKey: 'role.mult', roleCls: 'role-mult', rarity: 'epic', cost: 52 },
+  { id: 'last_stand', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'rare', cost: 20 },
   { id: 'pulse_cashout', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'common', cost: 8 },
   { id: 'wave_dividend', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'common', cost: 7 },
   { id: 'compound_interest', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'rare', cost: 24 },
   { id: 'saver_wallet', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'rare', cost: 20 },
   { id: 'ion_mining', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'epic', cost: 55 },
-  { id: 'golden_excitation', roleKey: 'role.mult', roleCls: 'role-mult', rarity: 'mythic', cost: 200 },
+  { id: 'golden_excitation', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'mythic', cost: 180 },
   { id: 'chain_echo', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'mythic', cost: 135 },
-  { id: 'overload_reactor', roleKey: 'role.mult', roleCls: 'role-mult', rarity: 'mythic', cost: 175 },
+  { id: 'overload_reactor', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'mythic', cost: 175 },
   { id: 'quantum_gambler', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'epic', cost: 65 },
   { id: 'reflection_singularity', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'mythic', cost: 150 },
   { id: 'extreme_inflation', roleKey: 'role.risk', roleCls: 'role-risk', rarity: 'epic', cost: 60 },
@@ -62,7 +59,6 @@ export const OVERDRIVE_RELICS = [
   { id: 'black_market', roleKey: 'role.risk', roleCls: 'role-risk', rarity: 'rare', cost: 28 },
   { id: 'risk_fund', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'rare', cost: 24 },
   { id: 'midas_beam', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'epic', cost: 55 },
-  { id: 'gold_compression', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'epic', cost: 70 },
   { id: 'critical_jackpot', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 22 },
   { id: 'electron_split', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'epic', cost: 62 },
   { id: 'chaos_refill', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'mythic', cost: 145 },
@@ -71,8 +67,8 @@ export const OVERDRIVE_RELICS = [
   { id: 'zero_break', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'epic', cost: 68 },
   { id: 'inertia_drive', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'rare', cost: 25 },
   { id: 'refill_overdose', roleKey: 'role.chain', roleCls: 'role-chain', rarity: 'mythic', cost: 165 },
-  { id: 'bankruptcy', roleKey: 'role.risk', roleCls: 'role-risk', rarity: 'epic', cost: 75 },
-  { id: 'glass_accelerator', roleKey: 'role.risk', roleCls: 'role-risk', rarity: 'mythic', cost: 185 }
+  { id: 'bankruptcy', roleKey: 'role.reflect', roleCls: 'role-reflect', rarity: 'epic', cost: 75 },
+  { id: 'glass_accelerator', roleKey: 'role.pierce', roleCls: 'role-pierce', rarity: 'mythic', cost: 185 }
 ];
 
 export function roleBadgeHtml(kind, item, t = defaultT) {

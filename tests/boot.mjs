@@ -231,8 +231,8 @@ od.w.debugAddCoins(); od.w.debugAddCoins(); od.w.debugAddCoins();
 od.t.state.stageCleared = true;
 od.t.openShop(4, 2);
 assert.equal(od.el('shopUpgrades').hidden, false);
-assert.equal(od.el('upgradeItems').children.length, 5);
-for (const uid of ['pre_charge', 'over_excite', 'resonance_arc', 'refill_surge', 'pulse_recycle']) {
+assert.equal(od.el('upgradeItems').children.length, 3);
+for (const uid of ['pre_charge', 'over_excite', 'pulse_recycle']) {
   const c0 = od.t.calcUpgradeCost(uid, 0), c1 = od.t.calcUpgradeCost(uid, 1), c2 = od.t.calcUpgradeCost(uid, 2);
   assert.ok(c0 > 0 && c1 > c0 && c2 > c1);
   const beforeCoins = od.t.state.coins;
@@ -263,34 +263,7 @@ exG[0][0] = odEx.t.makeDrop(1, 5, { type: 'normal' });
 odEx.t.hitCell(0, 0, 0, 0, false, true);
 assert.equal(exG[0][0].lv, 3);
 
-// 3. Resonance Arc: triggers follow-ups and respects safety cap
-od.t.state.inv.overdrive.upgrades = { pre_charge: 0, over_excite: 0, resonance_arc: 50, refill_surge: 0, pulse_recycle: 0 };
-od.t.startStage(false);
-const ag = od.t.getGrid();
-for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) ag[r][c] = od.t.makeDrop(3, 4, { type: 'normal' });
-od.t.state.chainCount = 1;
-od.t.burstCell(0, 0, true);
-assert.ok(od.t.state.resonanceArcCount >= 1 && od.t.state.resonanceArcCount <= 16);
-assert.equal(od.t.state.inResonanceArc, false);
-assert.ok(od.t.getArcs().length > 0);
-od.t.drawBoard(3000);
-
-// 4. Refill Surge: does NOT fire on stage start, DOES fire right after triggerEscalationRefill
-od.t.state.inv.overdrive.upgrades = { pre_charge: 0, over_excite: 0, resonance_arc: 0, refill_surge: 6, pulse_recycle: 0 };
-od.t.startStage(false);
-assert.equal(od.t.state.tappedThisStage, false);
-assert.equal(od.t.state.chainCount, 0);
-assert.equal(od.t.getDroplets().length, 0);
-od.t.state.chainCount = 0;
-const preSurgeScore = od.t.state.score;
-od.t.triggerEscalationRefill();
-let surgeHitDetected = od.t.state.chainCount > 0 || od.t.state.score > preSurgeScore;
-if (!surgeHitDetected) {
-  for (const row of od.t.getGrid()) for (const d of row) if (d && d.pulse > 0) surgeHitDetected = true;
-}
-assert.ok(surgeHitDetected);
-
-// 5. Pulse Recycle: recovers +1 tap at threshold and stops at stageCap
+// 3. Pulse Recycle: recovers +1 tap at threshold and stops at stageCap
 od.t.state.inv.overdrive.upgrades = { pre_charge: 0, over_excite: 0, resonance_arc: 0, refill_surge: 0, pulse_recycle: 1 };
 od.t.startStage(false);
 od.t.state.taps = 2;
@@ -324,7 +297,7 @@ const legacySave = JSON.stringify({
 });
 const legacyBoot = launch({ saved: new Map([['lectron.run.v1:/Lectron/', legacySave]]) });
 assert.equal(legacyBoot.t.getMode(), 'overdrive');
-assert.deepEqual(legacyBoot.t.state.inv.overdrive.upgrades, { pre_charge: 3, over_excite: 0, resonance_arc: 0, refill_surge: 0, pulse_recycle: 0 });
+assert.deepEqual(legacyBoot.t.state.inv.overdrive.upgrades, { pre_charge: 3, over_excite: 0, pulse_recycle: 0 });
 assert.equal('score_mult' in legacyBoot.t.state.inv.overdrive.upgrades, false);
 assert.equal('obstacle' in legacyBoot.t.state.odEconomy.upgrades, false);
 
@@ -434,7 +407,10 @@ assert.deepEqual(occupied(fxSave).map(d => d.frozen), occupied(fx).map(d => d.fr
 const firstFree = occupied(fx).find(d => !d.frozen);
 fx.t.state.spentPulseThisTurn = true;
 fx.t.finishTurn();
-assert.equal(firstFree.frozen, true);
+assert.equal(firstFree.frozen, false, 'Normal freeze skips refreeze on tap 1');
+fx.t.state.spentPulseThisTurn = true;
+fx.t.finishTurn();
+assert.equal(firstFree.frozen, true, 'Normal freeze refreezes on tap 2');
 const thaw = scenario('freeze');
 thaw.t.state.inv.tactical.owned = ['thaw_wave'];
 thaw.w.toggleLoadoutSheet();
@@ -446,7 +422,7 @@ targetThaw.lv = 1;
 const preTurnIce = occupied(thaw).filter(d => d.frozen).length;
 thaw.t.activateCell(5, 5);
 assert.ok(frozenBefore >= preTurnIce);
-assert.equal(occupied(thaw).filter(d => d.frozen).length, preTurnIce - 1);
+assert.equal(occupied(thaw).filter(d => d.frozen).length, preTurnIce - 2);
 
 const armor = scenario('armor');
 assert.ok(armor.t.getGrid()[3].every(d => d.armor === 'UD'));
@@ -621,7 +597,7 @@ assert.equal(market.t.shopPrice(marketOffers.at(-1)), 4);
 const marketRestored = launch({ saved: market.saved });
 assert.deepEqual(marketRestored.t.getOffers().map(marketRestored.t.shopPrice), marketOffers.map(market.t.shopPrice));
 const ordinaryCatalog = overdrive().t;
-assert.equal(marketCatalog.length, 36);
+assert.equal(marketCatalog.length, 32);
 for (const item of marketCatalog) {
   const [min, max] = { common: [5, 8], rare: [18, 28], epic: [50, 75], mythic: [120, 200] }[item.rarity];
   assert.ok(item.cost >= min && item.cost <= max && item.roleKey);
@@ -640,7 +616,7 @@ assert.equal(count(waves.t, d => d.armor), 0);
 assert.equal(waves.t.state.waveMult, 3.25);
 waves.t.triggerEscalationRefill();
 assert.equal(waves.t.state.coins, initialRefill + 5);
-assert.equal(waves.t.state.reactorMult, 1.25 ** 2);
+assert.ok(waves.t.getDroplets().length >= 4, 'Reworked overload_reactor fires 4-way burst');
 assert.equal(waves.t.state.waveMult, 7);
 const wave3Ice = count(waves.t, d => d.frozen);
 const wave3Armor = count(waves.t, d => d.armor);
@@ -652,7 +628,7 @@ assert.ok(count(waves.t, () => true) < 64 && waves.t.getBumpers().flat().some(Bo
 assert.equal(waves.t.state.burstLv, 8);
 assert.equal(waves.t.state.coins, initialRefill + 5);
 waves.t.openShop();
-assert.equal(launch({ saved: waves.saved }).t.state.reactorMult, 1.25 ** 4);
+assert.equal(launch({ saved: waves.saved }).t.state.coins, initialRefill + 5);
 const range = overdrive([], () => 0.1);
 range.t.state.wave = 5;
 range.t.createEmptyBoard(6);
@@ -721,7 +697,7 @@ gambler.t.state.coins = 20;
 gambler.t.tuning.probMult = 2;
 gambler.t.getGrid()[0][0] = gambler.t.makeDrop(3, 4);
 gambler.t.burstCell(0, 0);
-assert.equal(gambler.t.state.score, 270);
+assert.equal(gambler.t.state.score, 120);
 assert.equal(gambler.t.state.coins, 21);
 const echo = overdrive(['chain_echo'], () => 0);
 for (let i = 0; i < 12; i++) {
@@ -794,26 +770,26 @@ const maxRefills = inflation.t.MAX_OVERDRIVE_REFILLS;
 for (let i = 0; i < maxRefills + 5; i++) inflation.t.triggerEscalationRefill();
 assert.equal(inflation.t.state.refillsThisTap, maxRefills);
 assert.ok(inflation.t.state.burstLv >= 100, 'Lv.100 remains reachable at the mechanical ceiling');
-assert.equal(inflation.t.state.reactorMult, 1.25 ** 6);
+assert.ok(inflation.t.getDroplets().length > 0);
 inflation.t.createEmptyBoard(8);
 inflation.t.getGrid()[0][0] = inflation.t.makeDrop(1, 4);
 inflation.t.burstCell(0, 0);
 assert.equal(inflation.t.state.pendingRefill, false, 'a clear at the cap cannot enqueue another wave');
 console.log('PASS: cooling final-cell regression and OVERDRIVE scaling, hazard tiers and safety limits');
 
-const storeRun = overdrive(['wall_reflect', 'bounce_charge', 'chain_ripple', 'overload_reactor', 'saver_wallet', 'ion_mining']);
+const storeRun = overdrive(['wall_reflect', 'chain_ripple', 'overload_reactor', 'saver_wallet', 'ion_mining', 'cross_burst']);
 storeRun.t.state.coins = 1000;
 storeRun.t.openShop();
-assert.equal(storeRun.el('upgradeItems').children.length, 5);
+assert.equal(storeRun.el('upgradeItems').children.length, 3);
 assert.equal(storeRun.t.state.odEconomy.pool.length, 18);
 const rankBefore = storeRun.t.state.inv.overdrive.equipped.length;
 const upgrade = (run, i) => run.el('upgradeItems').children[i].querySelector('button').click();
 upgrade(storeRun, 0); // pre_charge: 3
 upgrade(storeRun, 1); // over_excite: 4
-upgrade(storeRun, 2); // resonance_arc: 4
-assert.equal(storeRun.t.state.coins, 989);
-assert.equal(storeRun.t.state.odEconomy.spent, 11);
-assert.deepEqual(['pre_charge', 'over_excite', 'resonance_arc'].map(storeRun.t.upgradePrice), [4, 6, 6]);
+upgrade(storeRun, 2); // pulse_recycle: 5
+assert.equal(storeRun.t.state.coins, 988);
+assert.equal(storeRun.t.state.odEconomy.spent, 12);
+assert.deepEqual(['pre_charge', 'over_excite', 'pulse_recycle'].map(storeRun.t.upgradePrice), [4, 6, 8]);
 assert.equal(rankBefore, 6);
 assert.equal(storeRun.t.state.inv.overdrive.equipped.length, rankBefore);
 assert.doesNotMatch(storeRun.el('shopExit').textContent, /倹約/);
@@ -827,7 +803,7 @@ for (let i = 0; i < 4; i++) {
 }
 assert.equal(storeRun.t.state.rerollCost, 32);
 assert.ok([...seen].every(id => storeRun.t.state.odEconomy.pool.includes(id)));
-assert.equal(storeRun.t.state.odEconomy.spent, 47);
+assert.equal(storeRun.t.state.odEconomy.spent, 48);
 const updatedShop = launch({ saved: storeRun.saved });
 assert.deepEqual(updatedShop.t.state.odEconomy, storeRun.t.state.odEconomy);
 assert.equal(updatedShop.t.upgradePrice('over_excite'), 9);
@@ -870,14 +846,14 @@ assert.equal(fundResume.t.state.coins, 64);
 assert.equal(fundResume.t.state.odEconomy.fundPrincipal, 0);
 assert.equal(fundResume.t.state.odEconomy.fundReturn, 15);
 
-const outputs = overdrive(['gold_compression', 'glass_accelerator', 'bankruptcy']);
+const outputs = overdrive(['glass_accelerator', 'bankruptcy']);
 outputs.t.state.coins = 0;
 outputs.t.state.odEconomy.spent = 40;
 outputs.t.startStage();
 assert.equal(outputs.t.state.taps, 3);
 outputs.t.getGrid()[0][0] = outputs.t.makeDrop(1, 3, { type: 'golden' });
 outputs.t.hitCell(0, 0, 1, 0, false, false, 0, 0, { bridge: 0 });
-assert.equal(outputs.t.state.score, 528);
+assert.equal(outputs.t.state.score, 22);
 assert.equal(outputs.t.state.coins, 1);
 
 const breakRun = overdrive(['zero_break'], () => 0);
@@ -1399,4 +1375,45 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(r2.t.meta().dailyRecords['2026-11-30'].score, 7777, 'Daily record persisted in meta');
 
   console.log('PASS: Phase 4B Run Victory & Endless continue, Ascension Lv.1 unlock/persistence/modifiers, and UTC Daily Run');
+}
+
+
+// Step 1 Balance Rework: Normal TACTICAL Freeze 2-tap cadence + 3 infinite upgrades + Reworked Score-Free Relics
+{
+  // Normal TACTICAL freeze anomaly uses 2-tap cadence + HUD countdown
+  const tac = launch({ navLang: 'ja-JP' });
+  tac.w.startModeFromTitle('tactical');
+  tac.t.getRoute().deck = ['freeze'];
+  tac.t.getRoute().open = ['freeze'];
+  tac.t.selectTacticalCard('freeze');
+  const g = tac.t.getGrid();
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) g[r][c] = tac.t.makeDrop(1, 4, { frozen: false });
+  tac.t.state.taps = 5;
+  tac.t.state.tappedThisStage = true;
+  // Tap 1: no refreeze
+  tac.t.state.spentPulseThisTurn = true;
+  tac.t.finishTurn();
+  assert.equal(g.flat().filter(d => d && d.frozen).length, 0, 'Normal freeze anomaly skips refreeze on tap 1');
+  assert.ok(tac.el('stageBadgeWrap').innerHTML.includes('次で凍結'), 'HUD warns freeze next');
+  // Tap 2: refreezes 1 cell
+  tac.t.state.spentPulseThisTurn = true;
+  tac.t.finishTurn();
+  assert.equal(g.flat().filter(d => d && d.frozen).length, 1, 'Normal freeze anomaly refreezes 1 cell on tap 2');
+  assert.ok(tac.el('stageBadgeWrap').innerHTML.includes('あと2手'), 'HUD resets to freeze in 2');
+
+  // Reworked golden_excitation: 50G -> 2 Golden Critical cells on refill
+  const ge = overdrive(['golden_excitation']);
+  ge.t.state.coins = 50;
+  ge.t.triggerEscalationRefill();
+  const goldCrits = ge.t.getGrid().flat().filter(d => d && d.type === 'golden' && d.lv >= d.burstLv - 1).length;
+  assert.ok(goldCrits >= 2, `Reworked golden_excitation creates >=2 golden critical cells (got ${goldCrits})`);
+
+  // Reworked last_stand: <= 1 tap doubles beam excitation damage (1 -> 2)
+  const ls = overdrive(['last_stand']);
+  ls.t.state.taps = 1;
+  ls.t.getGrid()[0][0] = ls.t.makeDrop(1, 5);
+  ls.t.hitCell(0, 0, 1, 0, false, false, 0, 0, { bridge: 0 });
+  assert.equal(ls.t.getGrid()[0][0].lv, 3, 'Reworked last_stand doubles beam excitation damage at <=1 tap');
+
+  console.log('PASS: Step 1 Balance Rework (normal freeze 2-tap cadence, 3 infinite upgrades, score-free reworked relics)');
 }
