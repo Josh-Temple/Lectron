@@ -272,6 +272,21 @@ export function populateGrid(game, isRefill = false) {
       }
     }
     if (!countRemainingDrops(game)) grid[Math.floor(size / 2)][Math.floor(size / 2)] = makeDrop(game, bLv - 1, bLv);
+    if (trait === 'cryo') {
+      const unfrozen = shuffle(grid.flatMap((row, r) => row.flatMap((drop, c) => drop && !drop.frozen ? [{ r, c }] : [])), rng);
+      const targetFreeze = Math.min(unfrozen.length, Math.max(isRefill ? 1 : 2, Math.round(unfrozen.length * 0.12)));
+      for (const { r, c } of unfrozen.slice(0, targetFreeze)) grid[r][c].frozen = true;
+    } else if (trait === 'deflector') {
+      const emptyOrDrop = shuffle(grid.flatMap((row, r) => row.flatMap((_, c) => !bumpers[r][c] ? [{ r, c }] : [])), rng);
+      let placed = 0;
+      for (const { r, c } of emptyOrDrop) {
+        if (placed >= 2) break;
+        if (grid[r][c] && countRemainingDrops(game) <= 4) continue;
+        grid[r][c] = null;
+        bumpers[r][c] = rng() < 0.5 ? '/' : '\\';
+        placed++;
+      }
+    }
     if (isRefill) {
       applyRefillObstacles(game);
       const drops = grid.flat().filter(Boolean);
@@ -292,21 +307,6 @@ export function populateGrid(game, isRefill = false) {
       while (f < 6 && tries++ < 80) {
         const r = Math.floor(rng() * size), c = Math.floor(rng() * size);
         if (grid[r][c] && !grid[r][c].frozen) { grid[r][c].frozen = true; f++; }
-      }
-    }
-    if (trait === 'cryo') {
-      const unfrozen = shuffle(grid.flatMap((row, r) => row.flatMap((drop, c) => drop && !drop.frozen ? [{ r, c }] : [])), rng);
-      const targetFreeze = Math.min(unfrozen.length, Math.max(isRefill ? 1 : 2, Math.round(unfrozen.length * 0.12)));
-      for (const { r, c } of unfrozen.slice(0, targetFreeze)) grid[r][c].frozen = true;
-    } else if (trait === 'deflector') {
-      const emptyOrDrop = shuffle(grid.flatMap((row, r) => row.flatMap((_, c) => !bumpers[r][c] ? [{ r, c }] : [])), rng);
-      let placed = 0;
-      for (const { r, c } of emptyOrDrop) {
-        if (placed >= 2) break;
-        if (grid[r][c] && countRemainingDrops(game) <= 4) continue;
-        grid[r][c] = null;
-        bumpers[r][c] = rng() < 0.5 ? '/' : '\\';
-        placed++;
       }
     }
     applyPreCharge(game);

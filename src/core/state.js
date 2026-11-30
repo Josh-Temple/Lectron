@@ -438,6 +438,7 @@ export function saveRunState(game, phase = 'stage') {
       waveMult: state.waveMult,
       gridSize: state.gridSize,
       burstLv: state.burstLv,
+      stageTrait: state.stageTrait || null,
       snowballBonus: state.snowballBonus,
       recycleProgress: state.recycleProgress,
       recycleEarnedStage: state.recycleEarnedStage,
@@ -615,9 +616,11 @@ export function restoreRunState(game, deps) {
 
     if (game.mode === 'overdrive') {
       state.bossMod = (state.stage % 3 === 0) ? BOSS_MODS[(Math.floor(state.stage / 3) - 1) % BOSS_MODS.length] : null;
+      state.stageTrait = typeof saved.stageTrait === 'string' ? saved.stageTrait : null;
       state.targetScore = calcOverdriveTarget(state.stage, game.tuning.odCurve);
     } else {
       state.bossMod = null;
+      state.stageTrait = null;
     }
 
     const validTypes = new Set(['normal', 'cross', 'golden', 'prism']);
