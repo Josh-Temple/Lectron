@@ -1529,3 +1529,52 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(hintHtml.includes('<svg class="pad-glyph"'), 'Gamepad hint should render SVG glyphs');
   console.log('PASS: Phase 4C Part 2 (24 Steam achievements hook, Steam Deck SVG gamepad glyphs, and Demo gate)');
 }
+
+// --- PR #22: Bumper Loop Guard, OVERDRIVE Per-Stage Traits & 2-Step Title Screen ---
+{
+  // 1) Bumper closed rectangle loop must terminate instead of bouncing forever
+  const bRun = launch();
+  bRun.t.createEmptyBoard(6);
+  const bumps = bRun.t.getBumpers();
+  bumps[1][1] = '/';
+  bumps[1][4] = '\\';
+  bumps[4][4] = '/';
+  bumps[4][1] = '\\';
+  bRun.t.state.gridSize = 6;
+  bRun.t.state.busy = true;
+  const cs = bRun.t.game.boardPx / 6;
+  bRun.t.getDroplets().push({
+    x: 2.5 * cs, y: 1.5 * cs, vx: 320, vy: 0,
+    pierce: false, rangeLeft: Infinity, reflections: 0, bridge: 0,
+    bouncesLeft: 0, bounced: false, lastCell: '', color: '#00e5ff'
+  });
+  let steps = 0;
+  while (bRun.t.getDroplets().length > 0 && steps < 400) {
+    bRun.t.stepChain(0.016, 0.016);
+    steps++;
+  }
+  assert.equal(bRun.t.getDroplets().length, 0, 'Closed bumper loop droplet must terminate cleanly');
+  assert.ok(steps < 400, 'Closed bumper loop terminated quickly without softlock');
+
+  // 2) OVERDRIVE per-stage trait persists across refills and autosave
+  const oRun = launch();
+  oRun.w.switchMode('overdrive');
+  const traitBefore = oRun.t.state.stageTrait;
+  assert.ok(typeof traitBefore === 'string' && traitBefore.length > 0, 'OVERDRIVE stageTrait rolled on startStage');
+  oRun.t.triggerEscalationRefill();
+  assert.equal(oRun.t.state.stageTrait, traitBefore, 'OVERDRIVE stageTrait stays fixed across refills within stage');
+  oRun.t.saveRunState('stage');
+  const oResumed = launch({ saved: oRun.saved });
+  assert.equal(oResumed.t.state.stageTrait, traitBefore, 'OVERDRIVE stageTrait restored from autosave');
+
+  // 3) 2-step title screen view switching
+  assert.equal(oRun.el('titleMainView').hidden, false);
+  assert.equal(oRun.el('titleSetupView').hidden, true);
+  oRun.w.openTitleSetup();
+  assert.equal(oRun.el('titleMainView').hidden, true);
+  assert.equal(oRun.el('titleSetupView').hidden, false);
+  oRun.w.closeTitleSetup();
+  assert.equal(oRun.el('titleMainView').hidden, false);
+  assert.equal(oRun.el('titleSetupView').hidden, true);
+  console.log('PASS: PR #22 (bumper closed-loop guard, OVERDRIVE per-stage traits across refills/autosave, and 2-step title flow)');
+}

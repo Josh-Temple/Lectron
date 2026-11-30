@@ -1918,3 +1918,80 @@ body:not([data-platform="desktop"]) .desktop-only {
   vertical-align: -4px;
   margin: 0 2px;
 }
+
+/* ===== PR #22: Sleek 2-Step Title Screen & OVERDRIVE Stage Trait Chip ===== */
+@keyframes titleOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.emblem-ring-outer {
+  transform-origin: 32px 32px;
+  animation: titleOrbitSpin 28s linear infinite;
+}
+body.reduce-motion .emblem-ring-outer {
+  animation: none;
+}
+.title-main-view, .title-setup-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.title-primary-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.title-play-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1.5px solid var(--cyan);
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.18), rgba(255, 46, 126, 0.14));
+  color: var(--ink);
+  cursor: pointer;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s;
+}
+.title-play-btn:hover, .title-play-btn:focus-visible {
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.35);
+  border-color: #ffffff;
+  transform: translateY(-1px);
+}
+.title-play-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.title-play-sub {
+  font-size: 11px;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.title-setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.title-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+.trait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: rgba(0, 229, 255, 0.55);
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.1);
+}

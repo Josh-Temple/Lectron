@@ -5,6 +5,7 @@ export const MAX_OVERDRIVE_REFILLS = 32;
 export const MAX_OVERDRIVE_LEVEL = 512;
 export const MAX_REACTOR_PROCS_PER_TURN = 6;
 export const MAX_DROPLETS = 80;
+export const MAX_BUMPER_BOUNCES = 12;
 
 export const MUTATIONS = [
   { id: 'cross', cost: 4 },

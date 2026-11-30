@@ -286,9 +286,17 @@ export function createHud({
       if (unlocks.length) chips.push(`<span class="tag-chip">${unlocks.join('·')}</span>`);
       badgeWrap.innerHTML = chips.join('');
     } else {
-      badgeWrap.innerHTML = state.bossMod
-        ? `<span class="tag-chip boss">${t('hud.bossTag', { name: t(`boss.${state.bossMod.id}.name`) })}</span>`
-        : '';
+      const chips = [];
+      if (state.bossMod) {
+        chips.push(`<span class="tag-chip boss">${t('hud.bossTag', { name: t(`boss.${state.bossMod.id}.name`) })}</span>`);
+      }
+      if (state.stageTrait && state.stageTrait !== 'standard' && OVERDRIVE_STAGE_TRAIT_MAP[state.stageTrait]) {
+        const tr = OVERDRIVE_STAGE_TRAIT_MAP[state.stageTrait];
+        const trName = t(`odTrait.${tr.id}.name`);
+        const trRule = t(`odTrait.${tr.id}.rule`);
+        chips.push(`<span class="tag-chip trait-chip" title="${trRule}">${renderIcon(tr.icon, { size: 11 })} ${trName}</span>`);
+      }
+      badgeWrap.innerHTML = chips.join('');
       renderOvdTapStatus();
     }
 

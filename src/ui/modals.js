@@ -302,6 +302,25 @@ export function createModals({
     return '';
   }
 
+  function setTitleStep(step = 'main') {
+    const mainView = doc.getElementById('titleMainView');
+    const setupView = doc.getElementById('titleSetupView');
+    const isSetup = step === 'setup';
+    if (mainView) mainView.hidden = isSetup;
+    if (setupView) setupView.hidden = !isSetup;
+  }
+
+  function openTitleSetup() {
+    audio.mechClick('equip');
+    renderTitleScreen();
+    setTitleStep('setup');
+  }
+
+  function closeTitleSetup() {
+    audio.mechClick('equip');
+    setTitleStep('main');
+  }
+
   function renderTitleScreen() {
     const contWrap = doc.getElementById('titleContinueWrap');
     if (!contWrap) return;
@@ -377,6 +396,8 @@ export function createModals({
       game.selectedAscension.tactical = Math.min(maxAscTac, curAsc);
       game.selectedAscension.overdrive = Math.min(maxAscOvd, curAsc);
     }
+    const ascRow = doc.getElementById('titleAscRow');
+    if (ascRow) ascRow.hidden = maxAsc <= 0;
     const ascVal = doc.getElementById('valTitleAsc');
     if (ascVal) ascVal.textContent = t('title.ascVal', { lv: curAsc, max: maxAsc });
     const decBtn = doc.getElementById('btnAscDec');
@@ -703,6 +724,9 @@ export function createModals({
     exportTuneJson,
     importTuneJson,
     renderTitleScreen,
+    setTitleStep,
+    openTitleSetup,
+    closeTitleSetup,
     selectTitleCore,
     stepAscension,
     openVictoryModal,
