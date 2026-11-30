@@ -1568,6 +1568,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(oResumed.t.state.stageTrait, traitBefore, 'OVERDRIVE stageTrait restored from autosave');
 
   // 3) 2-step title screen view switching
+  oRun.w.openTitleScreen();
   assert.equal(oRun.el('titleMainView').hidden, false);
   assert.equal(oRun.el('titleSetupView').hidden, true);
   oRun.w.openTitleSetup();
