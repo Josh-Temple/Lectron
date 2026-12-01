@@ -194,7 +194,7 @@ export function offerTacticalBlessings(game) {
   const current = game.tacticalRoute.blessings;
   const entries = Object.entries(TACTICAL_BLESSINGS);
   const newIds = shuffle(entries.filter(([id]) => !current[id]).map(([id]) => id), game.rng);
-  const repeats = shuffle(entries.filter(([id, value]) => value.repeat && current[id]).map(([id]) => id), game.rng);
+  const repeats = shuffle(entries.filter(([id, value]) => value.repeat && current[id] && (!value.maxRank || current[id] < value.maxRank)).map(([id]) => id), game.rng);
   game.tacticalRoute.phase = 'blessing';
   game.tacticalRoute.choices = [...newIds, ...repeats].slice(0, 3);
   enterTacticalRoute(game);

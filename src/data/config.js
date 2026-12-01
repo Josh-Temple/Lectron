@@ -21,6 +21,7 @@ export const TOOLS = [
 
 export const TUNING_SCHEMA = Object.freeze({
   tacSlots: [4, 2, 12, 1, 'trTacSlots', 'tune.tacSlots'],
+  tacRange: [4, 0, 6, 1, 'trTacRange', 'tune.tacRange'],
   odSlots: [6, 2, 12, 1, 'trOdSlots', 'tune.odSlots'],
   odCurve: [4.5, 2, 8, 0.5, 'trCurve', 'tune.odCurve'],
   probMult: [1, 0.5, 2, 0.1, 'trProb', 'tune.probMult'],

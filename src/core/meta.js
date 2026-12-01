@@ -30,7 +30,7 @@ export function createDefaultMeta() {
 }
 
 export function isOfficialRun(game) {
-  return Boolean(game?.state && !game.state.isCustomRun && !game.state.isDebugUsed);
+  return Boolean(game?.state && !game.state.isCustomRun && !game.state.isDebugUsed && !game.state.isSeededRun);
 }
 
 export function isCoreUnlocked(game, coreId) {

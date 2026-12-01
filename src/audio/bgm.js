@@ -4,7 +4,15 @@ const SCALE_HZ = [
 ];
 
 const BASS_PATTERN = [0, -1, 0, 2, 3, -1, 2, 1, 0, -1, 4, 3, 2, -1, 1, -1];
+const BASS_PATTERN_B = [0, -1, 3, 2, 4, -1, 3, 2, 1, -1, 2, 4, 3, -1, 0, -1];
 const ARP_PATTERN = [5, 7, 8, 9, 7, 8, 5, 6, 8, 9, 7, 8, 6, 5, 7, 4];
+const ARP_PATTERN_B = [7, 9, 8, 6, 8, 9, 7, 5, 9, 8, 7, 6, 5, 7, 8, 9];
+export const HYBRID_TRACKS = Object.freeze({
+  menu: './audio/bgm_menu.ogg',
+  combat: './audio/bgm_combat.ogg',
+  high: './audio/bgm_high.ogg',
+  boss: './audio/bgm_boss.ogg'
+});
 
 export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document } = {}) {
   let bgmGain = null;
@@ -297,6 +305,8 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
     setVolume,
     getVolume,
     setIntensity,
+    getHybridTrackKey: () => intensity.inMenu ? 'menu' : (intensity.isBoss ? 'boss' : (intensity.wave >= 4 || intensity.chain >= 20 ? 'high' : 'combat')),
+    HYBRID_TRACKS,
     sync: syncBusParams,
     getState,
     handleVisibilityChange

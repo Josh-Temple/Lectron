@@ -3,14 +3,15 @@ import { t as defaultT } from '../i18n/index.js';
 export const OVERDRIVE_UPGRADES = [
   { id: 'pre_charge', icon: 'upg_charge', roleKey: 'role.ion', roleCls: 'role-ion', baseCost: 3, costRate: 1.45 },
   { id: 'over_excite', icon: 'upg_excite', roleKey: 'role.pierce', roleCls: 'role-pierce', baseCost: 4, costRate: 1.50 },
-  { id: 'pulse_recycle', icon: 'upg_recycle', roleKey: 'role.taps', roleCls: 'role-taps', baseCost: 5, costRate: 1.55 }
+  { id: 'pulse_recycle', icon: 'upg_recycle', roleKey: 'role.taps', roleCls: 'role-taps', baseCost: 5, costRate: 1.55 },
+  { id: 'beam_range', icon: 'upg_range', roleKey: 'role.pierce', roleCls: 'role-pierce', baseCost: 3, costRate: 1.45 }
 ];
 
 export const OVERDRIVE_UPGRADE_MAP = Object.fromEntries(OVERDRIVE_UPGRADES.map(u => [u.id, u]));
 export const OVERDRIVE_UPGRADE_MAX_LV = 99;
 
 export function defaultUpgrades() {
-  return { pre_charge: 0, over_excite: 0, pulse_recycle: 0 };
+  return { pre_charge: 0, over_excite: 0, pulse_recycle: 0, beam_range: 0 };
 }
 
 export function calcUpgradeCost(id, lv) {
@@ -24,6 +25,7 @@ export function calcUpgradeStats(id, lv, probMult = 1) {
   const k = Math.max(0, Math.min(OVERDRIVE_UPGRADE_MAX_LV, Math.floor(Number(lv) || 0)));
   const pm = Number.isFinite(probMult) && probMult > 0 ? probMult : 1;
   if (id === 'pre_charge') return { charges: Math.min(48, k * 2) };
+  if (id === 'beam_range') return { cells: Math.min(40, 4 + k) };
   if (id === 'over_excite') {
     const baseP = k <= 0 ? 0 : 0.75 * (1 - Math.exp(-0.26 * k));
     return { prob: Math.min(0.75, Math.max(0, baseP * pm)) };
@@ -53,6 +55,7 @@ export function formatUpgradeDelta(id, lv, probMult = 1, t = defaultT) {
   const pct = v => `${Math.round(v * 100)}%`;
   const next = lv + 1;
   if (id === 'pre_charge') return t('upg.delta.pre_charge', { lv, next, cur: cur.charges, nxt: nxt.charges });
+  if (id === 'beam_range') return t('upg.delta.beam_range', { lv, next, cur: cur.cells, nxt: nxt.cells });
   if (id === 'over_excite') return t('upg.delta.over_excite', { lv, next, cur: pct(cur.prob), nxt: pct(nxt.prob) });
   if (id === 'resonance_arc') {
     const curStr = lv <= 0 ? t('upg.delta.locked') : t('upg.delta.resonance_arc_cur', { threshold: cur.threshold, bolts: cur.bolts });

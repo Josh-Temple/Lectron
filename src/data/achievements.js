@@ -1,3 +1,5 @@
+import { OVERDRIVE_RELICS, TACTICAL_RELICS } from './relics.js';
+
 // Pure DOM-free catalog of 24 Steam achievements & Demo build limits (Phase 4C Part 2).
 
 export const DEMO_LIMITS = Object.freeze({
@@ -34,7 +36,7 @@ export const STEAM_ACHIEVEMENTS = Object.freeze([
 
   // Collection & Mastery (5)
   { id: 'ACH_RELICS_30', category: 'collection', check: ({ meta }) => Object.keys(meta?.discoveredRelics || {}).length >= 30 },
-  { id: 'ACH_RELICS_ALL', category: 'collection', check: ({ meta }) => Object.keys(meta?.discoveredRelics || {}).length >= 68 },
+  { id: 'ACH_RELICS_ALL', category: 'collection', check: ({ meta }) => Object.keys(meta?.discoveredRelics || {}).length >= (TACTICAL_RELICS.length + OVERDRIVE_RELICS.length) },
   { id: 'ACH_ANOMALIES_ALL', category: 'collection', check: ({ meta }) => (meta?.seenAnomalies || []).length >= 6 },
   { id: 'ACH_BOSSES_ALL', category: 'collection', check: ({ meta }) => (meta?.seenBosses || []).length >= 6 },
   { id: 'ACH_IONIZE_10000', category: 'collection', check: ({ meta }) => (meta?.stats?.totalIonizations || 0) >= 10000 }

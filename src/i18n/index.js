@@ -1,11 +1,16 @@
 import ja from './ja.js';
 import en from './en.js';
+import zhCN from './zh-CN.js';
 
-export const DICTS = Object.freeze({ ja, en });
+export const DICTS = Object.freeze({ ja, en, 'zh-CN': zhCN });
 export const SUPPORTED_LANGS = Object.freeze(Object.keys(DICTS));
 
 export function detectInitialLang(navLang) {
-  return typeof navLang === 'string' && navLang.toLowerCase().startsWith('ja') ? 'ja' : 'en';
+  if (typeof navLang !== 'string') return 'en';
+  const l = navLang.toLowerCase();
+  if (l.startsWith('ja')) return 'ja';
+  if (l.startsWith('zh')) return 'zh-CN';
+  return 'en';
 }
 
 export function normalizeLang(lang) {
@@ -14,6 +19,7 @@ export function normalizeLang(lang) {
   if (Object.hasOwn(DICTS, lower)) return lower;
   if (lower.startsWith('ja')) return 'ja';
   if (lower.startsWith('en')) return 'en';
+  if (lower.startsWith('zh')) return 'zh-CN';
   return null;
 }
 

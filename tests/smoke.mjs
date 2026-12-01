@@ -1,3 +1,4 @@
+import { OVERDRIVE_RELICS, RELIC_SVG, TACTICAL_RELICS } from '../src/data/relics.js';
 import { OVERDRIVE_STAGE_TRAITS } from '../src/data/anomalies.js';
 import { ACHIEVEMENT_IDS, DEMO_LIMITS, STEAM_ACHIEVEMENTS, evaluateSteamAchievements, isCoreAllowedInBuild, isDemoCapReached } from '../src/data/achievements.js';
 import { isDesktopEnv, mergeMetaUnion, mergeRecordsBest, normalizeUiScale, normalizeWindowMode } from '../src/platform/bridge.js';
@@ -58,7 +59,7 @@ const allSources = Object.fromEntries(allJsFiles.map(f => [path.relative(root, f
 
 // 1. Tuning schema & validation
 assert.deepEqual(defaultTuning(), {
-  tacSlots: 4, odSlots: 6, odCurve: 4.5, probMult: 1,
+  tacSlots: 4, tacRange: 4, odSlots: 6, odCurve: 4.5, probMult: 1,
   speedMult: 1, assistRate: 65, initBurstLv: 4, refillLvInc: 1
 });
 assert.equal(isTuningCustom(defaultTuning()), false);
@@ -146,8 +147,8 @@ for (const curve of [2, 4.5, 8]) {
 
 // 3. OVERDRIVE infinite upgrade formulas, caps & Lv.0-50 boundary safety
 assert.equal(OVERDRIVE_UPGRADE_MAX_LV, 99);
-assert.deepEqual(defaultUpgrades(), { pre_charge: 0, over_excite: 0, pulse_recycle: 0 });
-assert.deepEqual(OVERDRIVE_UPGRADES.map(u => u.id), ['pre_charge', 'over_excite', 'pulse_recycle']);
+assert.deepEqual(defaultUpgrades(), { pre_charge: 0, over_excite: 0, pulse_recycle: 0, beam_range: 0 });
+assert.deepEqual(OVERDRIVE_UPGRADES.map(u => u.id), ['pre_charge', 'over_excite', 'pulse_recycle', 'beam_range']);
 const enI18n = createI18n('en');
 for (const u of OVERDRIVE_UPGRADES) {
   let prevCost = 0;
@@ -189,7 +190,7 @@ for (const key of jaKeys) {
 assert.equal(detectInitialLang('ja'), 'ja');
 assert.equal(detectInitialLang('ja-JP'), 'ja');
 assert.equal(detectInitialLang('en-US'), 'en');
-assert.equal(detectInitialLang('zh-CN'), 'en');
+assert.equal(detectInitialLang('zh-CN'), 'zh-CN');
 assert.equal(detectInitialLang(''), 'en');
 assert.equal(enI18n.t('missing.key.fallback'), 'missing.key.fallback');
 assert.equal(enI18n.t('shop.reroll', { cost: 4 }), 'Reroll (4G)');
@@ -342,6 +343,21 @@ assert.ok(rustLib.includes('open_store_page'), 'Rust open_store_page IPC missing
 // 9e. Bumper loop guard & OVERDRIVE per-stage trait checks
 assert.equal(MAX_BUMPER_BOUNCES, 12);
 assert.equal(OVERDRIVE_STAGE_TRAITS.length, 6);
+
+// 9f. Phase 5 checks (finite range, beam_range, 20 TACTICAL relics, 80 unique SVGs, zh-CN, Steamworks lib.rs)
+assert.equal(TACTICAL_RELICS.length, 20);
+assert.equal(OVERDRIVE_RELICS.length, 60);
+for (const r of [...TACTICAL_RELICS, ...OVERDRIVE_RELICS]) {
+  assert.ok(typeof RELIC_SVG[r.id] === 'string' && RELIC_SVG[r.id].startsWith('<svg'), `Missing dedicated SVG for ${r.id}`);
+}
+assert.equal(calcUpgradeStats('beam_range', 0).cells, 4);
+assert.equal(calcUpgradeStats('beam_range', 4).cells, 8);
+assert.ok(Object.hasOwn(DICTS, 'zh-CN'), 'zh-CN dictionary missing');
+assert.equal(Object.keys(DICTS['zh-CN']).length, Object.keys(DICTS.ja).length);
+assert.equal(detectInitialLang('zh-CN'), 'zh-CN');
+assert.ok(rustLib.includes('run_callbacks()'), 'Rust SingleClient run_callbacks loop missing');
+assert.ok(rustLib.includes('upload_leaderboard_score'), 'Rust upload_leaderboard_score call missing');
+assert.ok(rustLib.includes('encode_leaderboard_score'), 'Rust encode_leaderboard_score missing');
 
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
