@@ -16,6 +16,8 @@ export function createInput({
   let pointerTap = null;
   let turboHold = null;
   let gamepadTurbo = false;
+  let hoverCell = null;
+  let pressCell = null;
 
   function nowMs() {
     return (win.performance || globalThis.performance).now();
@@ -48,6 +50,8 @@ export function createInput({
   function clearPointers() {
     pointerTap = null;
     turboHold = null;
+    pressCell = null;
+    hoverCell = null;
   }
 
   function cancelArmedTool() {
@@ -97,10 +101,26 @@ export function createInput({
         return;
       }
       pointerTap = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      const pRect = canvas.getBoundingClientRect();
+      if (pRect.width > 0 && pRect.height > 0) {
+        const pc = Math.floor((e.clientX - pRect.left) / pRect.width * game.state.gridSize);
+        const pr = Math.floor((e.clientY - pRect.top) / pRect.height * game.state.gridSize);
+        if (pr >= 0 && pr < game.state.gridSize && pc >= 0 && pc < game.state.gridSize) pressCell = { r: pr, c: pc };
+      }
     });
     canvas.addEventListener('pointermove', e => {
       if (pointerTap?.id === e.pointerId && Math.hypot(e.clientX - pointerTap.x, e.clientY - pointerTap.y) > 12) {
         pointerTap = null;
+      pressCell = null;
+        pressCell = null;
+      }
+      if (e.pointerType !== 'touch') {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const c = Math.floor((e.clientX - rect.left) / rect.width * game.state.gridSize);
+          const r = Math.floor((e.clientY - rect.top) / rect.height * game.state.gridSize);
+          hoverCell = (r >= 0 && r < game.state.gridSize && c >= 0 && c < game.state.gridSize) ? { r, c } : null;
+        }
       }
     });
     canvas.addEventListener('pointercancel', clearPointers);
@@ -155,6 +175,7 @@ export function createInput({
 
   return {
     keyboardCell,
+    getPreviewCell: () => pressCell || hoverCell,
     clampKeyboardCell,
     describeKeyboardCell,
     playbackTempo,

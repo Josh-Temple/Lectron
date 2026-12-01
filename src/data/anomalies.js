@@ -16,7 +16,7 @@ export const TACTICAL_BOSSES = [
 export const TACTICAL_BLESSINGS = {
   reserve: { repeat: true },
   ice: {},
-  walls: { repeat: true },
+  walls: { repeat: true, maxRank: 2 },
   discount: { repeat: true },
   chain: {},
   clear: {}

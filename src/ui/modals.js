@@ -104,6 +104,16 @@ export function createModals({
       btnTitleEn.classList.toggle('active-lang', lang === 'en');
       btnTitleEn.setAttribute('aria-pressed', String(lang === 'en'));
     }
+    const btnTitleZh = doc.getElementById('btnTitleLangZh');
+    if (btnTitleZh) {
+      btnTitleZh.classList.toggle('active-lang', lang === 'zh-CN');
+      btnTitleZh.setAttribute('aria-pressed', String(lang === 'zh-CN'));
+    }
+    const btnLangZh = doc.getElementById('btnLangZh');
+    if (btnLangZh) {
+      btnLangZh.classList.toggle('active-lang', lang === 'zh-CN');
+      btnLangZh.setAttribute('aria-pressed', String(lang === 'zh-CN'));
+    }
   }
 
   function saveOrWarn() {
@@ -114,6 +124,12 @@ export function createModals({
     const ct = game.customTuning;
     doc.getElementById('trTacSlots').value = ct.tacSlots;
     doc.getElementById('tvTacSlots').textContent = ct.tacSlots;
+    const trRng = doc.getElementById('trTacRange');
+    const tvRng = doc.getElementById('tvTacRange');
+    if (trRng && tvRng) {
+      trRng.value = ct.tacRange ?? 4;
+      tvRng.textContent = Number(ct.tacRange) <= 0 ? '∞' : String(ct.tacRange ?? 4);
+    }
     doc.getElementById('trOdSlots').value = ct.odSlots;
     doc.getElementById('tvOdSlots').textContent = ct.odSlots;
     doc.getElementById('trCurve').value = ct.odCurve;
@@ -704,7 +720,105 @@ export function createModals({
     startStage(game, false);
   }
 
+  let tutStep = 0;
+
+  function renderTutorialStep() {
+    const dots = doc.getElementById('tutStepDots');
+    const head = doc.getElementById('tutStepHead');
+    const badge = doc.getElementById('tutStepBadge');
+    const desc = doc.getElementById('tutStepDesc');
+    const prevBtn = doc.getElementById('btnTutPrev');
+    const nextBtn = doc.getElementById('btnTutNext');
+    if (!head || !desc) return;
+    const stepNum = tutStep + 1;
+    if (dots) {
+      dots.innerHTML = [0, 1, 2].map(i => `<span class="tut-dot${i === tutStep ? ' active' : ''}"></span>`).join('');
+    }
+    head.textContent = t(`tut.s${stepNum}.head`);
+    if (badge) badge.textContent = `${stepNum} / 3`;
+    desc.textContent = t(`tut.s${stepNum}.desc`);
+    if (prevBtn) prevBtn.disabled = tutStep === 0;
+    if (nextBtn) nextBtn.textContent = tutStep === 2 ? t('tut.finish') : t('tut.next');
+  }
+
+  function openTutorial() {
+    tutStep = 0;
+    renderTutorialStep();
+    const ov = doc.getElementById('tutorialOverlay');
+    if (ov) ov.classList.add('open');
+  }
+
+  function closeTutorial(markSeen = true) {
+    const ov = doc.getElementById('tutorialOverlay');
+    if (ov) ov.classList.remove('open');
+    if (markSeen) {
+      try { win.localStorage?.setItem('lectron.tutorialSeen.v1', '1'); } catch (_) {}
+    }
+  }
+
+  function stepTutorial(delta) {
+    const next = tutStep + Number(delta || 0);
+    if (next < 0) return;
+    if (next > 2) {
+      closeTutorial(true);
+      return;
+    }
+    tutStep = next;
+    renderTutorialStep();
+  }
+
+  function exportBuildCard() {
+    const c = doc.createElement('canvas');
+    c.width = 640;
+    c.height = 360;
+    const g = c.getContext?.('2d');
+    if (!g) {
+      showToast(t('result.cardFail'), '#ff70ab');
+      return;
+    }
+    g.fillStyle = '#070b14';
+    g.fillRect(0, 0, 640, 360);
+    g.strokeStyle = '#00e5ff';
+    g.lineWidth = 3;
+    g.strokeRect(10, 10, 620, 340);
+    g.fillStyle = '#00e5ff';
+    g.font = 'bold 26px sans-serif';
+    g.fillText('LECTRON // BUILD CARD', 28, 52);
+    g.fillStyle = '#e2e8f0';
+    g.font = '16px monospace';
+    const modeLabel = game.mode === 'tactical' ? 'TACTICAL' : 'OVERDRIVE';
+    const scoreTxt = formatScore(game.state.runScore || 0);
+    const seedTxt = game.state.isSeededRun ? ` | SEED: ${game.state.customSeed}` : '';
+    g.fillText(`MODE: ${modeLabel} | STAGE: ${game.state.stage} | CORE: ${game.state.coreId}${seedTxt}`, 28, 88);
+    g.fillText(`SCORE: ${scoreTxt} | MAX CHAIN: ${game.state.maxChainRun || 0}`, 28, 118);
+    const inv = game.state.inv?.[game.mode];
+    const eq = inv?.equipped || [];
+    g.fillStyle = '#94a3b8';
+    g.font = '14px monospace';
+    g.fillText(`RELICS (${eq.length}):`, 28, 158);
+    g.fillStyle = '#f8fafc';
+    eq.slice(0, 12).forEach((rid, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      g.fillText(`- ${t(`relic.${rid}.name`)}`, 28 + col * 295, 186 + row * 24);
+    });
+    try {
+      const url = c.toDataURL('image/png');
+      const a = doc.createElement('a');
+      a.href = url;
+      a.download = `lectron-${game.mode}-s${game.state.stage}.png`;
+      a.click?.();
+      showToast(t('result.cardSaved'), '#00e58b');
+    } catch (_) {
+      showToast(t('result.cardFail'), '#ff70ab');
+    }
+  }
+
   return {
+    openTutorial,
+    closeTutorial,
+    stepTutorial,
+    exportBuildCard,
     syncPreferencesUI,
     saveOrWarn,
     syncTuningUI,

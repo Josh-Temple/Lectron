@@ -115,11 +115,13 @@
       <div class="relic-deck-head">
         <span class="lock-state"><span class="lock-pin"></span><span id="lockLabel">UNLOCKED · タップで装備入替</span></span>
         <span class="deck-right-meta">
+          <span class="range-chip" id="hudRangeChip">RNG 4</span>
           <span class="mut-inline" id="deckMutInline" data-i18n-title="hud.mutInlineTitle" title="OVERDRIVE 変異レベル（クロス / 黄金 / プリズム）" hidden></span>
           <span class="bench-hint" id="slotSummary">装備 0/4 · 控え 0</span>
         </span>
       </div>
       <div class="relic-slots" id="relicSlots"></div>
+      <div class="relic-proc-log" id="relicProcLog" aria-live="off"></div>
     </div>
   </div>
 
@@ -195,6 +197,7 @@
         <div class="lang-switch title-lang-switch" role="group" aria-label="Language">
           <button type="button" class="btn-ghost lang-btn" id="btnTitleLangJa" onclick="setLanguage('ja')">日本語</button>
           <button type="button" class="btn-ghost lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">English</button>
+          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangZh" onclick="setLanguage('zh-CN')">中文</button>
         </div>
       </div>
     </div>
@@ -239,6 +242,11 @@
           <button type="button" class="btn-ghost asc-btn" id="btnAscInc" onclick="stepAscension(1)">+</button>
         </div>
       </div>
+
+      <div class="seed-input-row" id="titleSeedRow">
+        <label class="title-sec-lbl" for="inputSeedRun" data-i18n="title.seedLabel">シード指定（任意）</label>
+        <input type="text" id="inputSeedRun" class="seed-input" maxlength="24" autocomplete="off" data-i18n-placeholder="title.seedPlaceholder" placeholder="空欄で通常公式ラン">
+      </div>
     </div>
   </div>
 </div>
@@ -276,6 +284,7 @@
       <div class="lang-switch" role="group" aria-label="Language">
         <button type="button" class="btn-ghost lang-btn" id="btnLangJa" onclick="setLanguage('ja')">日本語</button>
         <button type="button" class="btn-ghost lang-btn" id="btnLangEn" onclick="setLanguage('en')">English</button>
+          <button type="button" class="btn-ghost lang-btn" id="btnLangZh" onclick="setLanguage('zh-CN')">中文</button>
       </div>
     </div>
     <div class="pref-box">
@@ -342,6 +351,10 @@
       <div class="tune-row">
         <div class="tune-head"><span data-i18n="tune.tacSlots">TACTICAL 装備枠数</span><span id="tvTacSlots">4</span></div>
         <input type="range" id="trTacSlots" min="2" max="12" step="1" oninput="applyTune()">
+      </div>
+      <div class="tune-row">
+        <div class="tune-head"><span data-i18n="tune.tacRange">TACTICAL 基本射程（0=無制限）</span><span id="tvTacRange">4</span></div>
+        <input type="range" id="trTacRange" min="0" max="6" step="1" oninput="applyTune()">
       </div>
       <div class="tune-row">
         <div class="tune-head"><span data-i18n="tune.odSlots">OVERDRIVE 装備枠数</span><span id="tvOdSlots">6</span></div>
@@ -475,12 +488,32 @@
   </div>
 </div>
 
+<!-- 3-Step Interactive Onboarding Modal -->
+<div class="overlay" id="tutorialOverlay" role="dialog" aria-labelledby="tutTitle">
+  <div class="modal help-modal">
+    <div class="modal-head" style="padding-bottom:6px;">
+      <div class="modal-title" id="tutTitle" data-i18n="tut.title">QUICK ONBOARDING</div>
+      <button type="button" class="btn-ghost" id="btnTutSkip" onclick="closeTutorial(true)" data-i18n="tut.skip">スキップ</button>
+    </div>
+    <div class="tut-step-dots" id="tutStepDots"></div>
+    <div class="help-block" id="tutCardBody">
+      <div class="help-h"><span id="tutStepHead"></span><span id="tutStepBadge" style="color:var(--cyan);font-size:10px;"></span></div>
+      <div class="help-p" id="tutStepDesc"></div>
+    </div>
+    <div class="res-actions" style="margin-top:12px;">
+      <button type="button" class="btn-ghost" id="btnTutPrev" onclick="stepTutorial(-1)" data-i18n="tut.prev">戻る</button>
+      <button type="button" class="btn-primary" id="btnTutNext" onclick="stepTutorial(1)" data-i18n="tut.next">次へ</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="resultOverlay" role="dialog" aria-labelledby="resTitle">
   <div class="modal" style="text-align:center;">
     <div class="modal-title" id="resTitle" style="color:var(--pink);">RUN ENDED</div>
     <div id="resBody" style="font-size:13px;color:var(--ink2);line-height:1.6;"></div>
     <div class="res-actions">
       <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()" data-i18n="result.copyBtn">戦績をコピー</button>
+      <button class="btn-ghost" id="btnExportCard" onclick="exportBuildCard()" data-i18n="result.cardBtn">ビルドカード保存</button>
       <button class="btn-ghost" id="btnResultTitle" onclick="returnToTitleFromResult()" data-i18n="result.titleBtn">タイトルへ戻る</button>
       <button class="btn-primary" onclick="restartRun()" data-i18n="result.retryBtn">もう一度挑戦する</button>
     </div>

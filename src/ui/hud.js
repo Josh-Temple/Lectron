@@ -4,6 +4,7 @@ import { getAreaTheme } from '../data/config.js';
 import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
 import { relicIcon } from '../data/relics.js';
 import { calcUpgradeStats } from '../data/upgrades.js';
+import { beamRangeCells } from '../core/simulation.js';
 import {
   countRemainingDrops,
   curInv,
@@ -91,14 +92,32 @@ export function createHud({
     el._t = win.setTimeout(() => el.classList.remove('show'), ms);
   }
 
+  function renderRelicProcLog() {
+    const logEl = doc.getElementById('relicProcLog');
+    if (!logEl) return;
+    const entries = game.state.tapRelicLog || [];
+    if (!entries.length) {
+      logEl.innerHTML = `<span class="proc-log-empty">${t('hud.procLogEmpty')}</span>`;
+      return;
+    }
+    logEl.innerHTML = entries.slice(-5).map(e =>
+      `<span class="proc-log-chip">${t(`relic.${e.id}.short`)} x${e.count}</span>`
+    ).join('');
+  }
+
   function triggerRelicProc(id) {
+    const log = game.state.tapRelicLog || (game.state.tapRelicLog = []);
+    const existing = log.find(e => e.id === id);
+    if (existing) existing.count++;
+    else log.push({ id, count: 1 });
+    renderRelicProcLog();
     const slot = doc.querySelector(`.relic-slot[data-relic-id="${id}"]`);
     if (!slot) return;
     slot.classList.remove('proc');
     void slot.offsetWidth;
     slot.classList.add('proc');
     win.clearTimeout(procTimers[id]);
-    procTimers[id] = win.setTimeout(() => slot.classList.remove('proc'), 240);
+    procTimers[id] = win.setTimeout(() => slot.classList.remove('proc'), 380);
   }
 
   function flashAnomaly(message) {
@@ -336,6 +355,12 @@ export function createHud({
       } else if (state.activeTool === 'push_one') {
         chassis.classList.add('aim-swap');
         bLeft.textContent = state.swapFirst ? t('hud.bannerPush2') : t('hud.bannerPush1');
+      } else if (state.activeTool === 'bumper_flip') {
+        chassis.classList.add('aim-swap');
+        bLeft.textContent = t('hud.bannerBumperFlip');
+      } else if (state.activeTool === 'relay_node') {
+        chassis.classList.add('aim-swap');
+        bLeft.textContent = t('hud.bannerRelayNode');
       }
       bRight.textContent = t('hud.cancel');
     } else if (isTac) {
@@ -409,6 +434,42 @@ export function createHud({
       };
       tBar.appendChild(btn);
     }
+    if (isTac && hasRelic(game, 'bumper_flip')) {
+      const btn = doc.createElement('button');
+      btn.className = 'tool-btn skill-btn' + (state.activeTool === 'bumper_flip' ? ' armed-swap' : '');
+      btn.textContent = t('hud.skillBumperFlip') + (state.bumperFlipUsed ? t('hud.skillUsed') : '');
+      btn.disabled = state.bumperFlipUsed;
+      btn.onclick = e => {
+        if (state.busy || state.bumperFlipUsed) return;
+        state.activeTool = state.activeTool === 'bumper_flip' ? null : 'bumper_flip';
+        state.swapFirst = null;
+        audio.mechClick('equip');
+        updateUI();
+        if (e.detail === 0) canvas.focus();
+      };
+      tBar.appendChild(btn);
+    }
+    if (isTac && hasRelic(game, 'relay_node')) {
+      const btn = doc.createElement('button');
+      btn.className = 'tool-btn skill-btn' + (state.activeTool === 'relay_node' ? ' armed-swap' : '');
+      btn.textContent = t('hud.skillRelayNode') + (state.relayNodeUsed ? t('hud.skillUsed') : '');
+      btn.disabled = state.relayNodeUsed;
+      btn.onclick = e => {
+        if (state.busy || state.relayNodeUsed) return;
+        state.activeTool = state.activeTool === 'relay_node' ? null : 'relay_node';
+        state.swapFirst = null;
+        audio.mechClick('equip');
+        updateUI();
+        if (e.detail === 0) canvas.focus();
+      };
+      tBar.appendChild(btn);
+    }
+    const rngChip = doc.getElementById('hudRangeChip');
+    if (rngChip) {
+      const cells = beamRangeCells(game, { forPreview: true });
+      rngChip.textContent = t('hud.rangeChip', { val: Number.isFinite(cells) ? String(cells) : '∞' });
+    }
+    renderRelicProcLog();
     if (tBar.children.length === 0) {
       tBar.innerHTML = `<div class="tool-empty-note">${t('hud.toolEmpty')}</div>`;
     }

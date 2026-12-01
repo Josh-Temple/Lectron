@@ -1,5 +1,6 @@
 import { getAreaTheme } from '../data/config.js';
 import { hasRelic } from '../core/state.js';
+import { traceTacticalRangePreview } from '../core/simulation.js';
 import { CLOUD_SAMPLES, getCloudHex, getCloudKey, stampCloud } from './sprites.js';
 
 export function drawRoundedRect(ctx, x, y, w, h, rad) {
@@ -26,7 +27,7 @@ export function traceOctagon(ctx, r) {
   ctx.closePath();
 }
 
-export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, clampKeyboardCell, reducedMotion }) {
+export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, previewCell = null, clampKeyboardCell, reducedMotion }) {
   const { state, grid, bumpers, droplets, particles, rings, arcs, floaters, preferences, boardPx } = game;
   ctx.save();
   ctx.clearRect(0, 0, boardPx, boardPx);
@@ -104,6 +105,62 @@ export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, c
     ctx.strokeStyle = state.mirrorShieldActive ? '#00e5ff' : 'rgba(167, 139, 250, 0.55)';
     ctx.lineWidth = state.mirrorShieldActive ? 3 : 2;
     ctx.strokeRect(2, 2, boardPx - 4, boardPx - 4);
+  }
+
+  // 1b. Boss Frame Perimeter Effect (flat stroke)
+  const isBossStage = (game.mode === 'tactical' && game.tacticalRoute?.active === 'boss') || (isOvd && !!state.bossMod);
+  if (isBossStage) {
+    const bossPulse = quiet ? 0.45 : 0.32 + 0.22 * Math.sin(tSec * 3.2);
+    const bossCol = (state.bossMod?.id === 'freeze' || game.tacticalRoute?.boss?.traits?.includes('freeze'))
+      ? `rgba(56, 189, 248, ${bossPulse})`
+      : `rgba(255, 46, 126, ${bossPulse})`;
+    ctx.save();
+    ctx.strokeStyle = bossCol;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(2, 2, game.boardPx - 4, game.boardPx - 4);
+    const kLen = Math.max(12, cs * 0.28);
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(2, kLen); ctx.lineTo(2, 2); ctx.lineTo(kLen, 2);
+    ctx.moveTo(game.boardPx - kLen, 2); ctx.lineTo(game.boardPx - 2, 2); ctx.lineTo(game.boardPx - 2, kLen);
+    ctx.moveTo(2, game.boardPx - kLen); ctx.lineTo(2, game.boardPx - 2); ctx.lineTo(kLen, game.boardPx - 2);
+    ctx.moveTo(game.boardPx - kLen, game.boardPx - 2); ctx.lineTo(game.boardPx - 2, game.boardPx - 2); ctx.lineTo(game.boardPx - 2, game.boardPx - kLen);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 1c. TACTICAL Finite Range Preview (below atoms, flat stroke)
+  if (!isOvd && !state.busy && !state.activeTool && !state.stageCleared && !state.runOver) {
+    const focusActive = doc.activeElement === canvas || doc.body?.dataset?.inputMode === 'gamepad';
+    const targetCell = previewCell || (focusActive ? keyboardCell : null);
+    if (targetCell && grid[targetCell.r]?.[targetCell.c]) {
+      const traces = traceTacticalRangePreview(game, targetCell.r, targetCell.c);
+      if (traces.length) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.55)';
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        for (const tr of traces) {
+          if (tr.points.length < 2) continue;
+          ctx.beginPath();
+          ctx.moveTo(tr.points[0][0] * cs, tr.points[0][1] * cs);
+          for (let pi = 1; pi < tr.points.length; pi++) {
+            ctx.lineTo(tr.points[pi][0] * cs, tr.points[pi][1] * cs);
+          }
+          ctx.stroke();
+          if (tr.endedByRange) {
+            const last = tr.points[tr.points.length - 1];
+            ctx.beginPath();
+            ctx.setLineDash([]);
+            ctx.arc(last[0] * cs, last[1] * cs, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.setLineDash([4, 4]);
+          }
+        }
+        ctx.restore();
+      }
+    }
   }
 
   // 2. Wave 2 Preview Ghosts (Tactical Stage 11+)

@@ -3,12 +3,26 @@ use std::path::PathBuf;
 use tauri::{AppHandle, WebviewWindow};
 
 #[cfg(feature = "steam")]
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+#[cfg(feature = "steam")]
+use std::thread;
+#[cfg(feature = "steam")]
+use std::time::Duration;
 
 #[cfg(feature = "steam")]
 struct SteamState {
-    client: Mutex<Option<steamworks::Client>>,
+    client: Arc<Mutex<Option<steamworks::Client>>>,
     app_id: u32,
+}
+
+/// Monotonic log10 encoding so scores up to 1e300 fit safely in Steam i32 leaderboards.
+/// Scores < 1,000,000 map cleanly while > 1e18 never clamp at i32::MAX.
+pub fn encode_leaderboard_score(score: f64) -> i32 {
+    if !score.is_finite() || score <= 0.0 {
+        return 0;
+    }
+    let scaled = (score.max(1.0).log10() * 1_000_000.0).round();
+    scaled.clamp(0.0, i32::MAX as f64) as i32
 }
 
 #[cfg(feature = "steam")]
@@ -18,9 +32,19 @@ impl SteamState {
             .ok()
             .and_then(|v| v.parse::<u32>().ok())
             .unwrap_or(480); // 480 = Spacewar dev fallback
-        let client = steamworks::Client::init_app(app_id).ok().map(|(c, _single)| c);
+        let client = match steamworks::Client::init_app(app_id) {
+            Ok((c, single)) => {
+                // Drive Steamworks async callbacks (achievements, leaderboards) continuously.
+                thread::spawn(move || loop {
+                    single.run_callbacks();
+                    thread::sleep(Duration::from_millis(100));
+                });
+                Some(c)
+            }
+            Err(_) => None,
+        };
         Self {
-            client: Mutex::new(client),
+            client: Arc::new(Mutex::new(client)),
             app_id,
         }
     }
@@ -116,6 +140,7 @@ fn submit_daily_score(
     score: f64,
     chain: u32,
 ) -> bool {
+    let client_arc = Arc::clone(&state.client);
     let guard = match state.client.lock() {
         Ok(g) => g,
         Err(_) => return false,
@@ -124,7 +149,7 @@ fn submit_daily_score(
         return false;
     };
     let board_name = format!("daily_{date_key}");
-    let clamped_score = score.clamp(0.0, i32::MAX as f64) as i32;
+    let encoded_score = encode_leaderboard_score(score);
     let details = [chain as i32];
     client.user_stats().find_or_create_leaderboard(
         &board_name,
@@ -132,7 +157,17 @@ fn submit_daily_score(
         steamworks::LeaderboardDisplayType::Numeric,
         move |res| {
             if let Ok(Some(lb)) = res {
-                let _ = (lb, clamped_score, details);
+                if let Ok(cguard) = client_arc.lock() {
+                    if let Some(c) = cguard.as_ref() {
+                        c.user_stats().upload_leaderboard_score(
+                            &lb,
+                            steamworks::UploadScoreMethod::KeepBest,
+                            encoded_score,
+                            &details,
+                            |_upload_res| {},
+                        );
+                    }
+                }
             }
         },
     );

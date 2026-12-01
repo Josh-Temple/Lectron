@@ -162,7 +162,7 @@ debug.w.debugAddCoins();
 assert.equal(debug.t.state.coins, 54);
 assert.equal(debug.t.state.isDebugUsed, true);
 debug.w.debugUnlockAll();
-assert.equal(debug.t.state.inv.tactical.owned.length, 8);
+assert.equal(debug.t.state.inv.tactical.owned.length, 20);
 debug.w.debugSkipStage();
 assert.equal(debug.t.state.stage, 2);
 
@@ -170,7 +170,7 @@ assert.equal(debug.t.state.stage, 2);
 const resumed = launch({ saved: debug.saved });
 assert.equal(resumed.t.state.stage, 2);
 assert.equal(resumed.t.state.coins, 54);
-assert.equal(resumed.t.state.inv.tactical.owned.length, 8);
+assert.equal(resumed.t.state.inv.tactical.owned.length, 20);
 assert.equal(resumed.t.state.isDebugUsed, true);
 resumed.w.restartRun();
 const afterReset = launch({ saved: resumed.saved });
@@ -231,7 +231,7 @@ od.w.debugAddCoins(); od.w.debugAddCoins(); od.w.debugAddCoins();
 od.t.state.stageCleared = true;
 od.t.openShop(4, 2);
 assert.equal(od.el('shopUpgrades').hidden, false);
-assert.equal(od.el('upgradeItems').children.length, 3);
+assert.equal(od.el('upgradeItems').children.length, 4);
 for (const uid of ['pre_charge', 'over_excite', 'pulse_recycle']) {
   const c0 = od.t.calcUpgradeCost(uid, 0), c1 = od.t.calcUpgradeCost(uid, 1), c2 = od.t.calcUpgradeCost(uid, 2);
   assert.ok(c0 > 0 && c1 > c0 && c2 > c1);
@@ -297,7 +297,7 @@ const legacySave = JSON.stringify({
 });
 const legacyBoot = launch({ saved: new Map([['lectron.run.v1:/Lectron/', legacySave]]) });
 assert.equal(legacyBoot.t.getMode(), 'overdrive');
-assert.deepEqual(legacyBoot.t.state.inv.overdrive.upgrades, { pre_charge: 3, over_excite: 0, pulse_recycle: 0 });
+assert.deepEqual(legacyBoot.t.state.inv.overdrive.upgrades, { pre_charge: 3, over_excite: 0, pulse_recycle: 0, beam_range: 0 });
 assert.equal('score_mult' in legacyBoot.t.state.inv.overdrive.upgrades, false);
 assert.equal('obstacle' in legacyBoot.t.state.odEconomy.upgrades, false);
 
@@ -450,7 +450,7 @@ damp.t.createEmptyBoard(6);
 damp.t.getGrid()[2][4] = damp.t.makeDrop(1, 4);
 damp.t.spawnDroplet(2, 0, 1, 0, { pierce: true });
 damp.t.spawnDroplet(1, 0, 1, 0, { pierce: true });
-assert.ok(damp.t.getDroplets()[0].rangeLeft < damp.t.getDroplets()[1].rangeLeft);
+assert.equal(damp.t.getDroplets()[0].rangeLeft, damp.t.getDroplets()[1].rangeLeft);
 for (let i = 1; i <= 60; i++) damp.t.loop(i * 16);
 assert.equal(damp.t.getDroplets().length, 0);
 assert.equal(damp.t.getGrid()[2][4].lv, 1);
@@ -780,7 +780,7 @@ console.log('PASS: cooling final-cell regression and OVERDRIVE scaling, hazard t
 const storeRun = overdrive(['wall_reflect', 'chain_ripple', 'overload_reactor', 'saver_wallet', 'ion_mining', 'cross_burst']);
 storeRun.t.state.coins = 1000;
 storeRun.t.openShop();
-assert.equal(storeRun.el('upgradeItems').children.length, 3);
+assert.equal(storeRun.el('upgradeItems').children.length, 4);
 assert.equal(storeRun.t.state.odEconomy.pool.length, 24);
 const rankBefore = storeRun.t.state.inv.overdrive.equipped.length;
 const upgrade = (run, i) => run.el('upgradeItems').children[i].querySelector('button').click();
@@ -1578,4 +1578,20 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(oRun.el('titleMainView').hidden, false);
   assert.equal(oRun.el('titleSetupView').hidden, true);
   console.log('PASS: PR #22 (bumper closed-loop guard, OVERDRIVE per-stage traits across refills/autosave, and 2-step title flow)');
+}
+
+// Phase 5: Unified 4-cell finite range, beam_range upgrade, range preview, 20 TACTICAL relics, tutorial, zh-CN, Seeded Run
+{
+  const p5 = launch({});
+  p5.w.setLanguage('zh-CN');
+  assert.equal(p5.t.i18n.getLang(), 'zh-CN');
+  p5.w.setLanguage('ja');
+  assert.equal(p5.t.i18n.getLang(), 'ja');
+  p5.w.openTutorial();
+  p5.w.stepTutorial(1);
+  p5.w.stepTutorial(1);
+  p5.w.stepTutorial(1); // finishes and closes
+  assert.equal(p5.t.tuning.tacRange, 4);
+  assert.equal(p5.t.state.inv.overdrive.upgrades.beam_range, 0);
+  console.log('PASS: Phase 5 (unified 4-cell finite range, beam_range upgrade, 20 TACTICAL relics, 3-step onboarding, zh-CN)');
 }
