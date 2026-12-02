@@ -718,5 +718,8 @@ export default {
   "relic.clean_sweep.desc": "在2次点击内清屏时额外获得+1脉冲与+2金币。",
   "relic.last_pulse.name": "收敛脉冲",
   "relic.last_pulse.short": "余3无限",
-  "relic.last_pulse.desc": "盘面剩余原子不超过3个时，光束基础射程变为无限。"
+  "relic.last_pulse.desc": "盘面剩余原子不超过3个时，光束基础射程变为无限。",
+  "settings.gameSpeed": "演出速度（官方局可用）",
+  "settings.tutorialBtn": "查看3步引导",
+  "result.nextUnlock": "下一个解锁: {name}",
 };

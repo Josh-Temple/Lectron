@@ -767,4 +767,7 @@ export default {
   'relic.last_pulse.name': 'Convergence Pulse',
   'relic.last_pulse.short': '<=3 Inf Range',
   'relic.last_pulse.desc': 'When 3 or fewer atoms remain on the board, base beam range becomes unlimited.',
+  'settings.gameSpeed': 'Animation Speed (Official)',
+  'settings.tutorialBtn': '3-Step Guide',
+  'result.nextUnlock': 'Next Unlock: {name}',
 };

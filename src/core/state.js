@@ -184,7 +184,7 @@ export function createGameContext(options = {}) {
     tacticalRoute: null,
     tuning: defaultTuning(),
     customTuning: defaultTuning(),
-    preferences: { numbers: false, reduceMotion: false, lang: initialLang, bgmVolume: 55, sfxVolume: 85, windowMode: 'windowed', uiScale: 100 },
+    preferences: { numbers: false, reduceMotion: false, lang: initialLang, bgmVolume: 55, sfxVolume: 85, gameSpeed: 1, windowMode: 'windowed', uiScale: 100 },
     records: {
       tactical: { stage: 0, score: 0, chain: 0 },
       overdrive: { stage: 0, score: 0, chain: 0 }
@@ -351,6 +351,7 @@ export function savePreferences(game) {
         lang: game.preferences.lang,
         bgmVolume: game.preferences.bgmVolume,
         sfxVolume: game.preferences.sfxVolume,
+      gameSpeed: game.preferences.gameSpeed || 1,
         windowMode: game.preferences.windowMode,
         uiScale: game.preferences.uiScale
       }

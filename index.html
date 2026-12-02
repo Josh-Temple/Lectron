@@ -300,7 +300,18 @@
         <div class="tune-head"><span data-i18n="settings.sfxVol">SE 音量</span><span id="valSfxVol">85%</span></div>
         <input type="range" id="prefSfxVol" min="0" max="100" step="5" value="85">
       </div>
-      <div><button class="btn-ghost" onclick="resetPreferences()" data-i18n="settings.resetBtn">設定を初期化</button></div>
+            <div class="pref-vol-row">
+        <div class="tune-head"><span data-i18n="settings.gameSpeed">演出速度（公式ラン対応）</span></div>
+        <div class="lang-switch" role="group" aria-label="Game Speed">
+          <button type="button" class="btn-ghost lang-btn" id="btnSpeed1" onclick="setGameSpeed(1)">1x</button>
+          <button type="button" class="btn-ghost lang-btn" id="btnSpeed15" onclick="setGameSpeed(1.5)">1.5x</button>
+          <button type="button" class="btn-ghost lang-btn" id="btnSpeed2" onclick="setGameSpeed(2)">2x</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-ghost" id="btnOpenTutorial" onclick="closeModal('tuneOverlay'); openTutorial();" data-i18n="settings.tutorialBtn">3ステップガイドを見る</button>
+        <button class="btn-ghost" onclick="resetPreferences()" data-i18n="settings.resetBtn">設定を初期化</button>
+      </div>
     </div>
     <div class="pref-box desktop-only" id="desktopDisplayBox">
       <div class="sec-lbl" data-i18n="settings.secDisplay">画面表示（デスクトップ版）</div>
@@ -402,7 +413,7 @@
   <div class="modal help-modal">
     <div class="modal-head" style="padding-bottom:6px;">
       <div class="modal-title" id="helpTitle" data-i18n="help.title">? QUICK GUIDE · 遊び方</div>
-      <button class="btn-ghost" id="btnHelpClose" onclick="closeModal('helpOverlay')" data-i18n="help.close">閉じる</button>
+      <div style="display:flex;gap:6px;"><button type="button" class="btn-ghost" id="btnHelpTutorial" onclick="closeModal('helpOverlay'); openTutorial();" data-i18n="settings.tutorialBtn">3ステップガイドを見る</button><button class="btn-ghost" id="btnHelpClose" onclick="closeModal('helpOverlay')" data-i18n="help.close">閉じる</button></div>
     </div>
     <div class="help-block">
       <div class="help-h"><span data-i18n="help.h1">1. 電子雲の色と励起段階</span><span style="color:var(--pink);font-size:10px;" data-i18n="help.h1Sub">臨界＋1発＝電離！</span></div>

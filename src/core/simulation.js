@@ -411,7 +411,7 @@ export function traceTacticalRangePreview(game, r, c) {
 export function spawnDroplet(game, r, c, dx, dy, opts = {}) {
   if (game.droplets.length >= MAX_DROPLETS) return;
   const cellSz = game.boardPx / game.state.gridSize;
-  const speedBase = (game.boardPx * 0.92) * game.tuning.speedMult;
+  const speedBase = (game.boardPx * 0.92) * (game.preferences?.gameSpeed || 1) * game.tuning.speedMult;
   const mag = Math.hypot(dx, dy) || 1;
   game.droplets.push({
     x: (c + 0.5) * cellSz,
@@ -1577,6 +1577,8 @@ export function stepChain(game, dt, simDt) {
           exciteCell(game, best[0], best[1], 1, false, 0);
         }
       }
+      spawnRing(game, d.x, d.y, '#7df3ff', cellSz * 0.28);
+      spawnParticles(game, d.x, d.y, '#00e5ff', 3);
       game.droplets.splice(i, 1);
     } else {
       if (hasRelic(game, 'vacuum_bridge')) {
