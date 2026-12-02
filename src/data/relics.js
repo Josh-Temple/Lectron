@@ -198,10 +198,10 @@ export const OVERDRIVE_RELICS = [
   { id: 'hyper_grid', rarity: 'mythic', roleKey: 'role.chain', roleCls: 'role-chain', cost: 140 },
   { id: 'prism_cascade', rarity: 'mythic', roleKey: 'role.mut', roleCls: 'role-mut', cost: 150 },
   { id: 'golden_fever', rarity: 'rare', roleKey: 'role.gold', roleCls: 'role-gold', cost: 22 },
-  { id: 'cross_matrix', rarity: 'common', roleKey: 'role.chain', roleCls: 'role-chain', cost: 9 },
+  { id: 'cross_matrix', rarity: 'common', roleKey: 'role.chain', roleCls: 'role-chain', cost: 8 },
   { id: 'tool_overclock', rarity: 'rare', roleKey: 'role.tool', roleCls: 'role-tool', cost: 20 },
-  { id: 'debt_engine', rarity: 'epic', roleKey: 'role.risk', roleCls: 'role-risk', cost: 48 },
-  { id: 'reroll_reactor', rarity: 'common', roleKey: 'role.mult', roleCls: 'role-mult', cost: 10 }
+  { id: 'debt_engine', rarity: 'epic', roleKey: 'role.risk', roleCls: 'role-risk', cost: 50 },
+  { id: 'reroll_reactor', rarity: 'common', roleKey: 'role.mult', roleCls: 'role-mult', cost: 8 }
 ];
 
 export function roleBadgeHtml(kind, item, t = defaultT) {
