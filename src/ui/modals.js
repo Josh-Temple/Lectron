@@ -115,11 +115,13 @@ export function createModals({
     }
     const btnTitleZh = doc.getElementById('btnTitleLangZh');
     if (btnTitleZh) {
+      btnTitleZh.hidden = true;
       btnTitleZh.classList.toggle('active-lang', lang === 'zh-CN');
       btnTitleZh.setAttribute('aria-pressed', String(lang === 'zh-CN'));
     }
     const btnLangZh = doc.getElementById('btnLangZh');
     if (btnLangZh) {
+      btnLangZh.hidden = true;
       btnLangZh.classList.toggle('active-lang', lang === 'zh-CN');
       btnLangZh.setAttribute('aria-pressed', String(lang === 'zh-CN'));
     }
@@ -819,6 +821,8 @@ export function createModals({
     if (ov) ov.classList.remove('open');
     if (markSeen) {
       try { win.localStorage?.setItem('lectron.tutorialSeen.v1', '1'); } catch (_) {}
+      const banner = doc.getElementById('onboardingBanner');
+      if (banner) banner.hidden = true;
     }
   }
 

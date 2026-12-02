@@ -93,16 +93,69 @@ export function createHud({
   }
 
   function renderRelicProcLog() {
-    const logEl = doc.getElementById('relicProcLog');
-    if (!logEl) return;
     const entries = game.state.tapRelicLog || [];
-    if (!entries.length) {
-      logEl.innerHTML = `<span class="proc-log-empty">${t('hud.procLogEmpty')}</span>`;
-      return;
+    const html = !entries.length
+      ? `<span class="proc-log-empty">${t('hud.procLogEmpty')}</span>`
+      : entries.slice(-5).map(e =>
+        `<span class="proc-log-chip">${t(`relic.${e.id}.short`)} x${e.count}</span>`
+      ).join('');
+    for (const id of ['relicProcLog', 'desktopProcLog']) {
+      const logEl = doc.getElementById(id);
+      if (logEl) logEl.innerHTML = html;
     }
-    logEl.innerHTML = entries.slice(-5).map(e =>
-      `<span class="proc-log-chip">${t(`relic.${e.id}.short`)} x${e.count}</span>`
-    ).join('');
+  }
+
+  function isTutorialSeen() {
+    try { return win.localStorage?.getItem('lectron.tutorialSeen.v1') === '1'; } catch (_) { return false; }
+  }
+
+  function markTutorialSeen() {
+    try { win.localStorage?.setItem('lectron.tutorialSeen.v1', '1'); } catch (_) {}
+  }
+
+  function dismissOnboardingBanner() {
+    markTutorialSeen();
+    const banner = doc.getElementById('onboardingBanner');
+    if (banner && !banner.hidden) {
+      banner.hidden = true;
+      resizeCanvas();
+    }
+  }
+
+  function syncOnboardingBanner() {
+    const banner = doc.getElementById('onboardingBanner');
+    if (!banner) return;
+    const inTitle = doc.getElementById('titleOverlay')?.classList.contains('open');
+    const onRoute = game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage';
+    if (game.state.tappedThisStage && !isTutorialSeen()) {
+      markTutorialSeen();
+    }
+    const shouldShow = !isTutorialSeen() && !inTitle && !onRoute && !game.state.runOver &&
+      game.state.stage === 1 && !game.state.tappedThisStage;
+    const wasHidden = Boolean(banner.hidden);
+    banner.hidden = !shouldShow;
+    if (shouldShow) {
+      const badge = doc.getElementById('onboardBadge');
+      const txt = doc.getElementById('onboardText');
+      if (badge) badge.textContent = t('onboard.step1Badge');
+      if (txt) txt.textContent = t('onboard.step1Hint');
+    }
+    if (wasHidden !== banner.hidden) resizeCanvas();
+  }
+
+  function renderDesktopCockpit() {
+    const { state } = game;
+    const coreEl = doc.getElementById('cockpitCoreVal');
+    if (coreEl) coreEl.textContent = t(`core.${state.coreId || 'standard'}.name`);
+    const rngEl = doc.getElementById('cockpitRangeVal');
+    if (rngEl) {
+      const cells = beamRangeCells(game, { forPreview: true });
+      rngEl.textContent = t('hud.rangeChip', { val: Number.isFinite(cells) ? String(cells) : '∞' });
+    }
+    const scoreEl = doc.getElementById('cockpitScoreVal');
+    if (scoreEl) scoreEl.textContent = formatScore(state.runScore || 0);
+    const chainEl = doc.getElementById('cockpitChainVal');
+    if (chainEl) chainEl.textContent = String(state.maxChainRun || 0);
   }
 
   function triggerRelicProc(id) {
@@ -233,6 +286,7 @@ export function createHud({
         : t('hud.waveSub', { wave: state.wave });
       renderOvdTapStatus();
     }
+    renderDesktopCockpit();
   }
 
   function updateUI() {
@@ -470,6 +524,8 @@ export function createHud({
       rngChip.textContent = t('hud.rangeChip', { val: Number.isFinite(cells) ? String(cells) : '∞' });
     }
     renderRelicProcLog();
+    renderDesktopCockpit();
+    syncOnboardingBanner();
     if (tBar.children.length === 0) {
       tBar.innerHTML = `<div class="tool-empty-note">${t('hud.toolEmpty')}</div>`;
     }
@@ -594,6 +650,8 @@ export function createHud({
     updateLiveHUD,
     updateUI,
     renderTacticalRoute,
-    syncTacticalScreen
+    syncTacticalScreen,
+    syncOnboardingBanner,
+    dismissOnboardingBanner
   };
 }

@@ -1637,3 +1637,51 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(fr.t.state.inv.overdrive.owned.length, beforeOwned + 1, 'relic_hunt must grant 1 unowned relic cleanly');
   console.log('PASS: Regression (OVERDRIVE NaN freeze guard, beam age cap, and relic_hunt maxSlots import)');
 }
+
+// Critical Review Polish: twin_tap Mythic relic (+2 direct tap excitation & +1 orthogonal 4-neighbor shockwave)
+{
+  const tt = overdrive(['twin_tap']);
+  tt.t.createEmptyBoard(6);
+  const g = tt.t.getGrid();
+  g[2][2] = tt.t.makeDrop(1, 4); // tapped cell: lv 1 -> 3 (+2)
+  g[1][2] = tt.t.makeDrop(1, 4); // N neighbor: lv 1 -> 2 (+1)
+  g[3][2] = tt.t.makeDrop(3, 4); // S neighbor: lv 3 -> 4 (bursts!)
+  g[2][1] = tt.t.makeDrop(2, 4); // W neighbor: lv 2 -> 3 (+1)
+  g[2][3] = tt.t.makeDrop(1, 4); // E neighbor: lv 1 -> 2 (+1)
+  g[1][1] = tt.t.makeDrop(1, 4); // Diagonal neighbor: untouched (lv 1)
+  tt.t.activateCell(2, 2);
+  assert.equal(g[2][2].lv, 3, 'twin_tap direct tap must deal +2 excitation');
+  assert.equal(g[1][2].lv, 2, 'twin_tap shockwave must deal +1 to north neighbor');
+  assert.equal(g[3][2], null, 'twin_tap shockwave must burst critical south neighbor');
+  assert.equal(g[2][1].lv, 3, 'twin_tap shockwave must deal +1 to west neighbor');
+  assert.equal(g[2][3].lv, 2, 'twin_tap shockwave must deal +1 to east neighbor');
+  assert.equal(g[1][1].lv, 1, 'twin_tap shockwave must not hit diagonal neighbors');
+  assert.ok(tt.t.state.tapRelicLog.some(e => e.id === 'twin_tap'), 'twin_tap must emit relicProc');
+  assert.ok(tt.t.getDroplets().length > 0, 'bursting neighbor via twin_tap shockwave must spawn droplets');
+
+  // Verify zh-CN UI buttons remain hidden while programmatic setLanguage('zh-CN') works
+  assert.equal(tt.el('btnTitleLangZh').hidden, true, 'btnTitleLangZh must stay hidden in UI');
+  assert.equal(tt.el('btnLangZh').hidden, true, 'btnLangZh must stay hidden in UI');
+
+  // Verify first-run onboarding banner shows on Stage 1-1 of OVERDRIVE from Title and dismisses on first tap
+  const ob = launch({ navLang: 'en-US' });
+  assert.equal(ob.el('onboardingBanner').hidden, true, 'Onboarding banner must stay hidden while title overlay is open');
+  ob.w.startModeFromTitle('overdrive');
+  assert.equal(ob.el('onboardingBanner').hidden, false, 'Onboarding banner must show on Stage 1-1 of a brand-new OVERDRIVE run');
+  assert.ok(ob.el('onboardText').textContent.includes('Tap a glowing electron cloud'), 'Onboarding banner must display step 1 hint');
+  const targetCell = pick(ob.t.getGrid());
+  ob.t.activateCell(targetCell.r, targetCell.c);
+  assert.equal(ob.el('onboardingBanner').hidden, true, 'Onboarding banner must dismiss cleanly after first tap');
+  assert.equal(ob.saved.get('lectron.tutorialSeen.v1'), '1', 'Onboarding completion must persist');
+
+  // Verify returning player does not see onboarding banner again
+  const obReturn = launch({ navLang: 'en-US', saved: ob.saved });
+  obReturn.w.startModeFromTitle('overdrive');
+  assert.equal(obReturn.el('onboardingBanner').hidden, true, 'Returning player must not see onboarding banner again');
+
+  // Verify desktop cockpit telemetry & proc log populate cleanly
+  assert.ok(tt.el('desktopProcLog').innerHTML.includes('proc-log-chip'), 'Desktop cockpit proc log must mirror last tap procs');
+  assert.ok(ob.el('cockpitRangeVal').textContent.includes('RNG 4'), 'Desktop cockpit range telemetry must update in EN');
+  assert.ok(tt.el('cockpitRangeVal').textContent.includes('4'), 'Desktop cockpit range telemetry must update in JA');
+  console.log('PASS: twin_tap Mythic relic, hidden zh-CN UI, first-run onboarding banner, and desktop cockpit telemetry');
+}
