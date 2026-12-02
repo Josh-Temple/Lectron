@@ -21,6 +21,7 @@ import {
   countRemainingDrops,
   curInv,
   hasRelic,
+  maxSlots,
   newOverdriveEconomy,
   overdriveOpeningLevel,
   overdriveStartingTaps,
@@ -579,7 +580,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
     if (hasRelic(game, 'range_leech')) {
       let extended = false;
       for (const dr of game.droplets) {
-        if (Number.isFinite(dr.rangeLeft)) { dr.rangeLeft += cellSz * 1.5; extended = true; }
+        if (Number.isFinite(dr.rangeLeft) && dr.rangeLeft < cellSz * 30) { dr.rangeLeft = Math.min(cellSz * 30, dr.rangeLeft + cellSz * 1.5); extended = true; }
       }
       if (extended) game.hooks.relicProc('range_leech');
     }
@@ -1452,14 +1453,21 @@ export function stepChain(game, dt, simDt) {
   for (let i = game.droplets.length - 1; i >= 0; i--) {
     const d = game.droplets[i];
     if (!d) continue;
+    if (!Number.isFinite(d.x) || !Number.isFinite(d.y) || !Number.isFinite(d.vx) || !Number.isFinite(d.vy) || Number.isNaN(d.rangeLeft)) {
+      game.droplets.splice(i, 1);
+      continue;
+    }
     const cellSz = game.boardPx / state.gridSize;
-    const travel = Number.isFinite(d.rangeLeft) ? Math.hypot(d.vx, d.vy) * simDt : 0;
-    const fraction = travel > d.rangeLeft ? d.rangeLeft / travel : 1;
-    d.x += d.vx * simDt * fraction;
-    d.y += d.vy * simDt * fraction;
-    d.rangeLeft -= travel * fraction;
-    d.traveledPx = (d.traveledPx || 0) + Math.hypot(d.vx, d.vy) * simDt * fraction;
-    const expired = d.rangeLeft <= 0;
+    d.age = (d.age || 0) + Math.max(0, simDt);
+    const speedStep = Math.hypot(d.vx, d.vy) * Math.max(0, simDt);
+    const travel = Number.isFinite(d.rangeLeft) ? speedStep : 0;
+    const remBefore = Number.isFinite(d.rangeLeft) ? Math.max(0, d.rangeLeft) : Infinity;
+    const fraction = (travel > 0 && travel > remBefore) ? (remBefore / travel) : 1;
+    d.x += d.vx * Math.max(0, simDt) * fraction;
+    d.y += d.vy * Math.max(0, simDt) * fraction;
+    if (Number.isFinite(d.rangeLeft)) d.rangeLeft = Math.max(0, remBefore - travel * fraction);
+    d.traveledPx = (d.traveledPx || 0) + speedStep * fraction;
+    const expired = (Number.isFinite(d.rangeLeft) && d.rangeLeft <= 0) || d.age >= 10;
 
     let hitEdge = false;
     if (d.x < 4 || d.x > game.boardPx - 4) {
@@ -1673,6 +1681,9 @@ export function stepChain(game, dt, simDt) {
         game.droplets.splice(i, 1);
       }
     } else if (expired) {
+      game.droplets.splice(i, 1);
+      spawnRing(game, d.x, d.y, '#7df3ff', cellSz * 0.28);
+      spawnParticles(game, d.x, d.y, '#00e5ff', 3);
       if (game.mode === 'tactical' && hasRelic(game, 'chain_spark')) {
         let best = null, bestRem = Infinity;
         for (const [dr, dc] of [[-1, 0], [0, -1], [0, 1], [1, 0]]) {
@@ -1695,9 +1706,6 @@ export function stepChain(game, dt, simDt) {
           if (game.grid[nr]?.[nc]) exciteCell(game, nr, nc, 1, false, 0);
         }
       }
-      spawnRing(game, d.x, d.y, '#7df3ff', cellSz * 0.28);
-      spawnParticles(game, d.x, d.y, '#00e5ff', 3);
-      game.droplets.splice(i, 1);
     } else {
       if (hasRelic(game, 'vacuum_bridge')) {
         d.lastCell = key;

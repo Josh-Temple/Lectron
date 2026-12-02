@@ -1618,3 +1618,22 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(p6.t.state.breakthroughs.includes('range_overclock'));
   console.log('PASS: Phase 6 (6 OVERDRIVE boss mods, Risk Protocol, Breakthroughs, 72 OVERDRIVE / 92 total relics)');
 }
+
+// Regression: OVERDRIVE zero-division NaN freeze on hitstop (simDt=0, rangeLeft<0), beam age cap & relic_hunt maxSlots
+{
+  const fr = overdrive(['range_leech', 'quantum_tunnel', 'residual_echo', 'wall_reflect']);
+  fr.t.createEmptyBoard(6);
+  fr.t.spawnDroplet(2, 2, 1, 0, { bouncesLeft: 2 });
+  const dr = fr.t.getDroplets()[0];
+  dr.rangeLeft = -1e-12; // float precision underflow right before hitstop frame
+  fr.t.loop(16); // simDt = 0 or small dt must never produce NaN
+  for (let i = 2; i <= 10; i++) fr.t.loop(i * 16);
+  assert.equal(fr.t.getDroplets().length, 0, 'Underflow rangeLeft beam must expire cleanly without NaN freeze');
+
+  // Verify relic_hunt protocol clear does not throw ReferenceError for maxSlots
+  fr.t.state.activeProtocol = 'relic_hunt';
+  const beforeOwned = fr.t.state.inv.overdrive.owned.length;
+  fr.t.onStageClear();
+  assert.equal(fr.t.state.inv.overdrive.owned.length, beforeOwned + 1, 'relic_hunt must grant 1 unowned relic cleanly');
+  console.log('PASS: Regression (OVERDRIVE NaN freeze guard, beam age cap, and relic_hunt maxSlots import)');
+}
