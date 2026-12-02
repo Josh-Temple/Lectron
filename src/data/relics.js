@@ -85,6 +85,19 @@ export const RELIC_SVG = {
   mut_catalyst: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 2h4M7 2v4l-3.5 6.5A1.2 1.2 0 0 0 4.6 14h6.8a1.2 1.2 0 0 0 1.1-1.5L9 6V2"/></svg>',
   quantum_wholesaler: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="12" height="8" rx="1"/><path d="M2 8h12M6 5V3h4v2"/></svg>',
   reroll_charge: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12.5 6A5 5 0 1 0 13 9"/><path d="M12.5 2.5V6H9"/></svg>',
+  // Phase 6: 12 new OVERDRIVE relics
+  long_decay: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 8h10"/><path d="M9 5l3 3-3 3"/><circle cx="13.5" cy="8" r="1.6" fill="currentColor"/></svg>',
+  range_leech: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="4.5"/><path d="M1.5 8h3M11.5 8h3M8 5.5v5M5.5 8h5"/></svg>',
+  point_blank: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="8" r="2.2" fill="currentColor"/><path d="M3 3l2.5 2.5M13 3l-2.5 2.5M3 13l2.5-2.5M13 13l-2.5-2.5"/></svg>',
+  quantum_tunnel: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3v10M14 3v10"/><path d="M11 8H14M2 8h4M4 6l2 2-2 2"/></svg>',
+  residual_echo: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="5" stroke-dasharray="2 2"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2"/></svg>',
+  hyper_grid: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12"/><path d="M6 2v12M10 2v12M2 6h12M2 10h12"/></svg>',
+  prism_cascade: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="5.5,2 10,9.5 1,9.5"/><polygon points="10.5,6.5 15,14 6,14"/></svg>',
+  golden_fever: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.5v7M6 7l2-2 2 2M6 9l2 2 2-2"/></svg>',
+  cross_matrix: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3l10 10M13 3L3 13"/><path d="M8 2v12M2 8h12" stroke-dasharray="2 2"/></svg>',
+  tool_overclock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12l6-6M10 3l3 3"/><path d="M9 1.5l1.5 2M14.5 7l-2-1.5"/></svg>',
+  debt_engine: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M5 8h6M10 6l2 2-2 2"/></svg>',
+  reroll_reactor: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12.5 6.5A4.8 4.8 0 1 0 12 10"/><path d="M12.5 3v3.5H9"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg>',
   snowball: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="4.5" cy="11.5" r="2.5"/><circle cx="10" cy="6" r="4.2"/></svg>'
 };
 
@@ -176,7 +189,19 @@ export const OVERDRIVE_RELICS = [
   { id: 'tool_fab', roleKey: 'role.tool', roleCls: 'role-tool', rarity: 'rare', cost: 24 },
   { id: 'mut_catalyst', roleKey: 'role.mut', roleCls: 'role-mut', rarity: 'epic', cost: 58 },
   { id: 'quantum_wholesaler', roleKey: 'role.gold', roleCls: 'role-gold', rarity: 'rare', cost: 26 },
-  { id: 'reroll_charge', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'common', cost: 6 }
+  { id: 'reroll_charge', roleKey: 'role.ctrl', roleCls: 'role-ctrl', rarity: 'common', cost: 6 },
+  { id: 'long_decay', rarity: 'rare', roleKey: 'role.mult', roleCls: 'role-mult', cost: 18 },
+  { id: 'range_leech', rarity: 'common', roleKey: 'role.ion', roleCls: 'role-ion', cost: 8 },
+  { id: 'point_blank', rarity: 'epic', roleKey: 'role.risk', roleCls: 'role-risk', cost: 55 },
+  { id: 'quantum_tunnel', rarity: 'epic', roleKey: 'role.pierce', roleCls: 'role-pierce', cost: 52 },
+  { id: 'residual_echo', rarity: 'rare', roleKey: 'role.surge', roleCls: 'role-surge', cost: 20 },
+  { id: 'hyper_grid', rarity: 'mythic', roleKey: 'role.chain', roleCls: 'role-chain', cost: 140 },
+  { id: 'prism_cascade', rarity: 'mythic', roleKey: 'role.mut', roleCls: 'role-mut', cost: 150 },
+  { id: 'golden_fever', rarity: 'rare', roleKey: 'role.gold', roleCls: 'role-gold', cost: 22 },
+  { id: 'cross_matrix', rarity: 'common', roleKey: 'role.chain', roleCls: 'role-chain', cost: 9 },
+  { id: 'tool_overclock', rarity: 'rare', roleKey: 'role.tool', roleCls: 'role-tool', cost: 20 },
+  { id: 'debt_engine', rarity: 'epic', roleKey: 'role.risk', roleCls: 'role-risk', cost: 48 },
+  { id: 'reroll_reactor', rarity: 'common', roleKey: 'role.mult', roleCls: 'role-mult', cost: 10 }
 ];
 
 export function roleBadgeHtml(kind, item, t = defaultT) {

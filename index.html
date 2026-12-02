@@ -267,6 +267,7 @@
     </section>
     <div class="shop-actions">
       <button class="btn-ghost" id="btnReroll" onclick="rerollShop()">リロール (2G)</button>
+      <button type="button" class="btn-ghost risk-exit-btn" id="shopRiskExit" onclick="nextStageFromShop(true)" hidden></button>
       <button class="btn-primary" id="shopExit" onclick="nextStageFromShop()">次のステージへ</button>
     </div>
   </div>
@@ -515,6 +516,17 @@
       <button type="button" class="btn-ghost" id="btnTutPrev" onclick="stepTutorial(-1)" data-i18n="tut.prev">戻る</button>
       <button type="button" class="btn-primary" id="btnTutNext" onclick="stepTutorial(1)" data-i18n="tut.next">次へ</button>
     </div>
+  </div>
+</div>
+
+<!-- OVERDRIVE Breakthrough Modal (Stage 6 / 12) -->
+<div class="overlay" id="breakthroughOverlay" role="dialog" aria-labelledby="btTitle">
+  <div class="modal help-modal">
+    <div class="modal-head" style="padding-bottom:6px;">
+      <div class="modal-title" id="btTitle" style="color:var(--gold);" data-i18n="bt.title">QUANTUM BREAKTHROUGH</div>
+    </div>
+    <div class="help-p" data-i18n="bt.desc" style="margin-bottom:10px;">節目ボス突破ボーナス：このラン中ずっと有効な進化を1つ選択してください。</div>
+    <div class="bt-choices" id="btChoices"></div>
   </div>
 </div>
 
