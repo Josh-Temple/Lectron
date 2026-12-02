@@ -381,6 +381,13 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - **ビーム寿命切れサイン**：残り射程 `0.9` マス未満でビームの尾・太さ・不透明度を自然減衰させ、消滅点に微小リング＆スパークを描画する。
   - **リザルト次アンロック進捗**：リザルト画面に最も解放に近い未解放コア1件の進捗バー（`current / target`）を表示する。
 
+## 5.10 Phase 6 OVERDRIVE深化仕様（6種ボス・出撃プロトコル・ブレイクスルー・新レリック12種）
+
+- **OVERDRIVE ボス制約 3種 → 6種化**：既存の `freeze` / `wind` / `onetap` に加え、`decay`（量子減衰：射程半減・基礎点×1.5）、`lockdown`（スロット遮断：装備枠末尾2枠を一時無効化）、`overload`（高圧炉心：初期原子耐久+1・Wave倍率上昇加速）を追加し、Stage 18 まで重複なしで巡回する。
+- **出撃プロトコル（ショップ後2択リスク選択）**：OVERDRIVEショップ終了時、通常出撃に加えて高負荷プロトコル（`bounty` 目標1.35倍→報酬GOLD 2倍、`relic_hunt` 目標1.45倍→クリア時未所持レリック1個獲得、`free_reroll` 目標1.30倍→次ショップ無料リロール+3回）を選択できる。
+- **ブレイクスルー進化（Stage 6 / 12 節目3択）**：OVERDRIVEの Stage 6・Stage 12 クリア時に永続パッシブ4種（`extra_slot` 装備枠+1、`wall_mastery` 全ビーム壁反射+1、`free_reroll_engine` 毎ショップ無料リロール+1、`range_overclock` 基本射程+3マス）から3択を提示し、ラン全体へ永続適用する。
+- **OVERDRIVE 新レリック12種（60 → 72種 / 全体92種固有SVG）**：`long_decay`、`range_leech`、`point_blank`、`quantum_tunnel`、`residual_echo`、`hyper_grid`、`prism_cascade`、`golden_fever`、`cross_matrix`、`tool_overclock`、`debt_engine`、`reroll_reactor` を追加し、すべて固有16×16 SVGアイコンを割り当てる。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

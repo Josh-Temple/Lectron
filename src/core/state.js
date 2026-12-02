@@ -99,6 +99,13 @@ export function createInitialState() {
     isSeededRun: false,
     customSeed: '',
     tapRelicLog: [],
+    activeProtocol: null,
+    offeredProtocol: null,
+    breakthroughs: [],
+    freeRerolls: 0,
+    rerollWaveBonus: 0,
+    toolOverclockBonus: 0,
+    goldenFeverMult: 0,
     activeTool: null,
     swapFirst: null,
     rerollCost: 2,
@@ -228,11 +235,19 @@ export function maxSlots(game) {
   else if (cid === 'cryo' || cid === 'chaos') base = Math.max(2, base - 1);
   const asc = ascensionEffects(game.state?.ascension || 0);
   if (asc.slotPenalty > 0) base = Math.max(3, base - asc.slotPenalty);
+  if (game.mode === 'overdrive' && Array.isArray(game.state?.breakthroughs) && game.state.breakthroughs.includes('extra_slot')) {
+    base = Math.min(12, base + 1);
+  }
   return base;
 }
 
 export function hasRelic(game, id) {
-  return curInv(game).equipped.includes(id);
+  const eq = curInv(game).equipped;
+  if (game.mode === 'overdrive' && game.state?.bossMod?.id === 'lockdown' && eq.length > 0) {
+    const activeCount = Math.max(0, eq.length - 2);
+    return eq.slice(0, activeCount).includes(id);
+  }
+  return eq.includes(id);
 }
 
 export function prob(game, base) {

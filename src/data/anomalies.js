@@ -27,7 +27,25 @@ export const TACTICAL_CARD_IDS = ['normal-1', 'normal-2', 'normal-3', 'shop', 's
 export const BOSS_MODS = [
   { id: 'freeze' },
   { id: 'wind' },
-  { id: 'onetap' }
+  { id: 'onetap' },
+  { id: 'decay' },
+  { id: 'lockdown' },
+  { id: 'overload' }
+];
+
+export const OVERDRIVE_PROTOCOLS = [
+  { id: 'bounty', targetMult: 1.35 },
+  { id: 'relic_hunt', targetMult: 1.45 },
+  { id: 'free_reroll', targetMult: 1.30 }
+];
+
+export const OVERDRIVE_PROTOCOL_MAP = Object.fromEntries(OVERDRIVE_PROTOCOLS.map(p => [p.id, p]));
+
+export const OVERDRIVE_BREAKTHROUGHS = [
+  { id: 'extra_slot', icon: 'core_modular' },
+  { id: 'wall_mastery', icon: 'anom_mirror' },
+  { id: 'free_reroll_engine', icon: 'reroll' },
+  { id: 'range_overclock', icon: 'upg_range' }
 ];
 
 export const OVERDRIVE_STAGE_TRAITS = [

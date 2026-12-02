@@ -1,3 +1,4 @@
+import { OVERDRIVE_BREAKTHROUGHS } from '../data/anomalies.js';
 import { isCoreAllowedInBuild } from '../data/achievements.js';
 import { renderIcon } from './icons.js';
 import { BOSS_MODS, TACTICAL_ANOMALIES, TACTICAL_BOSSES } from '../data/anomalies.js';
@@ -776,6 +777,36 @@ export function createModals({
     if (!seen) openTutorial();
   }
 
+  let pendingBreakthroughDone = null;
+
+  function openBreakthrough(onDone) {
+    pendingBreakthroughDone = typeof onDone === 'function' ? onDone : null;
+    const owned = new Set(game.state.breakthroughs || []);
+    const pool = OVERDRIVE_BREAKTHROUGHS.filter(b => !owned.has(b.id));
+    const choices = (pool.length ? pool : OVERDRIVE_BREAKTHROUGHS).slice(0, 3);
+    const box = doc.getElementById('btChoices');
+    if (box) {
+      box.innerHTML = choices.map(b =>
+        `<button type="button" class="bt-card" onclick="chooseBreakthrough('${b.id}')"><div class="bt-card-name">${t(`bt.${b.id}.name`)}</div><div class="bt-card-desc">${t(`bt.${b.id}.desc`)}</div></button>`
+      ).join('');
+    }
+    const ov = doc.getElementById('breakthroughOverlay');
+    if (ov) ov.classList.add('open');
+    else if (pendingBreakthroughDone) { const cb = pendingBreakthroughDone; pendingBreakthroughDone = null; cb(); }
+  }
+
+  function chooseBreakthrough(id) {
+    const list = game.state.breakthroughs || (game.state.breakthroughs = []);
+    if (!list.includes(id)) list.push(id);
+    const ov = doc.getElementById('breakthroughOverlay');
+    if (ov) ov.classList.remove('open');
+    showToast(t('bt.picked', { name: t(`bt.${id}.name`) }), '#ffb020');
+    updateUI();
+    const cb = pendingBreakthroughDone;
+    pendingBreakthroughDone = null;
+    if (cb) cb();
+  }
+
   function openTutorial() {
     tutStep = 0;
     renderTutorialStep();
@@ -852,6 +883,8 @@ export function createModals({
   return {
     setGameSpeed,
     maybeOpenOnboarding,
+    openBreakthrough,
+    chooseBreakthrough,
     openTutorial,
     closeTutorial,
     stepTutorial,

@@ -1,6 +1,7 @@
 import { renderIcon } from './icons.js';
 import { ascensionEffects } from '../data/ascension.js';
 import { MAX_GOLD_PRICE, formatGold } from '../data/config.js';
+import { OVERDRIVE_PROTOCOLS, OVERDRIVE_PROTOCOL_MAP } from '../data/anomalies.js';
 import { relicIcon, roleBadgeHtml } from '../data/relics.js';
 import {
   OVERDRIVE_UPGRADES,
@@ -48,6 +49,18 @@ export function createShop({
     const { state } = game;
     const tactical = game.mode === 'tactical';
     doc.getElementById('shopExit').textContent = tactical ? t('shop.exitTac') : t('shop.exitOvd', { saving: '' });
+    const riskBtn = doc.getElementById('shopRiskExit');
+    if (riskBtn) {
+      if (tactical) {
+        riskBtn.hidden = true;
+      } else {
+        if (!state.offeredProtocol || !OVERDRIVE_PROTOCOL_MAP[state.offeredProtocol]) {
+          state.offeredProtocol = OVERDRIVE_PROTOCOLS[Math.floor(game.rng() * OVERDRIVE_PROTOCOLS.length)].id;
+        }
+        riskBtn.hidden = false;
+        riskBtn.textContent = t(`shop.riskExit.${state.offeredProtocol}`);
+      }
+    }
     doc.getElementById('shopTitle').textContent = tactical
       ? t('shop.titleTac')
       : t('shop.titleOvd', { num: String(state.stage).padStart(2, '0') });
@@ -82,7 +95,7 @@ export function createShop({
           <div class="upg-delta">${deltaText}</div>
           <div class="card-desc">${uDesc}</div>
         </div>
-        <button class="btn-amber" data-upg-id="${u.id}" aria-label="${uName} ${maxed ? t('shop.maxAria') : formatGold(price) + ' GOLD'}" ${maxed || state.coins < price ? 'disabled' : ''}>${maxed ? t('shop.max') : formatGold(price) + 'G'}</button>`;
+        <button class="btn-amber" data-upg-id="${u.id}" aria-label="${uName} ${maxed ? t('shop.maxAria') : formatGold(price) + ' GOLD'}" ${maxed || (state.coins - price) < (game.mode === 'overdrive' && hasRelic(game, 'debt_engine') ? -30 : 0) ? 'disabled' : ''}>${maxed ? t('shop.max') : formatGold(price) + 'G'}</button>`;
       card.querySelector('button').onclick = () => {
         if (!doc.getElementById('shopOverlay').classList.contains('open')) return;
         if (buyOverdriveUpgrade(game, u.id)) {
@@ -124,9 +137,9 @@ export function createShop({
         : (o.kind === 'tool' ? renderIcon(o.item.icon, { size: 16 }) : (o.kind === 'mutation' ? renderIcon('mut_star', { size: 16 }) : '+3'));
       div.innerHTML = `<div class="card-icon" style="font-size:13px;font-weight:900;">${iconHtml}</div>
         <div class="card-info"><div class="card-title-row"><span class="card-name">${offerName(o)}</span>${roleBadgeHtml(o.kind, o.item, t)}</div><div class="card-desc">${offerDesc(o)}</div></div>
-        <button class="btn-amber" ${o.bought || state.coins < price ? 'disabled' : ''}>${o.bought ? t('shop.bought') : price + 'G'}</button>`;
+        <button class="btn-amber" ${o.bought || (state.coins - price) < (game.mode === 'overdrive' && hasRelic(game, 'debt_engine') ? -30 : 0) ? 'disabled' : ''}>${o.bought ? t('shop.bought') : price + 'G'}</button>`;
       div.querySelector('button').onclick = () => {
-        if (o.bought || state.coins < price) return;
+        if (o.bought || (state.coins - price) < (game.mode === 'overdrive' && hasRelic(game, 'debt_engine') ? -30 : 0)) return;
         if (o.kind === 'tool' && curInv(game).tools.length >= 3) {
           showToast(t('toast.toolFull'), '#ff2e7e');
           return;
@@ -172,9 +185,19 @@ export function createShop({
 
   function rerollShop() {
     const { state } = game;
-    if (!doc.getElementById('shopOverlay').classList.contains('open') || state.coins < state.rerollCost) return;
-    spendShopGold(game, state.rerollCost);
-    state.rerollCost = game.mode === 'overdrive' ? Math.min(MAX_GOLD_PRICE, state.rerollCost * 2) : state.rerollCost + 1;
+    const free = game.mode === 'overdrive' && (state.freeRerolls || 0) > 0;
+    const minCoins = game.mode === 'overdrive' && hasRelic(game, 'debt_engine') ? -30 : 0;
+    if (!doc.getElementById('shopOverlay').classList.contains('open') || (!free && state.coins - state.rerollCost < minCoins)) return;
+    if (free) {
+      state.freeRerolls--;
+    } else {
+      spendShopGold(game, state.rerollCost);
+      state.rerollCost = game.mode === 'overdrive' ? Math.min(MAX_GOLD_PRICE, state.rerollCost * 2) : state.rerollCost + 1;
+    }
+    if (game.mode === 'overdrive' && hasRelic(game, 'reroll_reactor')) {
+      state.rerollWaveBonus = Math.min(3.0, Number(((state.rerollWaveBonus || 0) + 0.3).toFixed(2)));
+      game.hooks.relicProc('reroll_reactor');
+    }
     audio.mechClick('buy');
     generateShopOffers(game);
     renderShop();
@@ -182,7 +205,11 @@ export function createShop({
     saveRunState(game, 'shop');
   }
 
-  function nextStageFromShop() {
+  function nextStageFromShop(useRiskProtocol = false) {
+    if (game.mode === 'overdrive') {
+      game.state.activeProtocol = useRiskProtocol ? (game.state.offeredProtocol || 'bounty') : null;
+      game.state.offeredProtocol = null;
+    }
     const { state } = game;
     if (!doc.getElementById('shopOverlay').classList.contains('open')) return;
     if (game.mode === 'overdrive' && !state.shopSpent) {

@@ -2094,3 +2094,33 @@ body.reduce-motion .emblem-ring-outer {
   height: 100%;
   background: var(--cyan);
 }
+
+.risk-exit-btn {
+  border-color: rgba(255, 46, 126, 0.55);
+  color: #ff70ab;
+  margin-right: 6px;
+}
+.bt-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bt-card {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 176, 32, 0.45);
+  background: rgba(255, 176, 32, 0.08);
+  color: var(--ink1);
+  cursor: pointer;
+}
+.bt-card-name {
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--gold);
+}
+.bt-card-desc {
+  font-size: 11px;
+  color: var(--ink2);
+  margin-top: 2px;
+}

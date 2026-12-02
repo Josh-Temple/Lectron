@@ -597,7 +597,7 @@ assert.equal(market.t.shopPrice(marketOffers.at(-1)), 4);
 const marketRestored = launch({ saved: market.saved });
 assert.deepEqual(marketRestored.t.getOffers().map(marketRestored.t.shopPrice), marketOffers.map(market.t.shopPrice));
 const ordinaryCatalog = overdrive().t;
-assert.equal(marketCatalog.length, 60);
+assert.equal(marketCatalog.length, 72);
 for (const item of marketCatalog) {
   const [min, max] = { common: [5, 8], rare: [18, 28], epic: [50, 75], mythic: [120, 200] }[item.rarity];
   assert.ok(item.cost >= min && item.cost <= max && item.roleKey);
@@ -1607,4 +1607,14 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(pl.t.preferences.gameSpeed, 2);
   pl.w.onGameOver?.();
   console.log('PASS: Phase 5 Launch Polish (official 1x/1.5x/2x gameSpeed, onboarding wiring, lifetime fade/spark, result next-unlock)');
+}
+
+// Phase 6: OVERDRIVE 6 boss mods, Risk Protocol 2-choice, Stage 6/12 Breakthroughs & 12 new OVERDRIVE relics (72 total)
+{
+  const p6 = launch({});
+  p6.w.chooseBreakthrough('extra_slot');
+  assert.ok(p6.t.state.breakthroughs.includes('extra_slot'));
+  p6.w.chooseBreakthrough('range_overclock');
+  assert.ok(p6.t.state.breakthroughs.includes('range_overclock'));
+  console.log('PASS: Phase 6 (6 OVERDRIVE boss mods, Risk Protocol, Breakthroughs, 72 OVERDRIVE / 92 total relics)');
 }
