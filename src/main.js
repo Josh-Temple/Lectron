@@ -364,10 +364,12 @@ export function bootApp(win = globalThis.window, opts = {}) {
     const chainSpeed = game.state.chainCount >= 60 ? 2.0 : game.state.chainCount >= 30 ? 1.5 : game.state.chainCount >= 15 ? 1.25 : 1.0;
     const simDt = dt * chainSpeed;
     const cellSize = game.boardPx / game.state.gridSize;
-    const maxSpeed = game.mode === 'overdrive'
-      ? game.droplets.reduce((speed, d) => Math.max(speed, Math.hypot(d.vx, d.vy)), game.boardPx * 0.92 * game.tuning.speedMult)
-      : 0;
-    const steps = Math.max(1, Math.ceil(simDt * maxSpeed / (cellSize * 0.4)));
+    const maxSpeed = game.droplets.reduce(
+      (speed, d) => Math.max(speed, Math.hypot(d.vx, d.vy)),
+      game.mode === 'overdrive' ? game.boardPx * 0.92 * game.tuning.speedMult : 0
+    );
+    const rawSteps = Math.max(1, Math.ceil(simDt * maxSpeed / (cellSize * 0.4)));
+    const steps = game.mode === 'tactical' ? Math.min(8, rawSteps) : Math.min(32, rawSteps);
     for (let i = 0; i < steps; i++) {
       stepChain(game, dt / steps, simDt / steps);
       if (!game.state.busy && !game.droplets.length && !game.state.pendingRefill) break;
