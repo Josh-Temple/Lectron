@@ -323,23 +323,27 @@ export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, p
   ctx.globalAlpha = 1;
 
   for (const d of droplets) {
-    const tailLen = d.pierce ? 24 : 16;
+    const fade = (Number.isFinite(d.rangeLeft) && d.rangeLeft < cs * 0.9)
+      ? Math.max(0.2, d.rangeLeft / (cs * 0.9))
+      : 1;
+    const scale = 0.55 + 0.45 * fade;
+    const tailLen = (d.pierce ? 24 : 16) * scale;
     const mag = Math.hypot(d.vx, d.vy) || 1;
     const ux = d.vx / mag, uy = d.vy / mag;
     const col = d.pierce ? '#00e5ff' : (d.bounced ? '#ffb020' : d.color);
     const spKey = d.pierce ? 'cyan' : (d.bounced ? 'gold' : (game.mode === 'overdrive' ? 'orange' : 'pink'));
 
     ctx.strokeStyle = col;
-    ctx.lineWidth = d.pierce ? 3.2 : 2.4;
+    ctx.lineWidth = (d.pierce ? 3.2 : 2.4) * scale;
     ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.82;
+    ctx.globalAlpha = 0.82 * fade;
     ctx.beginPath();
     ctx.moveTo(d.x - ux * tailLen, d.y - uy * tailLen);
     ctx.lineTo(d.x, d.y);
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    stampCloud(ctx, sprites, spKey, d.x, d.y, Math.max(8, cs * 0.22), 0.95);
+    stampCloud(ctx, sprites, spKey, d.x, d.y, Math.max(6, cs * 0.22 * scale), 0.95 * fade);
   }
 
   for (const p of particles) {

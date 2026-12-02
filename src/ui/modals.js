@@ -52,6 +52,14 @@ export function createModals({
     doc.getElementById('prefMotion').checked = game.preferences.reduceMotion;
     const prefMute = doc.getElementById('prefMute');
     if (prefMute) prefMute.checked = audio.muted;
+    const spd = Number(game.preferences.gameSpeed) || 1;
+    for (const [bid, v] of [['btnSpeed1', 1], ['btnSpeed15', 1.5], ['btnSpeed2', 2]]) {
+      const b = doc.getElementById(bid);
+      if (b) {
+        b.classList.toggle('active-lang', spd === v);
+        b.setAttribute('aria-pressed', String(spd === v));
+      }
+    }
     doc.getElementById('btnMute').innerHTML = renderIcon(audio.muted ? 'sound_off' : 'sound_on', { size: 15 });
     doc.getElementById('btnMute').setAttribute('aria-pressed', String(audio.muted));
     doc.body.classList.toggle('reduce-motion', reducedMotion());
@@ -169,6 +177,7 @@ export function createModals({
     game.preferences.reduceMotion = false;
     game.preferences.bgmVolume = 55;
     game.preferences.sfxVolume = 85;
+    game.preferences.gameSpeed = 1;
     game.preferences.windowMode = 'windowed';
     game.preferences.uiScale = 100;
     platform?.applyUiScale?.(100);
@@ -635,7 +644,20 @@ export function createModals({
         `<div class="res-row"><span>${t('result.rowChain')}</span><span class="res-val-wrap">${isNewChain ? badge : ''}<span>${state.maxChainRun}</span></span></div>` +
         `<div class="res-row"><span>${t('result.rowRelics')}</span><span class="res-val-wrap"><span>${inv.equipped.length} / ${maxS}</span></span></div>` +
       `</div>` +
-      `<div class="res-best-foot" style="margin-top:6px;">${t('result.bestFoot', { stage: bestStageDisp, score: formatScore(best.score), chain: best.chain })}</div>`;
+      `<div class="res-best-foot" style="margin-top:6px;">${t('result.bestFoot', { stage: bestStageDisp, score: formatScore(best.score), chain: best.chain })}</div>` +
+      (() => {
+        const unlocked = new Set(game.meta?.unlockedCores || ['standard']);
+        let bestCand = null;
+        for (const c of QUANTUM_CORES) {
+          if (unlocked.has(c.id)) continue;
+          const p = c.progress(game.meta || { stats: {}, unlockedCores: ['standard'] });
+          const ratio = p.target > 0 ? Math.min(1, p.current / p.target) : 0;
+          if (!bestCand || ratio > bestCand.ratio) bestCand = { id: c.id, cur: p.current, target: p.target, ratio };
+        }
+        if (!bestCand) return '';
+        const pct = Math.round(bestCand.ratio * 100);
+        return `<div class="res-next-unlock" id="resNextUnlock"><div class="res-next-head"><span>${t('result.nextUnlock', { name: t(`core.${bestCand.id}.name`) })}</span><span>${bestCand.cur}/${bestCand.target}</span></div><div class="res-next-bar"><div class="res-next-fill" style="width:${pct}%;"></div></div></div>`;
+      })();
   }
 
   function onGameOver() {
@@ -741,6 +763,19 @@ export function createModals({
     if (nextBtn) nextBtn.textContent = tutStep === 2 ? t('tut.finish') : t('tut.next');
   }
 
+  function setGameSpeed(val) {
+    const v = [1, 1.5, 2].includes(Number(val)) ? Number(val) : 1;
+    game.preferences.gameSpeed = v;
+    syncPreferencesUI();
+    saveOrWarn();
+  }
+
+  function maybeOpenOnboarding() {
+    let seen = false;
+    try { seen = win.localStorage?.getItem('lectron.tutorialSeen.v1') === '1'; } catch (_) {}
+    if (!seen) openTutorial();
+  }
+
   function openTutorial() {
     tutStep = 0;
     renderTutorialStep();
@@ -815,6 +850,8 @@ export function createModals({
   }
 
   return {
+    setGameSpeed,
+    maybeOpenOnboarding,
     openTutorial,
     closeTutorial,
     stepTutorial,

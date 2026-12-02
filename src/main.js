@@ -556,6 +556,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     resetPreferences: modals.resetPreferences,
     copyRunShare: modals.copyRunShare,
     exportBuildCard: modals.exportBuildCard,
+    setGameSpeed: modals.setGameSpeed,
     openTutorial: modals.openTutorial,
     closeTutorial: modals.closeTutorial,
     stepTutorial: modals.stepTutorial,

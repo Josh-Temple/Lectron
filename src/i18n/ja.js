@@ -767,4 +767,7 @@ export default {
   'relic.last_pulse.name': '収束パルス',
   'relic.last_pulse.short': '残3無限射程',
   'relic.last_pulse.desc': '盤面の残り原子が3個以下になると、ビームの基本射程が無制限になる。',
+  'settings.gameSpeed': '演出速度（公式ラン対応）',
+  'settings.tutorialBtn': '3ステップガイドを見る',
+  'result.nextUnlock': '次の解放: {name}',
 };

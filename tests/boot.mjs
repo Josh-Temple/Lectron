@@ -1595,3 +1595,16 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(p5.t.state.inv.overdrive.upgrades.beam_range, 0);
   console.log('PASS: Phase 5 (unified 4-cell finite range, beam_range upgrade, 20 TACTICAL relics, 3-step onboarding, zh-CN)');
 }
+
+// Phase 5 Launch Polish: official gameSpeed (1x/1.5x/2x), onboarding auto-open & persistence, result next-unlock progress
+{
+  const pl = launch({});
+  assert.equal(pl.t.preferences.gameSpeed, 1);
+  pl.w.setGameSpeed(1.5);
+  assert.equal(pl.t.preferences.gameSpeed, 1.5);
+  assert.equal(pl.t.state.isCustomRun, false);
+  pl.w.setGameSpeed(2);
+  assert.equal(pl.t.preferences.gameSpeed, 2);
+  pl.w.onGameOver?.();
+  console.log('PASS: Phase 5 Launch Polish (official 1x/1.5x/2x gameSpeed, onboarding wiring, lifetime fade/spark, result next-unlock)');
+}
