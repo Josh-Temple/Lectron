@@ -1434,9 +1434,23 @@ export function activateCell(game, r, c) {
   if (boosted) game.hooks.relicProc('one_shot_pulse');
   const preIgnite = game.mode === 'tactical' && isFirstStageTap && hasRelic(game, 'pre_ignite');
   if (preIgnite) game.hooks.relicProc('pre_ignite');
-  const boost = (boosted ? 3 : 0) + (preIgnite ? 1 : 0) + state.inertiaBoost;
+  const twinTap = game.mode === 'overdrive' && hasRelic(game, 'twin_tap');
+  const boost = (boosted ? 3 : 0) + (preIgnite ? 1 : 0) + (twinTap ? 1 : 0) + state.inertiaBoost;
   state.inertiaBoost = 0;
   hitCell(game, r, c, 0, 0, false, true, 0, boost);
+  if (twinTap) {
+    game.hooks.relicProc('twin_tap');
+    const cellSz = game.boardPx / state.gridSize;
+    if (!game.hooks.isReducedMotion()) {
+      spawnRing(game, (c + 0.5) * cellSz, (r + 0.5) * cellSz, '#ff70ab', cellSz * 1.15);
+    }
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < state.gridSize && nc >= 0 && nc < state.gridSize && grid[nr]?.[nc]) {
+        hitCell(game, nr, nc, dc, dr, false, false, 0, 0);
+      }
+    }
+  }
   if (game.droplets.length === 0 && !state.pendingRefill) {
     finishTurn(game);
   }

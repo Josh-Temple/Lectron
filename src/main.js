@@ -122,8 +122,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
     const wrap = doc.getElementById('boardWrap');
     if (wrap?.hidden) return;
     const wide = isWideCockpit();
+    const onboardBanner = doc.getElementById('onboardingBanner');
+    const bannerOffset = (onboardBanner && !onboardBanner.hidden) ? 42 : 0;
     const w = wrap ? wrap.clientWidth - 20 : win.innerWidth - 30;
-    const h = wrap ? wrap.clientHeight - 30 : win.innerHeight - 290;
+    const h = (wrap ? wrap.clientHeight - 30 : win.innerHeight - 290) - bannerOffset;
     const maxBoard = wide ? 680 : 430;
     let size = Math.floor(Math.min(w, h, maxBoard));
     if (!Number.isFinite(size) || size < 210) {
@@ -391,6 +393,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     modals.renderTitleScreen();
     modals.setTitleStep('main');
     doc.getElementById('titleOverlay')?.classList.add('open');
+    hud.syncOnboardingBanner();
   }
 
   function continueFromTitle() {
@@ -398,6 +401,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     game.hasActiveRun = true;
     modals.closeModal('titleOverlay');
     audio.mechClick('equip');
+    hud.syncOnboardingBanner();
     resizeCanvas();
   }
 
@@ -562,6 +566,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     openTutorial: modals.openTutorial,
     closeTutorial: modals.closeTutorial,
     stepTutorial: modals.stepTutorial,
+    dismissOnboardingBanner: hud.dismissOnboardingBanner,
     toggleLoadoutSheet: loadout.toggleLoadoutSheet,
     closeLoadoutSheet: loadout.closeLoadoutSheet,
     rerollShop: shop.rerollShop,
@@ -650,6 +655,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   if (!restored) startStage(game, true, { custom: false });
   modals.renderTitleScreen();
   doc.getElementById('titleOverlay')?.classList.add('open');
+  hud.syncOnboardingBanner();
   loadout.syncDesktopDock();
 
   win.addEventListener('resize', resizeCanvas);

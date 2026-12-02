@@ -388,6 +388,27 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **ブレイクスルー進化（Stage 6 / 12 節目3択）**：OVERDRIVEの Stage 6・Stage 12 クリア時に永続パッシブ4種（`extra_slot` 装備枠+1、`wall_mastery` 全ビーム壁反射+1、`free_reroll_engine` 毎ショップ無料リロール+1、`range_overclock` 基本射程+3マス）から3択を提示し、ラン全体へ永続適用する。
 - **OVERDRIVE 新レリック12種（60 → 72種 / 全体92種固有SVG）**：`long_decay`、`range_leech`、`point_blank`、`quantum_tunnel`、`residual_echo`、`hyper_grid`、`prism_cascade`、`golden_fever`、`cross_matrix`、`tool_overclock`、`debt_engine`、`reroll_reactor` を追加し、すべて固有16×16 SVGアイコンを割り当てる。
 
+## 5.11 公開品質仕上げ（Critical Review Polish）
+
+- **`twin_tap`（二重励起パルス / Mythic 160G）実動作実装 ＆ 死蔵レリック防止検査**：
+  - OVERDRIVEで `twin_tap` を装備中、直接タップしたセルへ通常+1の代わりに **+2励起** を与え、同時に上下左右の隣接4マスへ **+1励起衝撃波** を放つ（臨界到達セルはそのまま電離連鎖を開始し、`game.hooks.relicProc('twin_tap')` を発火）。
+  - `tests/smoke.mjs` に `TACTICAL_RELICS`・`OVERDRIVE_RELICS` の全IDが `src/core/` または `src/ui/` の非コメント実コード内で参照されていることを検証する静的ガードを追加し、未実装（死蔵）レリックの再発を防止する。
+- **未完了翻訳 `zh-CN` のUI一時非表示**：
+  - 翻訳完了までタイトル画面（`#btnTitleLangZh`）および設定モーダル（`#btnLangZh`）の簡体字中国語ボタンを `hidden`（およびCSS `display: none`）で非表示とする。`src/i18n/zh-CN.js`・`DICTS['zh-CN']`・`setLanguage('zh-CN')` およびキー数一致テストは互換維持する。
+- **モバイル360×740 タッチ領域・可読性・誤操作防止**：
+  - トップバーのアイコンボタン（`#btnTitle`, `#btnHelp`, `#btnTune`, `#btnMute`, `#btnRestart`）のタッチ領域を最小 **36×36px**（400px以上は38×38px）へ拡大し、`#btnRestart` は `#btnMute` から左マージン＋警告枠色で視覚分離して誤リセットを防ぐ。
+  - 狭幅モバイル（`max-width: 559px`）ではプレイ中の誤タップによるモード切替を防止するため非アクティブ側の `#btnTac`/`#btnOvd` を非表示とする（DOM要素とクリックAPIは維持）。
+  - HUD・ステータス・ラベル・チップ類の極小フォント（9〜10.5px）を原則 **11px以上** へ引き上げる。
+- **セットアップ画面フロー修正（初期コア選択 → モード出撃）**：
+  - `#titleSetupView` 内で **初期コア選択（Quantum Core）・アセンション・任意シード入力** を **TACTICAL / OVERDRIVE モード出撃ボタンの上部** へ配置し、コア選択してから出撃する自然な導線に統一する。360×740でもシード入力欄が欠けず滑らかにスクロールできるよう `.title-shell` にタッチスクロールと余白を設定する。
+- **初回オンボーディングインラインバナー（`#onboardingBanner`）**：
+  - 未プレイセッション（`lectron.tutorialSeen.v1 !== '1'`）でタイトル画面から新規ラン（OVERDRIVE / TACTICAL戦闘開始）へ遷移した際、盤面直上に非遮蔽の1ステップ目ガイドバナー（「光る電子雲をタップして励起＆電離連鎖させよう」/「Tap a glowing electron cloud to excite & chain」、3ステップガイド展開・閉じるボタン付き）を自動表示する。初回タップまたは閉じる操作で `lectron.tutorialSeen.v1 = '1'` を記録して綺麗に非表示化する。
+- **PC 1280×720 横画面コックピット左カラム密度改善**：
+  - ワイド画面（`min-width: 960px` かつ `min-height: 580px`）の左サイドバー下部に常設パネル（`#desktopCockpitPanel`）を追加し、**励起準位レジェンド（残4〜残1臨界）**・**ラン遥測（選択コア／基本射程／累計スコア／最大連鎖）**・**直前タップのレリック発動ログ（`#desktopProcLog`）** を常時表示する。あわせてデスクトップ時のトップバーボタンサイズと余白を最適化する。
+- **パッケージング・メタデータ整備**：
+  - `package.json` に `"engines": { "node": ">=20" }` を明記（CIはNode.js 22）。
+  - `index.html` に `<meta name="description">`、Open Graph（`og:title`, `og:description`, `og:type`, `og:url`）、Twitter Cardメタタグ、`<meta name="theme-color">`、および `public/manifest.webmanifest`（＋`public/icon.svg`）への `<link rel="manifest">` を追加する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

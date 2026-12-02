@@ -3,7 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Lectron is a quantum electron-cloud chain-reaction roguelike puzzle game with Tactical and Overdrive modes, 92 relics, 8 Quantum Cores, and zero runtime dependencies.">
+<meta name="theme-color" content="#07090e">
+<meta property="og:title" content="Lectron — Quantum Electron-Cloud Chain Roguelike">
+<meta property="og:description" content="Excite glowing electron clouds to critical mass and unleash cascading ionization chains across Tactical and Overdrive modes.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://josh-temple.github.io/Lectron/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Lectron — Quantum Electron-Cloud Chain Roguelike">
+<meta name="twitter:description" content="Excite glowing electron clouds to critical mass and unleash cascading ionization chains across Tactical and Overdrive modes.">
 <title>Lectron</title>
+<link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%2307090e%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2722%27 fill=%27none%27 stroke=%27%2300e5ff%27 stroke-width=%273%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2710%27 fill=%27%23ff2e7e%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%274%27 fill=%27white%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/styles/main.css">
 </head>
@@ -100,6 +110,14 @@
 
   <!-- Board Canvas with Accelerator Chamber Bezel -->
   <div class="board-stage" id="boardWrap">
+    <div class="onboarding-banner" id="onboardingBanner" role="status" aria-live="polite" hidden>
+      <span class="onboard-badge" id="onboardBadge" data-i18n="onboard.step1Badge">STEP 1/3</span>
+      <span class="onboard-text" id="onboardText" data-i18n="onboard.step1Hint">光る電子雲をタップして励起＆電離連鎖させよう</span>
+      <div class="onboard-actions">
+        <button type="button" class="btn-ghost onboard-guide-btn" id="btnOnboardGuide" onclick="openTutorial()" data-i18n="onboard.guideBtn">ガイド</button>
+        <button type="button" class="btn-ghost onboard-close-btn" id="btnOnboardDismiss" onclick="dismissOnboardingBanner()" data-i18n-aria="onboard.dismissAria" aria-label="ヒントを閉じる">×</button>
+      </div>
+    </div>
     <div class="board-chassis" id="boardChassis">
       <canvas id="board" tabindex="0" data-i18n-aria="hud.boardAria" aria-label="ゲーム盤面" aria-describedby="boardHelp boardCell tacBoardMeta"></canvas>
       <span id="boardHelp" class="sr-only" data-i18n="hud.boardHelp">矢印キーでセルを選択、Enter または Space で実行、Escape でツール解除。</span>
@@ -123,6 +141,30 @@
       <div class="relic-slots" id="relicSlots"></div>
       <div class="relic-proc-log" id="relicProcLog" aria-live="off"></div>
     </div>
+    <aside class="desktop-cockpit-panel" id="desktopCockpitPanel" aria-label="Cockpit Telemetry">
+      <div class="cockpit-card">
+        <div class="cockpit-card-head" data-i18n="cockpit.legendTitle">EXCITATION SCALE · 励起準位</div>
+        <div class="cockpit-legend-list">
+          <div class="cockpit-legend-row"><span class="leg-cloud" style="width:11px;height:11px;color:#00d8ff;"></span><span data-i18n="cockpit.lv4">残4 · 基底シアン</span></div>
+          <div class="cockpit-legend-row"><span class="leg-cloud" style="width:13px;height:13px;color:#00e58b;"></span><span data-i18n="cockpit.lv3">残3 · 2sノード環</span></div>
+          <div class="cockpit-legend-row"><span class="leg-cloud" style="width:15px;height:15px;color:#ff7a2b;"></span><span data-i18n="cockpit.lv2">残2 · 4方向張出</span></div>
+          <div class="cockpit-legend-row is-crit"><span class="leg-cloud" style="width:17px;height:17px;color:#ff2e7e;"></span><span data-i18n="cockpit.lv1">残1 · 臨界（+1発で電離）</span></div>
+        </div>
+      </div>
+      <div class="cockpit-card">
+        <div class="cockpit-card-head" data-i18n="cockpit.summaryTitle">RUN TELEMETRY · ラン状況</div>
+        <div class="cockpit-stat-grid">
+          <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.coreLabel">コア</span><strong class="cockpit-stat-val" id="cockpitCoreVal">-</strong></div>
+          <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.rangeLabel">基本射程</span><strong class="cockpit-stat-val" id="cockpitRangeVal">RNG 4</strong></div>
+          <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.scoreLabel">累計スコア</span><strong class="cockpit-stat-val" id="cockpitScoreVal">0</strong></div>
+          <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.chainLabel">最大連鎖</span><strong class="cockpit-stat-val" id="cockpitChainVal">0</strong></div>
+        </div>
+      </div>
+      <div class="cockpit-card">
+        <div class="cockpit-card-head" data-i18n="cockpit.procTitle">RELIC PROC LOG · 直前タップ発動</div>
+        <div class="relic-proc-log" id="desktopProcLog" aria-live="off"></div>
+      </div>
+    </aside>
   </div>
 
   <!-- Non-Occluding Half-Sheet Loadout Tray -->
@@ -197,35 +239,16 @@
         <div class="lang-switch title-lang-switch" role="group" aria-label="Language">
           <button type="button" class="btn-ghost lang-btn" id="btnTitleLangJa" onclick="setLanguage('ja')">日本語</button>
           <button type="button" class="btn-ghost lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">English</button>
-          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangZh" onclick="setLanguage('zh-CN')">中文</button>
+          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangZh" onclick="setLanguage('zh-CN')" hidden>中文</button>
         </div>
       </div>
     </div>
 
-    <!-- Step 2: Launch Setup (Mode, Quantum Core, Ascension) -->
+    <!-- Step 2: Launch Setup (Quantum Core, Ascension, Seed -> Mode Launch) -->
     <div class="title-setup-view" id="titleSetupView" hidden>
       <div class="title-setup-head">
         <button type="button" class="btn-ghost title-back-btn" id="btnTitleSetupBack" onclick="closeTitleSetup()"><svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M13 8H3.8M7 4.5L3.5 8 7 11.5"/></svg> <span data-i18n="title.backBtn">戻る</span></button>
         <div class="title-sec-lbl" data-i18n="title.setupTitle">出撃セットアップ</div>
-      </div>
-
-      <div class="title-modes">
-        <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
-          <div class="title-mode-head">
-            <span class="title-mode-name">TACTICAL</span>
-            <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
-          </div>
-          <div class="title-mode-desc" data-i18n="title.tacSummary">3枚カード選択と異常盤面・ボス攻略の戦術ローグライク</div>
-          <div class="title-mode-best" id="titleBestTac"></div>
-        </button>
-        <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
-          <div class="title-mode-head">
-            <span class="title-mode-name">OVERDRIVE</span>
-            <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
-          </div>
-          <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離エンジンで爆発的連鎖を狙うハイロールモード</div>
-          <div class="title-mode-best" id="titleBestOvd"></div>
-        </button>
       </div>
 
       <div class="title-core-box">
@@ -246,6 +269,28 @@
       <div class="seed-input-row" id="titleSeedRow">
         <label class="title-sec-lbl" for="inputSeedRun" data-i18n="title.seedLabel">シード指定（任意）</label>
         <input type="text" id="inputSeedRun" class="seed-input" maxlength="24" autocomplete="off" data-i18n-placeholder="title.seedPlaceholder" placeholder="空欄で通常公式ラン">
+      </div>
+
+      <div class="title-mode-launch-box">
+        <div class="title-sec-lbl" data-i18n="title.modeSection">モードを選んで出撃</div>
+        <div class="title-modes">
+          <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
+            <div class="title-mode-head">
+              <span class="title-mode-name">TACTICAL</span>
+              <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
+            </div>
+            <div class="title-mode-desc" data-i18n="title.tacSummary">3枚カード選択と異常盤面・ボス攻略の戦術ローグライク</div>
+            <div class="title-mode-best" id="titleBestTac"></div>
+          </button>
+          <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
+            <div class="title-mode-head">
+              <span class="title-mode-name">OVERDRIVE</span>
+              <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
+            </div>
+            <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離エンジンで爆発的連鎖を狙うハイロールモード</div>
+            <div class="title-mode-best" id="titleBestOvd"></div>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -285,7 +330,7 @@
       <div class="lang-switch" role="group" aria-label="Language">
         <button type="button" class="btn-ghost lang-btn" id="btnLangJa" onclick="setLanguage('ja')">日本語</button>
         <button type="button" class="btn-ghost lang-btn" id="btnLangEn" onclick="setLanguage('en')">English</button>
-          <button type="button" class="btn-ghost lang-btn" id="btnLangZh" onclick="setLanguage('zh-CN')">中文</button>
+        <button type="button" class="btn-ghost lang-btn" id="btnLangZh" onclick="setLanguage('zh-CN')" hidden>中文</button>
       </div>
     </div>
     <div class="pref-box">

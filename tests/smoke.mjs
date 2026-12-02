@@ -347,8 +347,13 @@ assert.equal(OVERDRIVE_STAGE_TRAITS.length, 6);
 // 9f. Phase 5 checks (finite range, beam_range, 20 TACTICAL relics, 80 unique SVGs, zh-CN, Steamworks lib.rs)
 assert.equal(TACTICAL_RELICS.length, 20);
 assert.equal(OVERDRIVE_RELICS.length, 72);
+const relicUsageCorpus = Object.entries(allSources)
+  .filter(([rel]) => rel.startsWith('src/core/') || rel.startsWith('src/ui/'))
+  .map(([, code]) => stripComments(code))
+  .join('\n');
 for (const r of [...TACTICAL_RELICS, ...OVERDRIVE_RELICS]) {
   assert.ok(typeof RELIC_SVG[r.id] === 'string' && RELIC_SVG[r.id].startsWith('<svg'), `Missing dedicated SVG for ${r.id}`);
+  assert.ok(new RegExp(`['"\`]${r.id}['"\`]`).test(relicUsageCorpus), `Dead relic "${r.id}" is never referenced in src/core/ or src/ui/`);
 }
 assert.equal(calcUpgradeStats('beam_range', 0).cells, 4);
 assert.equal(calcUpgradeStats('beam_range', 4).cells, 8);
