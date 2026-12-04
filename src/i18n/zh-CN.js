@@ -303,7 +303,7 @@ export default {
   "anomaly.mirror.name": "Mirror Labyrinth",
   "anomaly.mirror.rule": "Extra deflectors, 2× edge reflections, and +1–2 atom durability.",
   "anomaly.cooling.name": "Unstable Core",
-  "anomaly.cooling.rule": "End of turn: up to 1 surviving Critical atom cools to 2 left.",
+  "anomaly.cooling.rule": "每2次点击结束时，最多1个残留临界单元冷却至剩余耐久2。",
   "anomaly.gap.name": "Vacuum Gap",
   "anomaly.gap.rule": "A cross or diagonal void splits the board. Beams pass through freely.",
   "anomaly.damping.name": "Damping Field",

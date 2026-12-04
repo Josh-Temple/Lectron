@@ -28,10 +28,14 @@
     7. **ロック締結・ショップ購入**：初弾タップ時の2段機械ラッチ音、ショップ購入・装備切替の精密クリック
     8. **共鳴放電アーク**：OVERDRIVE無限アップグレード追撃時の軽量高域スパーク音（専用スロットル付き）
   - 大連鎖時の音割れ防止として、マスター段に `DynamicsCompressorNode` と同時発音数上限（最大14ボイス）・イベント別短時間スロットルを備える。
-  - **Wave連動アダプティブBGM（`src/audio/bgm.js` / Web Audio完全合成）**：
-    - `synth.js` の単一 `AudioContext` およびマスター `DynamicsCompressorNode` を共有し、専用バス（`bgmFilter` ローパス → `bgmGain` → マスターコンプレッサー）経由で出力する（同時発音上限6ボイス、16ステップ・100msルックアヘッド）。
-    - **4層アダプティブ構成**（Aマイナー／Cメジャー・ペンタトニック）：Layer 1（Quantum Drone/Pad：常時、タイトル・ショップ時は550Hzローパス）、Layer 2（Pulse Bass：戦闘時、TACTICAL 106 BPM / OVERDRIVE 120 BPM）、Layer 3（Excitation Arp：OVERDRIVE Wave 2+・TACTICAL Stage 7+/異常盤面・8連鎖+）、Layer 4（Overdrive/Boss Percussion：ボス戦・OVERDRIVE Wave 4+・25連鎖+、Wave昇格でBPM最大+12%）。
-    - `document.visibilityState === 'hidden'` 時は安全にフェードアウト＆スケジューラ一時停止。設定モーダルに **BGM音量（既定55%）**・**SE音量（既定85%）** スライダーを備え、`lectron.preferences.v1:<pathname>` に保存する（ミュートと完全連動）。
+  - **Hybrid Flow BGM ＆ Wave連動アダプティブシンセ（`src/audio/bgm.js`）**：
+    - `synth.js` の単一 `AudioContext` およびマスター `DynamicsCompressorNode` を共有し、専用バス（`bgmFilter` ローパス → `bgmGain` → マスターコンプレッサー）経由で出力する。
+    - **8トラック・マスタリング済みハイブリッドBGM（`public/audio/bgm_*.{ogg,m4a}` / `HYBRID_TRACK_POOLS`）**：
+      - ブラウザ再生環境では `Audio.canPlayType('audio/ogg; codecs="vorbis"')` で `.ogg`（非対応環境は `.m4a`）を自動判定し、`selectHybridTrack(intensity, ext)` で現在状態に応じたトラックを遅延フェッチ＆デコード・インメモリキャッシュする。
+      - トラックプール：`menu`（`bgm_menu`：Night Lab Loop）、`combat`（`bgm_combat` / `bgm_combat_2` / `bgm_combat_3` / `bgm_combat_4` を `(stage - 1) % 4` でステージ巡回）、`high`（`chain >= 15 || wave >= 3` 時、`bgm_high` / `bgm_high_2` を `(stage - 1) % 2` で巡回）、`boss`（`bgm_boss`：Containment Breach Boss Loop）。
+      - `AudioBufferSourceNode`（`loop = true`）＋トラック別 `GainNode` で **1.5秒クロスフェード**（旧トラックは1.6秒後に停止・解放）を行う。マスタリング音源の再生中はプロシージャルシンセのスケジューラとドローン（`droneGain → 0`）を自動停止して干渉を防ぎ、`bgmFilter` は戦闘時・メニュー曲再生時 `18000Hz` でクリアに保つ。
+      - オフライン・音源未配置・Nodeモック環境で `fetch` / `decodeAudioData` が失敗してもエラーを出さず **4層プロシージャルシンセ**（Aマイナー／Cメジャー・ペンタトニック：Layer 1 Drone/Pad、Layer 2 Pulse Bass、Layer 3 Excitation Arp、Layer 4 Overdrive/Boss Percussion、同時発音上限6ボイス）へ無音フォールバックする。
+    - `document.visibilityState === 'hidden'` 時は安全にフェードアウト＆一時停止（復帰時に再開）。設定モーダルに **BGM音量（既定55%）**・**SE音量（既定85%）** スライダーを備え、`lectron.preferences.v1:<pathname>` に保存する（ミュートと完全連動）。
 - **Canvas軽量化ルール**：
   - モバイル60fps維持のため、描画ループ内での `ctx.shadowBlur` 使用および毎フレームの `createRadialGradient` 生成を禁止とする。
   - 起動時にオフスクリーンCanvasで64×64の電子雲スプライトを色別事前ベイク（`CLOUD_SPRITES`）し、`ctx.drawImage`＋加算合成（`lighter`）で描画する。
@@ -78,7 +82,7 @@
 | 絶対零度の静寂 | 初期原子の半数以上が氷殻。パルスを消費したターン終了時、**2タップに1回**（1タップ目なし・2タップ目再凍結、以降交互＋HUD予告表示）未電離かつ未凍結のセルから盤面順で1個を再凍結。 |
 | 重装シェルター | ステージに応じ、盤面中央の1列または外周の1列を同じ方向装甲で埋める。 |
 | 鏡面迷宮 | 偏向板を最大6枚追加し、残った全原子の耐久を座標に応じて1〜2増やす。外周4辺が反射壁になり、各ビームは外周で2回まで反射する。 |
-| 不安定炉心 | ターン終了時、生存中で残耐久1のセルを盤面順で最大1体だけ選び、最大耐久を上限に残耐久2へ戻す（冷却されたセルへの直接タップも通常どおり励起+1）。全電離は冷却や残弾切れより優先してクリアする。 |
+| 不安定炉心 | パルスを消費したターン終了時、**2タップに1回**（`coolingTurnCount`：1タップ目なし・2タップ目冷却、以降交互、オートセーブ対象）生存中で残耐久1のセルを盤面順で最大1体だけ選び、最大耐久を上限に残耐久2へ戻す（冷却されたセルへの直接タップも通常どおり励起+1、単独セルでの詰みを防止）。全電離は冷却や残弾切れより優先してクリアする。 |
 | 真空ギャップ | 十字か斜め十字の空白帯が原子を島に分ける。空白ではビームは止まらず、Wave 2にも原子は出現しない。 |
 | 減衰フィールド | 基本射程（通常4マス）が半減し、発射元に関わらず移動距離が **2マス分** に達したビームが消える。偏向・反射前の移動距離も累積する。 |
 
@@ -367,8 +371,8 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **初回3分オンボーディング・視覚演出・PC横画面密度（Phase 5C）**：
   - 初回起動時に3ステップ実践ミニガイド（1: 射程プレビューと連鎖 / 2: 偏向板と凍結 / 3: ロードアウト換装とショップ、スキップ可・設定から再実行可）を提供する。
   - `relicProc` 発火時にHUDレリックチップの発光ポップ＋直前タップのレリック発動ログ（PCワイドパネル表示）を行い、ボス戦では盤面外枠の専用フレーム演出（`shadowBlur` 不使用）を描画する。
-- **Steamハイブリッド音源層（Phase 5D）**：
-  - Webビルドは外部ファイルゼロのWeb Audioシンセを維持し、デスクトップ／Steamビルドでは同梱OGGループ（存在時自動ロード・未配置時はシンセへ自動フォールバック）へ切替可能なハイブリッド音声バスを提供する。
+- **ハイブリッド音源層（Phase 5D / Hybrid Flow BGM 8トラック対応）**：
+  - `public/audio/` に同梱した8トラック（各 `.ogg` / `.m4a` 計16ファイル：`bgm_menu`, `bgm_combat`〜`bgm_combat_4`, `bgm_high`〜`bgm_high_2`, `bgm_boss`）を遅延ロード＋1.5秒クロスフェード再生し、ステージ進行・高連鎖/高Wave・ボス戦に応じて自動切替する。音源未配置・オフライン・モック環境では外部依存ゼロのWeb Audioシンセへ無エラーで自動フォールバックする。
 - **Steamworks本実装修正（Phase 5E）**：
   - `src-tauri/src/lib.rs` で `SingleClient` を保持しバックグラウンドスレッドで `run_callbacks()` を定期駆動、`submit_daily_score` で `upload_leaderboard_score` を実実行し、超高スコア（`1e18`超）は単調増加の対数スケール（`encode_leaderboard_score`）で `i32` へエンコードする。
 - **簡体字中国語（`zh-CN`）・Seeded Run・ビルドカード出力（Phase 5F）**：
@@ -410,7 +414,7 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `index.html` に `<meta name="description">`、Open Graph（`og:title`, `og:description`, `og:type`, `og:url`）、Twitter Cardメタタグ、`<meta name="theme-color">`、および `public/manifest.webmanifest`（＋`public/icon.svg`）への `<link rel="manifest">` を追加する。
 - **TACTICAL安定性修正・不安定炉心ルール統一・初回クリアコア解放ゲート**：
   - `edge_anchor` 発動時に反射ビームが方向装甲・凍結セルへ命中した際 `const armorBlocks` 再代入で `TypeError` が発生しゲームループが停止する不具合を `let armorBlocks` へ修正。あわせて盤面外かつ寿命切れ飛沫の確実な除去、`ionizer` コアのTACTICAL開幕事前励起（`.lv++`）、TACTICAL側の最大8分割サブステップ、および `.desktop-cockpit-panel` のCSSカスケード順を修正。
-  - `不安定炉心（cooling）` 異常盤面の冷却セルに対する直接タップ `+2` ボーナス（`cooledBonus`）を廃止し通常どおり `+1` 励起へ統一、`ja`/`en`/`zh-CN` の異常ルール文言も一致させた。
+  - `不安定炉心（cooling）` 異常盤面の冷却セルに対する直接タップ `+2` ボーナス（`cooledBonus`）を廃止して通常どおり `+1` 励起へ統一し、さらに単独セルの詰みを防ぐため冷却発動を **2タップに1回**（`spentPulseThisTurn` 時に `coolingTurnCount` を加算し偶数タップで1セル冷却、オートセーブ対象）へ調整、`ja`/`en`/`zh-CN` の異常ルール文言も一致させた。
   - タイトルセットアップ画面の初期コア選択（`#titleCoreBox`）は初回公式クリア（または他コア解放）まで非表示・`standard` 固定とし、初見時の情報負荷を抑える。
 
 ## 5.12 Concept C: Precision Quantum Laboratory Oscilloscope Terminal HUD（タイトル・セットアップ・モーダル刷新）

@@ -438,8 +438,14 @@ mirror.t.burstCell(mirrorCell.r, mirrorCell.c);
 assert.ok(mirror.t.getDroplets().every(d => d.bouncesLeft === 2));
 const cooled = scenario('cooling');
 cooled.t.getGrid()[0][0] = cooled.t.makeDrop(3, 4);
+cooled.t.state.spentPulseThisTurn = true;
 cooled.t.finishTurn();
-assert.equal(cooled.t.getGrid()[0][0].lv, 2);
+assert.equal(cooled.t.state.coolingTurnCount, 1);
+assert.equal(cooled.t.getGrid()[0][0].lv, 3, '1st tap must NOT cool surviving critical atom');
+cooled.t.state.spentPulseThisTurn = true;
+cooled.t.finishTurn();
+assert.equal(cooled.t.state.coolingTurnCount, 2);
+assert.equal(cooled.t.getGrid()[0][0].lv, 2, '2nd tap cools 1 surviving critical atom by 1 level');
 const gap = scenario('gap');
 assert.ok(gap.t.getGrid()[3].every(d => d === null));
 assert.ok(gap.t.getGrid().every(row => row[3] === null));
@@ -723,17 +729,20 @@ const finalCooling = scenario('cooling', { reduced: true });
 finalCooling.t.createEmptyBoard(6);
 const loneGrid = finalCooling.t.getGrid();
 loneGrid[2][2] = finalCooling.t.makeDrop(1, 4);
-finalCooling.t.state.taps = 3;
+finalCooling.t.state.taps = 4;
 finalCooling.t.activateCell(2, 2);
 assert.equal(loneGrid[2][2].lv, 2);
+assert.equal(finalCooling.t.state.coolingTurnCount, 1);
 finalCooling.t.activateCell(2, 2);
-assert.equal(loneGrid[2][2].lv, 2, 'a surviving critical cell cooled by exactly one');
+assert.equal(finalCooling.t.state.coolingTurnCount, 2);
+assert.equal(loneGrid[2][2].lv, 2, 'a surviving critical cell cools by one on 2nd tap');
 assert.equal(finalCooling.el('tacBoardMeta').classList.contains('anomaly-flash'), false);
-finalCooling.t.hitCell(2, 2, 0, 0, false, true);
-assert.equal(loneGrid[2][2].lv, 3, 'tapping a cooled cell advances by +1 normally without +2 bonus');
+finalCooling.t.activateCell(2, 2);
+assert.equal(finalCooling.t.state.coolingTurnCount, 3);
+assert.equal(loneGrid[2][2].lv, 3, '3rd tap advances cooled cell by +1 and does NOT cool on odd tap');
 finalCooling.t.activateCell(2, 2);
 for (let i = 1; i <= 80 && finalCooling.t.getRoute().phase === 'stage'; i++) finalCooling.t.loop(i * 16);
-assert.equal(finalCooling.t.getRoute().phase, 'cards', 'the last pulse can clear the anomaly');
+assert.equal(finalCooling.t.getRoute().phase, 'cards', 'lone cell clears cleanly without softlock on 2-tap cooling cadence');
 assert.equal(finalCooling.t.state.stage, 2);
 assert.equal(finalCooling.t.state.coins, 10);
 assert.ok(loneGrid.flat().every(cell => cell === null), 'all ionized cells stay empty');
@@ -748,7 +757,10 @@ mixedGrid[5][5] = mixed.t.makeDrop(1, 2);
 mixed.t.activateCell(1, 1);
 for (let i = 1; i <= 80 && mixed.t.state.busy; i++) mixed.t.loop(i * 16);
 assert.equal(mixedGrid[1][1], null, 'the just-ionized cell is never resurrected');
-assert.equal(mixedGrid[2][2].lv, 2, 'critical survivor cools by one');
+assert.equal(mixedGrid[2][2].lv, 3, '1st tap does NOT cool critical survivor');
+mixed.t.state.spentPulseThisTurn = true;
+mixed.t.finishTurn();
+assert.equal(mixedGrid[2][2].lv, 2, '2nd tap cools critical survivor by one');
 assert.equal(mixedGrid[4][4].lv, 2, 'a survivor with two durability is unchanged');
 assert.equal(mixedGrid[5][5].lv, 1, 'cooling cannot exceed the cell maximum');
 assert.match(mixed.el('anomalyFeedback').textContent, /冷却 1セル/);
@@ -909,9 +921,18 @@ const coolingGrid = coolingMany.t.getGrid();
 coolingGrid[0][0] = coolingMany.t.makeDrop(3, 4);
 coolingGrid[5][5] = coolingMany.t.makeDrop(3, 4);
 coolingGrid[4][2] = coolingMany.t.makeDrop(2, 4);
+coolingMany.t.state.spentPulseThisTurn = true;
 coolingMany.t.finishTurn();
-assert.equal(coolingGrid[0][0].lv, 2);
-assert.equal(coolingGrid[5][5].lv, 3);
+assert.equal(coolingGrid[0][0].lv, 3, '1st tap leaves critical cells untouched');
+assert.equal(coolingGrid[5][5].lv, 3, '1st tap leaves second critical cell untouched');
+// Verify coolingTurnCount persists across autosave/restore
+coolingMany.t.saveRunState('stage');
+const coolingResumed = launch({ saved: coolingMany.saved });
+assert.equal(coolingResumed.t.state.coolingTurnCount, 1, 'coolingTurnCount restored from autosave');
+coolingMany.t.state.spentPulseThisTurn = true;
+coolingMany.t.finishTurn();
+assert.equal(coolingGrid[0][0].lv, 2, '2nd tap cools first critical cell');
+assert.equal(coolingGrid[5][5].lv, 3, '2nd tap cools at most 1 critical cell');
 coolingMany.t.hitCell(0, 0, 0, 0, false, true);
 assert.equal(coolingGrid[0][0].lv, 3, 'directly tapping a cooled cell advances by +1 without +2 bonus');
 coolingMany.t.activateCell(5, 5);
@@ -1754,4 +1775,136 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(gateFresh.el('titleCoreBox').hidden, false, 'Quantum Core box must unlock after first official clear');
   assert.equal(gateFresh.el('titleCoreList').children.length, 8, 'All 8 Quantum Cores must render after first clear');
   console.log('PASS: Regression (TACTICAL edge_anchor freeze fix, ionizer .lv++, OOB expired cleanup, and first-clear Quantum Core gate)');
+}
+
+// Hybrid Flow BGM: 8-track pool selection, stage rotation, .m4a fallback, crossfade playback & silent synth fallback
+{
+  const { HYBRID_TRACKS, HYBRID_TRACK_POOLS, selectHybridTrack, createAdaptiveBgm } = await import('../src/audio/bgm.js');
+
+  assert.equal(HYBRID_TRACKS.menu, './audio/bgm_menu.ogg');
+  assert.equal(HYBRID_TRACKS.combat, './audio/bgm_combat.ogg');
+  assert.equal(HYBRID_TRACKS.high, './audio/bgm_high.ogg');
+  assert.equal(HYBRID_TRACKS.boss, './audio/bgm_boss.ogg');
+  assert.equal(HYBRID_TRACK_POOLS.menu.length, 1);
+  assert.equal(HYBRID_TRACK_POOLS.combat.length, 4);
+  assert.equal(HYBRID_TRACK_POOLS.high.length, 2);
+  assert.equal(HYBRID_TRACK_POOLS.boss.length, 1);
+
+  // Menu takes priority over everything
+  assert.equal(selectHybridTrack({ inMenu: true, isBoss: true, stage: 3, wave: 5, chain: 30 }), './audio/bgm_menu.ogg');
+  assert.equal(selectHybridTrack({ inMenu: true, stage: 1 }, 'm4a'), './audio/bgm_menu.m4a');
+
+  // Boss takes priority over high/combat when not in menu
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: true, stage: 2, wave: 4, chain: 20 }), './audio/bgm_boss.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: true, stage: 2 }, 'm4a'), './audio/bgm_boss.m4a');
+
+  // Combat 4-track stage rotation
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 1, wave: 1, chain: 0 }), './audio/bgm_combat.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 1, chain: 0 }), './audio/bgm_combat_2.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 3, wave: 2, chain: 14 }), './audio/bgm_combat_3.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 4, wave: 1, chain: 5 }), './audio/bgm_combat_4.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 5, wave: 1, chain: 0 }), './audio/bgm_combat.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 1, chain: 0 }, 'm4a'), './audio/bgm_combat_2.m4a');
+
+  // High-intensity 2-track rotation (chain >= 15 or wave >= 3)
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 1, wave: 1, chain: 15 }), './audio/bgm_high.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 3, chain: 0 }), './audio/bgm_high_2.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 3, wave: 4, chain: 25 }), './audio/bgm_high.ogg');
+  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 3, chain: 0 }, 'm4a'), './audio/bgm_high_2.m4a');
+
+  // Mock Web Audio + fetch crossfade, caching, .m4a detection, mute, visibilitychange, and stop()
+  let fetchCount = 0;
+  const startedSources = [];
+  const makeGain = () => ({
+    gain: {
+      value: 1,
+      setValueAtTime(v) { this.value = v; },
+      linearRampToValueAtTime(v) { this.value = v; },
+      setTargetAtTime(v) { this.value = v; },
+      cancelScheduledValues() {}
+    },
+    connect() {},
+    disconnect() {}
+  });
+  const mockCtx = {
+    currentTime: 10,
+    state: 'running',
+    destination: {},
+    createGain: makeGain,
+    createBiquadFilter: () => ({
+      type: 'lowpass',
+      frequency: { value: 550, setTargetAtTime(v) { this.value = v; } },
+      Q: { value: 0.8 },
+      connect() {}
+    }),
+    createOscillator: () => ({ type: 'sine', frequency: { value: 110, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }),
+    createBufferSource: () => {
+      const s = { buffer: null, loop: false, started: false, stopped: false, connect() {}, disconnect() {}, start() { this.started = true; }, stop() { this.stopped = true; } };
+      startedSources.push(s);
+      return s;
+    },
+    decodeAudioData: async (ab) => ({ duration: 30, _src: ab }),
+    suspend: async () => { mockCtx.state = 'suspended'; },
+    resume: async () => { mockCtx.state = 'running'; }
+  };
+  const mockAudio = { ctx: mockCtx, comp: {}, muted: false, init() {} };
+  const mockDoc = { visibilityState: 'visible', listeners: {}, addEventListener(k, fn) { this.listeners[k] = fn; } };
+  const mockWin = {
+    document: mockDoc,
+    Audio: function () { return { canPlayType: () => '' }; }, // Safari-like: forces .m4a
+    fetch: async (url) => { fetchCount++; return { ok: true, arrayBuffer: async () => url }; },
+    setInterval: () => 1,
+    clearInterval() {},
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout() {}
+  };
+  const bgmCtrl = createAdaptiveBgm({ audio: mockAudio, win: mockWin, doc: mockDoc });
+  assert.equal(bgmCtrl.getState().preferredExt, 'm4a', 'falls back to .m4a when Ogg Vorbis is unsupported');
+  assert.equal(bgmCtrl.getActiveTrack(), null);
+  bgmCtrl.start();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(bgmCtrl.getActiveTrack(), './audio/bgm_menu.m4a', 'starts menu track in .m4a');
+  assert.equal(bgmCtrl.getState().hybridActive, true);
+  assert.equal(fetchCount, 1);
+
+  // Switch to stage 2 combat -> crossfade to bgm_combat_2.m4a and stop previous source
+  bgmCtrl.setIntensity({ inMenu: false, inCombat: true, stage: 2, wave: 1, chain: 0, isBoss: false });
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(bgmCtrl.getActiveTrack(), './audio/bgm_combat_2.m4a');
+  assert.equal(startedSources[0].stopped, true, 'previous track source stopped after crossfade');
+  assert.equal(fetchCount, 2);
+
+  // Return to menu -> uses cached AudioBuffer with zero extra fetch
+  bgmCtrl.setIntensity({ inMenu: true, inCombat: false });
+  assert.equal(bgmCtrl.getActiveTrack(), './audio/bgm_menu.m4a', 'cached track switches synchronously');
+  assert.equal(fetchCount, 2, 'cached buffer must not re-fetch');
+
+  // visibilitychange suspends/resumes cleanly & stop() clears active track
+  mockDoc.visibilityState = 'hidden';
+  bgmCtrl.handleVisibilityChange();
+  assert.equal(bgmCtrl.getState().pausedByHidden, true);
+  mockDoc.visibilityState = 'visible';
+  bgmCtrl.handleVisibilityChange();
+  assert.equal(bgmCtrl.getState().pausedByHidden, false);
+  bgmCtrl.syncMute();
+  bgmCtrl.stop();
+  assert.equal(bgmCtrl.getActiveTrack(), null, 'stop() clears active hybrid track');
+
+  // Failing fetch gracefully falls back to procedural synth without rejecting
+  const failWin = {
+    document: { visibilityState: 'visible', addEventListener() {} },
+    fetch: async () => { throw new Error('offline'); },
+    setInterval: () => 1,
+    clearInterval() {},
+    setTimeout: () => 1,
+    clearTimeout() {}
+  };
+  const failBgm = createAdaptiveBgm({ audio: mockAudio, win: failWin, doc: failWin.document });
+  failBgm.start();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(failBgm.getActiveTrack(), null, 'offline fetch leaves activeTrack null');
+  assert.equal(failBgm.getState().hybridActive, false, 'offline fetch keeps procedural synth active');
+  failBgm.stop();
+
+  console.log('PASS: Hybrid Flow BGM (8-track pools, stage rotation, .m4a fallback, crossfade/cache, visibility/stop, and offline synth fallback)');
 }
