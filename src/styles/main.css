@@ -1577,6 +1577,10 @@ body.reduce-motion .title-emblem {
 }
 
 /* ===== Phase 3A: PC 16:9 Cockpit 3-Column Layout ===== */
+.desktop-cockpit-panel {
+  display: none;
+}
+
 @media (min-width: 960px) and (min-height: 580px) {
   #app {
     max-width: 1360px;
@@ -2280,9 +2284,6 @@ body.reduce-motion .emblem-ring-outer {
   line-height: 1;
 }
 
-.desktop-cockpit-panel {
-  display: none;
-}
 .cockpit-card {
   background: linear-gradient(180deg, #121826 0%, #0b0f18 100%);
   border: 1px solid var(--hair);

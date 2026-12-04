@@ -729,6 +729,8 @@ assert.equal(loneGrid[2][2].lv, 2);
 finalCooling.t.activateCell(2, 2);
 assert.equal(loneGrid[2][2].lv, 2, 'a surviving critical cell cooled by exactly one');
 assert.equal(finalCooling.el('tacBoardMeta').classList.contains('anomaly-flash'), false);
+finalCooling.t.hitCell(2, 2, 0, 0, false, true);
+assert.equal(loneGrid[2][2].lv, 3, 'tapping a cooled cell advances by +1 normally without +2 bonus');
 finalCooling.t.activateCell(2, 2);
 for (let i = 1; i <= 80 && finalCooling.t.getRoute().phase === 'stage'; i++) finalCooling.t.loop(i * 16);
 assert.equal(finalCooling.t.getRoute().phase, 'cards', 'the last pulse can clear the anomaly');
@@ -910,8 +912,10 @@ coolingGrid[4][2] = coolingMany.t.makeDrop(2, 4);
 coolingMany.t.finishTurn();
 assert.equal(coolingGrid[0][0].lv, 2);
 assert.equal(coolingGrid[5][5].lv, 3);
-coolingMany.t.activateCell(0, 0);
-assert.equal(coolingGrid[0][0], null, 'the cooled cell can ionize while other cells remain');
+coolingMany.t.hitCell(0, 0, 0, 0, false, true);
+assert.equal(coolingGrid[0][0].lv, 3, 'directly tapping a cooled cell advances by +1 without +2 bonus');
+coolingMany.t.activateCell(5, 5);
+assert.equal(coolingGrid[5][5], null, 'an uncooled critical cell ionizes normally while other cells remain');
 console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, autosave and multi-cell cooling');
 
 // Phase 2B: i18n auto-detection, live ja<->en switching without breaking state/autosave, and Official vs Custom/DEV record protection
@@ -1684,4 +1688,70 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(ob.el('cockpitRangeVal').textContent.includes('RNG 4'), 'Desktop cockpit range telemetry must update in EN');
   assert.ok(tt.el('cockpitRangeVal').textContent.includes('4'), 'Desktop cockpit range telemetry must update in JA');
   console.log('PASS: twin_tap Mythic relic, hidden zh-CN UI, first-run onboarding banner, and desktop cockpit telemetry');
+}
+
+// Regression: TACTICAL edge_anchor bounced beam vs armor/frozen freeze fix, ionizer .lv++ fix, OOB expired splice & first-clear Quantum Core gate
+{
+  const tacEdge = launch({ reduced: true });
+  selectNormal(tacEdge);
+  tacEdge.t.state.inv.tactical.owned = ['edge_anchor', 'edge_reflect_2'];
+  tacEdge.t.state.inv.tactical.equipped = ['edge_anchor', 'edge_reflect_2'];
+  tacEdge.w.setGameSpeed(2);
+  tacEdge.t.createEmptyBoard(6);
+  const g = tacEdge.t.getGrid();
+  g[1][2] = tacEdge.t.makeDrop(3, 4, { armor: 'LR' });
+  g[3][2] = tacEdge.t.makeDrop(3, 4, { frozen: true });
+  g[2][4] = tacEdge.t.makeDrop(1, 4);
+  g[4][4] = tacEdge.t.makeDrop(1, 4);
+  tacEdge.t.state.taps = 5;
+  tacEdge.t.state.busy = true;
+  tacEdge.t.state.edgeReflectLeft = 2;
+  // Spawn bounced beams into armored (LR) and frozen cells alongside multiple extra droplets + OOB expired droplet
+  tacEdge.t.spawnDroplet(1, 0, -1, 0, { bouncesLeft: 1 });
+  tacEdge.t.spawnDroplet(3, 0, -1, 0, { bouncesLeft: 1 });
+  for (let k = 0; k < 10; k++) {
+    tacEdge.t.spawnDroplet(k % 6, (k * 2) % 6, k % 2 ? 1 : -1, 0);
+  }
+  tacEdge.t.getDroplets().push({
+    x: -10, y: -10, vx: 0, vy: 0,
+    pierce: false, rangeLeft: -1, reflections: 0, bridge: 0,
+    bouncesLeft: 0, bounced: false, lastCell: '', color: '#00e5ff'
+  });
+  for (let i = 1; i <= 240 && (tacEdge.t.state.busy || tacEdge.t.getDroplets().length > 0); i++) {
+    tacEdge.t.loop(i * 16);
+  }
+  assert.equal(g[1][2], null, 'edge_anchor bounced beam must bypass LR armor and ionize without throwing TypeError');
+  assert.equal(g[3][2], null, 'edge_anchor bounced beam must bypass frozen ice and ionize without freezing');
+  assert.ok(tacEdge.t.state.tapRelicLog.some(e => e.id === 'edge_anchor'), 'edge_anchor relicProc must fire');
+  assert.equal(tacEdge.t.getDroplets().length, 0, 'all droplets including OOB expired ones must terminate cleanly');
+  assert.equal(tacEdge.t.state.busy, false, 'TACTICAL chain must settle cleanly with busy === false');
+
+  // Verify ionizer core TACTICAL pre-charge increments .lv (not .level)
+  const ionRun = launch({ reduced: true });
+  ionRun.t.meta().unlockedCores.push('ionizer');
+  ionRun.w.selectTitleCore('ionizer');
+  ionRun.w.startModeFromTitle('tactical');
+  selectNormal(ionRun);
+  const ionDrops = ionRun.t.getGrid().flat().filter(Boolean);
+  assert.ok(ionDrops.length > 0 && ionDrops.every(d => Number.isFinite(d.lv) && d.level === undefined), 'ionizer pre-charge must modify .lv, not .level');
+
+  // Verify Quantum Core selection is hidden before first official clear and unlocks after first clear
+  const gateSaved = new Map();
+  const gateFresh = launch({ saved: gateSaved, navLang: 'ja-JP' });
+  gateFresh.w.openTitleScreen();
+  gateFresh.w.openTitleSetup();
+  assert.equal(gateFresh.el('titleCoreBox').hidden, true, 'Quantum Core box must be hidden before first clear');
+  assert.equal(gateFresh.el('titleCoreList').children.length, 1, 'Only Standard core should render before first clear');
+  assert.equal(gateFresh.t.game.selectedCoreId, 'standard', 'Selected core must default to standard before first clear');
+
+  // Clear OVERDRIVE Stage 18 officially (even with only standard core unlocked) -> core selector unlocks
+  gateFresh.w.startModeFromTitle('overdrive');
+  gateFresh.t.state.stage = 18;
+  gateFresh.t.state.score = gateFresh.t.state.targetScore + 100;
+  gateFresh.t.onStageClear();
+  assert.equal(gateFresh.t.meta().stats.overdriveVictories, 1, 'Official victory recorded');
+  gateFresh.w.openTitleScreen();
+  assert.equal(gateFresh.el('titleCoreBox').hidden, false, 'Quantum Core box must unlock after first official clear');
+  assert.equal(gateFresh.el('titleCoreList').children.length, 8, 'All 8 Quantum Cores must render after first clear');
+  console.log('PASS: Regression (TACTICAL edge_anchor freeze fix, ionizer .lv++, OOB expired cleanup, and first-clear Quantum Core gate)');
 }

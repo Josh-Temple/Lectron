@@ -6,7 +6,7 @@ import { OVERDRIVE_RELICS, TACTICAL_RELICS, relicIcon } from '../data/relics.js'
 import { CORE_MAP, QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
 import { clampAscension } from '../data/ascension.js';
 import { getDailyConfig } from '../core/daily.js';
-import { isCoreUnlocked, recordDailyResult, recordRunFinished } from '../core/meta.js';
+import { hasCoreSelectionUnlocked, isCoreUnlocked, recordDailyResult, recordRunFinished } from '../core/meta.js';
 import {
   TUNING_SCHEMA,
   calcOverdriveTarget,
@@ -395,12 +395,16 @@ export function createModals({
       }
     }
 
+    const coreSelectionOpen = hasCoreSelectionUnlocked(game);
+    const coreBox = doc.getElementById('titleCoreBox');
     const coreList = doc.getElementById('titleCoreList');
     const coreDesc = doc.getElementById('titleCoreDesc');
+    if (!coreSelectionOpen || !isCoreUnlocked(game, game.selectedCoreId)) game.selectedCoreId = 'standard';
+    if (coreBox) coreBox.hidden = !coreSelectionOpen;
     if (coreList) {
-      if (!isCoreUnlocked(game, game.selectedCoreId)) game.selectedCoreId = 'standard';
       coreList.innerHTML = '';
-      for (const core of QUANTUM_CORES) {
+      const visibleCores = coreSelectionOpen ? QUANTUM_CORES : QUANTUM_CORES.filter(c => c.id === 'standard');
+      for (const core of visibleCores) {
         const unlocked = isCoreUnlocked(game, core.id) && isCoreAllowedInBuild(core.id, platform?.buildTarget);
         const btn = doc.createElement('button');
         btn.type = 'button';

@@ -235,7 +235,7 @@ export function startStage(game, newRun = false, opts = {}) {
     }
     for (let i = 0; i < 2 && cands.length; i++) {
       const idx = Math.floor(game.rng() * cands.length);
-      cands.splice(idx, 1)[0].level++;
+      cands.splice(idx, 1)[0].lv++;
     }
   }
   if (game.mode === 'overdrive' && state.bossMod) recordThreatSeen(game, 'boss', state.bossMod.id);
@@ -782,7 +782,7 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
   const cy = (r + 0.5) * cellSz;
 
   const horiz = Math.abs(vx) >= Math.abs(vy);
-  const armorBlocks = !directTap && ((drop.armor === 'LR' && horiz) || (drop.armor === 'UD' && !horiz));
+  let armorBlocks = !directTap && ((drop.armor === 'LR' && horiz) || (drop.armor === 'UD' && !horiz));
   if (game.mode === 'overdrive' && directTap && hasRelic(game, 'critical_jackpot') && game.rng() < prob(game, 0.20)) {
     game.hooks.relicProc('critical_jackpot');
     if (drop.frozen) sendThawShock(game, r, c);
@@ -872,7 +872,6 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
     return true;
   }
 
-  const cooledBonus = directTap && drop.cooled === true && tacticalTraits(game).includes('cooling');
   const lastStandMult = game.mode === 'overdrive' && hasRelic(game, 'last_stand') && state.taps <= 1 ? 2 : 1;
   if (beam && lastStandMult > 1) game.hooks.relicProc('last_stand');
   const shortBonus = beam && game.mode === 'overdrive' && Number.isFinite(beam.rangeLeft) && hasRelic(game, 'short_boost') ? 1 : 0;
@@ -890,7 +889,7 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
   }
   let damage = beam
     ? (1 + reflections + beam.bridge + shortBonus + overheatBonus + ampBonus + directBeamBonus + tipBonus) * (hasRelic(game, 'glass_accelerator') ? 2 : 1) * lastStandMult
-    : 1 + reflections + pulseBoost + Number(cooledBonus);
+    : 1 + reflections + pulseBoost;
   if (game.mode === 'overdrive') {
     const oeLv = state.inv.overdrive.upgrades.over_excite || 0;
     if (oeLv > 0 && game.rng() < calcUpgradeStats('over_excite', oeLv, game.tuning.probMult).prob) {
@@ -1612,7 +1611,10 @@ export function stepChain(game, dt, simDt) {
 
     const c = Math.floor(d.x / cellSz);
     const r = Math.floor(d.y / cellSz);
-    if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) continue;
+    if (r < 0 || r >= state.gridSize || c < 0 || c >= state.gridSize) {
+      if (expired) game.droplets.splice(i, 1);
+      continue;
+    }
     const key = r + ',' + c;
     if (key === d.lastCell) {
       if (expired) game.droplets.splice(i, 1);

@@ -338,7 +338,7 @@ export default {
   'anomaly.mirror.name': '鏡面迷宮',
   'anomaly.mirror.rule': '偏向板が増え、外周4辺で反射。初期耐久+1〜2。',
   'anomaly.cooling.name': '不安定炉心',
-  'anomaly.cooling.rule': 'ターン終了時、臨界のまま残ったセルは残耐久2へ戻るのは毎ターン最大1体。そのセルは直タップで電離。',
+  'anomaly.cooling.rule': 'ターン終了時、臨界のまま残ったセルは毎ターン最大1体だけ残耐久2へ戻る。',
   'anomaly.gap.name': '真空ギャップ',
   'anomaly.gap.rule': '十字か斜めの空白帯が盤面を分断。ビームは通過する。',
   'anomaly.damping.name': '減衰フィールド',
