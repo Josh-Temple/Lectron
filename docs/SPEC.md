@@ -28,12 +28,13 @@
     7. **ロック締結・ショップ購入**：初弾タップ時の2段機械ラッチ音、ショップ購入・装備切替の精密クリック
     8. **共鳴放電アーク**：OVERDRIVE無限アップグレード追撃時の軽量高域スパーク音（専用スロットル付き）
   - 大連鎖時の音割れ防止として、マスター段に `DynamicsCompressorNode` と同時発音数上限（最大14ボイス）・イベント別短時間スロットルを備える。
-  - **Hybrid Flow BGM ＆ Wave連動アダプティブシンセ（`src/audio/bgm.js`）**：
+  - **連続シャッフルBGM ＆ フォールバック・アダプティブシンセ（`src/audio/bgm.js`）**：
     - `synth.js` の単一 `AudioContext` およびマスター `DynamicsCompressorNode` を共有し、専用バス（`bgmFilter` ローパス → `bgmGain` → マスターコンプレッサー）経由で出力する。
-    - **8トラック・マスタリング済みハイブリッドBGM（`public/audio/bgm_*.{ogg,m4a}` / `HYBRID_TRACK_POOLS`）**：
-      - ブラウザ再生環境では `Audio.canPlayType('audio/ogg; codecs="vorbis"')` で `.ogg`（非対応環境は `.m4a`）を自動判定し、`selectHybridTrack(intensity, ext)` で現在状態に応じたトラックを遅延フェッチ＆デコード・インメモリキャッシュする。
-      - トラックプール：`menu`（`bgm_menu`：Night Lab Loop）、`combat`（`bgm_combat` / `bgm_combat_2` / `bgm_combat_3` / `bgm_combat_4` を `(stage - 1) % 4` でステージ巡回）、`high`（`chain >= 15 || wave >= 3` 時、`bgm_high` / `bgm_high_2` を `(stage - 1) % 2` で巡回）、`boss`（`bgm_boss`：Containment Breach Boss Loop）。
-      - `AudioBufferSourceNode`（`loop = true`）＋トラック別 `GainNode` で **1.5秒クロスフェード**（旧トラックは1.6秒後に停止・解放）を行う。マスタリング音源の再生中はプロシージャルシンセのスケジューラとドローン（`droneGain → 0`）を自動停止して干渉を防ぎ、`bgmFilter` は戦闘時・メニュー曲再生時 `18000Hz` でクリアに保つ。
+    - **8トラック連続Fisher-Yatesシャッフルプレイリスト（`public/audio/bgm_*.{ogg,m4a}` / `ALL_HYBRID_TRACKS` / `buildShuffleQueue`）**：
+      - ブラウザ再生環境では `Audio.canPlayType('audio/ogg; codecs="vorbis"')` で `.ogg`（非対応環境は `.m4a`）を自動判定し、全8曲（`bgm_menu`, `bgm_combat`, `bgm_combat_2`, `bgm_combat_3`, `bgm_combat_4`, `bgm_high`, `bgm_high_2`, `bgm_boss`）を Fisher-Yates シャッフルキュー（一周消費後に再シャッフル、直前曲の連続再生を回避）で遅延フェッチ＆デコード・インメモリキャッシュ再生する。
+      - 各 `AudioBufferSourceNode` は `loop = false`（約90秒フル再生）で再生し、`onended` 発火時に次のシャッフル曲へ滑らかに移行（フェードイン/クロスフェード）する。
+      - **シーン遷移での曲中断禁止**：`setIntensity()` によるメニュー／戦闘／高連鎖／ショップ／ボス遷移では再生中トラックを切り替えず流し続ける（停止・音量・ミュート・`visibilitychange` 一時停止/再開のみ制御）。後方互換のため `HYBRID_TRACKS` / `HYBRID_TRACK_POOLS` / `selectHybridTrack` も継続エクスポートする。
+      - マスタリング音源の再生中はプロシージャルシンセのスケジューラとドローン（`droneGain → 0`）を自動停止し、`bgmFilter` は `18000Hz` でクリアに保つ。
       - オフライン・音源未配置・Nodeモック環境で `fetch` / `decodeAudioData` が失敗してもエラーを出さず **4層プロシージャルシンセ**（Aマイナー／Cメジャー・ペンタトニック：Layer 1 Drone/Pad、Layer 2 Pulse Bass、Layer 3 Excitation Arp、Layer 4 Overdrive/Boss Percussion、同時発音上限6ボイス）へ無音フォールバックする。
     - `document.visibilityState === 'hidden'` 時は安全にフェードアウト＆一時停止（復帰時に再開）。設定モーダルに **BGM音量（既定55%）**・**SE音量（既定85%）** スライダーを備え、`lectron.preferences.v1:<pathname>` に保存する（ミュートと完全連動）。
 - **Canvas軽量化ルール**：
@@ -245,7 +246,7 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `⚙` 設定モーダルは製品仕様として **言語（日本語 / English）**、**残耐久の数字を表示**、**演出を軽減**、**サウンドミュート**、**設定を初期化** に絞り、開発・実験用の7本バランス調整スライダー・JSON入出力・透過Peekは独立した **カスタムルール（Custom Rules / Sandbox）** モーダルへ隔離する。
 - **製品版タイトル画面（`#titleOverlay` / 2段階フロー）**：
   - 第1階層（`#titleMainView`）はロゴ・タグライン・主ボタン最大3つ（`CONTINUE` / `NEW RUN` / `DAILY RUN`）と下部サブメニュー（図鑑・遊び方・設定・言語・Desktop終了）に絞り、カスタムルールは設定モーダル内へ集約する。
-  - 第2階層（`#titleSetupView`）は `NEW RUN` 押下後に展開し、モード選択（TACTICAL / OVERDRIVE）・初期コア選択（初回公式クリアまたは他コア解放前は非表示とし `standard` 固定）・アセンション難易度（解放上限0時は非表示）を提供する。
+  - 第2階層（`#titleSetupView`）は `NEW RUN` 押下後に展開し、モード選択（TACTICAL / OVERDRIVE）・初期コア選択（厳格な初回公式クリアゲート：初回クリア前は他コア解放済みでも非表示かつ `standard` 固定）・アセンション難易度（解放上限0時は非表示）・折り畳み式任意シード入力（`<details>` としてモードカード下部に配置）を提供する。
 - **製品版タイトル画面（`#titleOverlay`）**：
   - 起動時にフルスクリーンオーバーレイとして表示する（バックグラウンドでは従来どおり `restoreRunState` または `startStage` を完了し、テスト・セーブ互換性を維持）。
   - 進行中セーブが存在する場合は **`CONTINUE`（前回の続きから）** を最優先ハイライト表示し、再開対象のモード・到達ステージ・`CUSTOM`/`DEV` バッジをサブ表示する。
@@ -308,7 +309,7 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 
 ## 5.5 初期コア（Quantum Core / 8種）＆ 図鑑（Codex）・メタ進行（Phase 4A）
 
-- **初期コア 8種（`src/data/cores.js`）**：タイトル画面で選択してラン開始。初回公式クリア（`tacticalVictories + overdriveVictories >= 1` またはアセンション解放）あるいは他コア解放（`unlockedCores.length > 1`）までは `#titleCoreBox` を非表示・`standard` 固定とし、初回クリア後に全8種の選択UIを解放する（`hasCoreSelectionUnlocked` in `src/core/meta.js`）。選択中コアID（`state.coreId`、既定 `'standard'`）はオートセーブ（`lectron.run.v1:<pathname>`）にも保存され、旧セーブは `'standard'` へ安全フォールバックする。TACTICALに確率発動効果や盤面ソルバーは追加しない。
+- **初期コア 8種（`src/data/cores.js`）**：タイトル画面で選択してラン開始。**厳格な初回公式クリアゲート**として、公式ラン勝利1回以上またはアセンション解放（`(meta.stats.tacticalVictories || 0) + (meta.stats.overdriveVictories || 0) >= 1 || maxAsc >= 1`）までは、他コアが `unlockedCores` に含まれていても `#titleCoreBox` を非表示・`selectedCoreId = 'standard'` 固定とする（`hasCoreSelectionUnlocked` in `src/core/meta.js`）。初回クリア後に全8種の選択UIを解放する。選択中コアID（`state.coreId`、既定 `'standard'`）はオートセーブ（`lectron.run.v1:<pathname>`）にも保存され、旧セーブは `'standard'` へ安全フォールバックする。TACTICALに確率発動効果や盤面ソルバーは追加しない。
   1. `standard`（スタンダード・コア / 初期解放）：基準バランス。
   2. `mirror`（リフレクト・コア / 累計壁反射・偏向 100回）：初期レリック（TAC: `edge_reflect_2` / OVD: `wall_reflect`）＋ツール `mirror` 1個。初期コイン `-1`（3開始）。
   3. `cryo`（クライオ・ブレイカー / 凍結ボス撃破）：氷殻解凍時に同時励起 `+1`（氷殻貫通内蔵）＋ツール `blast` 1個。装備枠 `-1`（最低2）。
@@ -319,7 +320,7 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   8. `chaos`（パラドックス・コア / 他コア5種解放）：開始時ランダムレアレリック1個＋ランダムツール2個。TAC異常盤面報酬 `+2` GOLD、OVD変異出現率 `+4%`。装備枠 `-1`、ショップのレリック枠 `3 → 2`。
 - **図鑑（Codex / `#codexOverlay`）＆ メタセーブ（`lectron.meta.v1:<pathname>` / `src/core/meta.js`）**：
   - 公式ラン（`!isCustomRun && !isDebugUsed`）でのみ統計・図鑑発見・コア解放・直近10ラン履歴を更新する。カスタムランおよびDEVランでは一切更新しない。
-  - 図鑑モーダルは4タブ構成（レリック44種／異常盤面6種＋ボス6種／初期コア8種＆解放進捗バー／累計統計＆直近10ラン履歴）。
+  - 図鑑モーダルは4タブ構成（レリック92種：TACTICAL 20＋OVERDRIVE 72／異常盤面6種＋ボス6種／初期コア8種＆解放進捗バー／累計統計＆直近10ラン履歴）。各カードのアイコンは固定 `32×32px` バッジ（`.codex-icon` / `.codex-relic-icon` / `.codex-core-icon` / `.codex-threat-icon`）＋内部 `svg` `18×18px` 制限で整列し、360×740では1列・560px以上では2列のコンパクトカードで表示する。
 
 ## 5.6 公式勝利区切り・アセンション（Lv.0〜10）・デイリーラン（Phase 4B）
 
@@ -371,8 +372,8 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **初回3分オンボーディング・視覚演出・PC横画面密度（Phase 5C）**：
   - 初回起動時に3ステップ実践ミニガイド（1: 射程プレビューと連鎖 / 2: 偏向板と凍結 / 3: ロードアウト換装とショップ、スキップ可・設定から再実行可）を提供する。
   - `relicProc` 発火時にHUDレリックチップの発光ポップ＋直前タップのレリック発動ログ（PCワイドパネル表示）を行い、ボス戦では盤面外枠の専用フレーム演出（`shadowBlur` 不使用）を描画する。
-- **ハイブリッド音源層（Phase 5D / Hybrid Flow BGM 8トラック対応）**：
-  - `public/audio/` に同梱した8トラック（各 `.ogg` / `.m4a` 計16ファイル：`bgm_menu`, `bgm_combat`〜`bgm_combat_4`, `bgm_high`〜`bgm_high_2`, `bgm_boss`）を遅延ロード＋1.5秒クロスフェード再生し、ステージ進行・高連鎖/高Wave・ボス戦に応じて自動切替する。音源未配置・オフライン・モック環境では外部依存ゼロのWeb Audioシンセへ無エラーで自動フォールバックする。
+- **ハイブリッド音源層（Phase 5D / 連続シャッフルBGM 8トラック対応）**：
+  - `public/audio/` に同梱した8トラック（各 `.ogg` / `.m4a` 計16ファイル：`bgm_menu`, `bgm_combat`〜`bgm_combat_4`, `bgm_high`〜`bgm_high_2`, `bgm_boss`）を Fisher-Yates シャッフルキュー（`ALL_HYBRID_TRACKS` / `buildShuffleQueue`）で `loop = false` 連続再生し、`onended` で次曲へ自動移行する。シーン遷移（`setIntensity()`）では再生中トラックを途切れさせず流し続ける。音源未配置・オフライン・モック環境では外部依存ゼロのWeb Audioシンセへ無エラーで自動フォールバックする。
 - **Steamworks本実装修正（Phase 5E）**：
   - `src-tauri/src/lib.rs` で `SingleClient` を保持しバックグラウンドスレッドで `run_callbacks()` を定期駆動、`submit_daily_score` で `upload_leaderboard_score` を実実行し、超高スコア（`1e18`超）は単調増加の対数スケール（`encode_leaderboard_score`）で `i32` へエンコードする。
 - **簡体字中国語（`zh-CN`）・Seeded Run・ビルドカード出力（Phase 5F）**：
@@ -403,8 +404,8 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - トップバーのアイコンボタン（`#btnTitle`, `#btnHelp`, `#btnTune`, `#btnMute`, `#btnRestart`）のタッチ領域を最小 **36×36px**（400px以上は38×38px）へ拡大し、`#btnRestart` は `#btnMute` から左マージン＋警告枠色で視覚分離して誤リセットを防ぐ。
   - 狭幅モバイル（`max-width: 559px`）ではプレイ中の誤タップによるモード切替を防止するため非アクティブ側の `#btnTac`/`#btnOvd` を非表示とする（DOM要素とクリックAPIは維持）。
   - HUD・ステータス・ラベル・チップ類の極小フォント（9〜10.5px）を原則 **11px以上** へ引き上げる。
-- **セットアップ画面フロー修正（初期コア選択 → モード出撃）**：
-  - `#titleSetupView` 内で **初期コア選択（Quantum Core）・アセンション・任意シード入力** を **TACTICAL / OVERDRIVE モード出撃ボタンの上部** へ配置し、コア選択してから出撃する自然な導線に統一する。360×740でもシード入力欄が欠けず滑らかにスクロールできるよう `.title-shell` にタッチスクロールと余白を設定する。
+- **タイトルセットアップ画面（モード優先 ＆ 折り畳みシード）**：
+  - `#titleSetupView` では初回クリア後のみ `#titleCoreBox`・`#titleAscRow` を上部に表示し、メイン領域に簡潔な `TACTICAL` / `OVERDRIVE` モードカード（冗長な `MOD-01 //` コードや長文を排し、モード名・1行概要・自己ベストに整理）、その下部に任意シード入力（`#titleSeedRow` / `#inputSeedRun`）を折り畳み `<details>` として配置する。
 - **初回オンボーディングインラインバナー（`#onboardingBanner`）**：
   - 未プレイセッション（`lectron.tutorialSeen.v1 !== '1'`）でタイトル画面から新規ラン（OVERDRIVE / TACTICAL戦闘開始）へ遷移した際、盤面直上に非遮蔽の1ステップ目ガイドバナー（「光る電子雲をタップして励起＆電離連鎖させよう」/「Tap a glowing electron cloud to excite & chain」、3ステップガイド展開・閉じるボタン付き）を自動表示する。初回タップまたは閉じる操作で `lectron.tutorialSeen.v1 = '1'` を記録して綺麗に非表示化する。
 - **PC 1280×720 横画面コックピット左カラム密度改善**：
@@ -415,24 +416,23 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **TACTICAL安定性修正・不安定炉心ルール統一・初回クリアコア解放ゲート**：
   - `edge_anchor` 発動時に反射ビームが方向装甲・凍結セルへ命中した際 `const armorBlocks` 再代入で `TypeError` が発生しゲームループが停止する不具合を `let armorBlocks` へ修正。あわせて盤面外かつ寿命切れ飛沫の確実な除去、`ionizer` コアのTACTICAL開幕事前励起（`.lv++`）、TACTICAL側の最大8分割サブステップ、および `.desktop-cockpit-panel` のCSSカスケード順を修正。
   - `不安定炉心（cooling）` 異常盤面の冷却セルに対する直接タップ `+2` ボーナス（`cooledBonus`）を廃止して通常どおり `+1` 励起へ統一し、さらに単独セルの詰みを防ぐため冷却発動を **2タップに1回**（`spentPulseThisTurn` 時に `coolingTurnCount` を加算し偶数タップで1セル冷却、オートセーブ対象）へ調整、`ja`/`en`/`zh-CN` の異常ルール文言も一致させた。
-  - タイトルセットアップ画面の初期コア選択（`#titleCoreBox`）は初回公式クリア（または他コア解放）まで非表示・`standard` 固定とし、初見時の情報負荷を抑える。
+  - タイトルセットアップ画面の初期コア選択（`#titleCoreBox`）は厳格な初回公式クリアゲート（公式クリア1回以上またはアセンション解放）まで非表示・`standard` 固定とし、他コアの条件達成だけでは開放せず初見時の情報負荷を抑える。
 
-## 5.12 Concept C: Precision Quantum Laboratory Oscilloscope Terminal HUD（タイトル・セットアップ・モーダル刷新）
+## 5.12 Concept C: Precision Quantum Laboratory Oscilloscope Terminal HUD（タイトル・セットアップ・モーダル刷新＋デクラッター）
 
 - **オブシディアン計器オシロスコープ筐体（`#titleOverlay` / `#titleShell`）**：
   - 深黒オブシディアン（`#03060a`）背景に二重スケールの精密ヘアライングリッド（20px / 100px）と中央リアクター背面の放射アンビエントグローを配置し、筐体四隅をシアンL字テクニカルブラケットで縁取る。
-  - 筐体最上部に最小構成のテレメトリバー（`SYS // v1.0.0`・ライブ稼働インジケータードット＋`REACTOR STANDBY` / セーブ再開可能時はエメラルド発光で `SESSION ACTIVE`・`#titleUtcDate` の UTC 日付表示）を常設する。
+  - `#titleOverlay` は `z-index: 65`（モバイルの `.half-sheet` `60` やデスクトップ常設 `#loadoutSheet` `z-index: 1` より上位、かつタイトルから開く他モーダル `.overlay` `80` より下位）とし、デスクトップ1280×720でもロードアウトトレイがタイトル画面へ絶対に重ならないようにし、高さ720px内で不要な縦スクロールが出ない余白設計とする。
+  - 筐体最上部のテレメトリバーは `v1.0.0` と控えめな稼働ドット（`#titleStatusDot`）のみの最小構成とし、ノイズとなる定型文を排除する。
 - **ヒーローセンターピース：多層SVGキャリブレーション・レティクル＆量子リアクター炉心（`#titleMainView`）**：
-  - 広トラッキング発光ワードマーク `LECTRON` とタグライン直下に、外部資産・Canvas `shadowBlur` 不使用の純粋SVGキャリブレーション・レティクル（360×740モバイル時 ~178px / デスクトップ時 220px）を配置する。
+  - 広トラッキング発光ワードマーク `LECTRON` とタグライン直下に、十分な余白を持たせて外部資産・Canvas `shadowBlur` 不使用の純粋SVGキャリブレーション・レティクル（360×740モバイル時 ~178px / デスクトップ720p時 184px / 広画面時 204px）を配置する。
   - 5°/15°/90° の精密放射目盛り・方位ラベル（`000 / 090 / 180 / 270`）・逆回転する破線軌道リング・3軸傾斜楕円電子軌道＆電子ノード・多層グラデーション量子炉心で構成し、`body.reduce-motion` / `.reduced-motion` / `prefers-reduced-motion: reduce` 時は全アニメーションを停止する。
-  - レティクル直下に **マイクロ・テレメトリ＆16本CSSオシロスコープ波形ストリップ**（左：`#titleOscBest` に公式自己ベスト要約または未記録時 `STANDBY`、右：シアン→エメラルドの16本スペクトル波形）を配置する。
 - **精密ローンチコンソール ＆ インストゥルメントドック**：
   - 進行中セーブがある場合、`#btnTitleContinue` をエメラルドLEDドット付きレジュームバーとして `#btnTitlePlay` 直上に表示する。
-  - 主CTA `#btnTitlePlay` は四隅シアンブラケット付き・最小高さ50〜54px（>=48px）のルミナスボタン、`#btnTitleDaily` はエメラルド/シアン枠＋UTC日付バッジ（`#titleDailyBadge`）付きボタンとして統一する。
-  - 下部ドックに枠付きSVGアイコン＋ラベルボタン（`#btnTitleCodex` / `#btnTitleHelp` / `#btnTitleSettings` / Desktop専用 `#btnTitleQuit`、>=42px）およびコンパクト言語切替（`#btnTitleLangJa` / `#btnTitleLangEn`、`#btnTitleLangZh` は非表示維持）を配置し、360×740縦画面でも `100dvh` 内に横溢れ・見切れゼロで収める。
-- **ローンチ・プロトコル・ターミナル（`#titleSetupView`）＆ 統一モーダルシェル**：
-  - `#titleSetupView` に `PROTOCOL //` ヘッダーバー（`#btnTitleSetupBack`＋見出し）を設け、既存の順序どおり `#titleCoreBox`（初回クリア解放ゲート維持）・`#titleAscRow`・`#titleSeedRow`（`#inputSeedRun`）をモードカード上部へオブシディアン計器ベイとして配置する。
-  - `#btnTitleTac`（シアン：`MOD-01 // TACTICAL`）および `#btnTitleOvd`（マゼンタ/ゴールド：`MOD-02 // OVERDRIVE`）をステータスLEDドット・概要・公式BESTテレメトリ付きハードウェアモジュールカードとして描画する。
+  - 主CTA `#btnTitlePlay` は冗長なサブキャプションを廃した四隅シアンブラケット付き単一行ルミナスボタン（`新しく始める` / `NEW RUN`）、`#btnTitleDaily` は単一行の `デイリーラン` / `DAILY RUN` ＋コンパクト日付チップ（`#titleDailyBadge`）としてすっきりと整える。
+  - 下部ドックに枠付きSVGアイコン＋簡潔ラベルボタン（`図鑑` / `遊び方` / `設定` / Desktop専用 `ゲームを終了`）およびコンパクト言語切替（`日本語` / `English`、`#btnTitleLangZh` は非表示維持）を配置し、360×740縦画面・1280×720横画面の双方で不要なスクロールや横溢れゼロで収める。
+- **セットアップ画面（`#titleSetupView`）＆ 統一モーダルシェル**：
+  - `#titleSetupView` は戻るボタン（`#btnTitleSetupBack`）＋見出しの簡潔なヘッダー下に、解放済みの場合のみ `#titleCoreBox`・`#titleAscRow` を表示し、主役となる `TACTICAL` / `OVERDRIVE` カード（モード名・LEDドット・1行要約・自己ベスト）を配置。任意シード入力（`#titleSeedRow` / `#inputSeedRun`）はモードカード下の折り畳み `<details>` へ収納する。
   - `#helpOverlay` / `#tuneOverlay` / `#codexOverlay` / `#customOverlay` / `#resultOverlay` / `#shopOverlay` / `#victoryOverlay` 等の全モーダル（`.modal`）を統一されたオブシディアンサーフェス・1pxシアン/スレート枠・四隅シアンブラケット装飾へ刷新する。
 
 ## 6. ツール・ボスの追加仕様

@@ -1309,9 +1309,23 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   for (let i = 0; i < 100; i++) r1.t.onBeamReflection();
   assert.ok(r1.t.meta().unlockedCores.includes('mirror'), 'Official run unlocks Mirror Core at 100 reflections');
 
-  // Verify Mirror Core starting loadout & coins across reload
+  // Verify strict first-clear gate: even with Mirror Core unlocked in unlockedCores,
+  // core selection stays locked (hidden & forced to 'standard') while victories === 0
   const r2 = launch({ saved, navLang: 'ja-JP' });
   assert.ok(r2.t.meta().unlockedCores.includes('mirror'), 'Unlocked core persists in lectron.meta.v1');
+  r2.w.openTitleScreen();
+  r2.w.openTitleSetup();
+  assert.equal(r2.el('titleCoreBox').hidden, true, 'Core selector stays hidden with 0 victories even when Mirror Core is unlocked');
+  r2.w.selectTitleCore('mirror');
+  assert.equal(r2.t.game.selectedCoreId, 'standard', 'selectTitleCore forces standard while core selection is locked');
+  r2.w.startModeFromTitle('overdrive');
+  assert.equal(r2.t.state.coreId, 'standard', 'Starting run before first clear forces standard core');
+
+  // After 1 official victory, core selection unlocks and Mirror Core can be selected
+  r2.t.meta().stats.overdriveVictories = 1;
+  r2.w.openTitleScreen();
+  r2.w.openTitleSetup();
+  assert.equal(r2.el('titleCoreBox').hidden, false, 'Core selector unlocks after 1 official victory');
   r2.w.selectTitleCore('mirror');
   r2.w.startModeFromTitle('overdrive');
   assert.equal(r2.t.state.coreId, 'mirror');
@@ -1346,10 +1360,13 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   r2.w.openCodex('relics');
   assert.ok(r2.el('codexOverlay').classList.contains('open'), 'Codex modal opens');
   assert.ok(r2.el('codexBody').innerHTML.includes('codex-grid'), 'Codex relics tab renders');
+  assert.ok(r2.el('codexBody').innerHTML.includes('codex-relic-icon'), 'Codex relics tab wraps icons in fixed badge');
   r2.w.setCodexTab('threats');
   assert.ok(r2.el('codexBody').innerHTML.includes('codex-grid'), 'Codex threats tab renders');
+  assert.ok(r2.el('codexBody').innerHTML.includes('codex-threat-icon'), 'Codex threats tab wraps icons in fixed badge');
   r2.w.setCodexTab('cores');
   assert.ok(r2.el('codexBody').innerHTML.includes('codex-bar'), 'Codex cores tab renders progress bars');
+  assert.ok(r2.el('codexBody').innerHTML.includes('codex-core-icon'), 'Codex cores tab wraps icons in fixed badge');
   r2.w.setCodexTab('stats');
   assert.ok(r2.el('codexBody').innerHTML.includes('12,345'), 'Codex stats tab renders recent run');
 
@@ -1750,20 +1767,23 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   // Verify ionizer core TACTICAL pre-charge increments .lv (not .level)
   const ionRun = launch({ reduced: true });
   ionRun.t.meta().unlockedCores.push('ionizer');
+  ionRun.t.meta().stats.tacticalVictories = 1;
   ionRun.w.selectTitleCore('ionizer');
   ionRun.w.startModeFromTitle('tactical');
   selectNormal(ionRun);
   const ionDrops = ionRun.t.getGrid().flat().filter(Boolean);
   assert.ok(ionDrops.length > 0 && ionDrops.every(d => Number.isFinite(d.lv) && d.level === undefined), 'ionizer pre-charge must modify .lv, not .level');
 
-  // Verify Quantum Core selection is hidden before first official clear and unlocks after first clear
+  // Verify Quantum Core selection is strictly hidden before first official clear (even if another core is unlocked) and unlocks after first clear
   const gateSaved = new Map();
   const gateFresh = launch({ saved: gateSaved, navLang: 'ja-JP' });
+  gateFresh.t.meta().unlockedCores.push('mirror');
   gateFresh.w.openTitleScreen();
   gateFresh.w.openTitleSetup();
-  assert.equal(gateFresh.el('titleCoreBox').hidden, true, 'Quantum Core box must be hidden before first clear');
+  assert.equal(gateFresh.el('titleCoreBox').hidden, true, 'Quantum Core box must be hidden before first clear even if a secondary core is unlocked');
   assert.equal(gateFresh.el('titleCoreList').children.length, 1, 'Only Standard core should render before first clear');
-  assert.equal(gateFresh.t.game.selectedCoreId, 'standard', 'Selected core must default to standard before first clear');
+  gateFresh.w.selectTitleCore('mirror');
+  assert.equal(gateFresh.t.game.selectedCoreId, 'standard', 'Selected core must stay standard before first clear');
 
   // Clear OVERDRIVE Stage 18 officially (even with only standard core unlocked) -> core selector unlocks
   gateFresh.w.startModeFromTitle('overdrive');
@@ -1777,9 +1797,9 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   console.log('PASS: Regression (TACTICAL edge_anchor freeze fix, ionizer .lv++, OOB expired cleanup, and first-clear Quantum Core gate)');
 }
 
-// Hybrid Flow BGM: 8-track pool selection, stage rotation, .m4a fallback, crossfade playback & silent synth fallback
+// Hybrid Flow BGM: 8-track continuous Fisher-Yates shuffle playlist, non-interrupting setIntensity, onended advance, .m4a fallback & synth fallback
 {
-  const { HYBRID_TRACKS, HYBRID_TRACK_POOLS, selectHybridTrack, createAdaptiveBgm } = await import('../src/audio/bgm.js');
+  const { HYBRID_TRACKS, HYBRID_TRACK_POOLS, ALL_HYBRID_TRACKS, buildShuffleQueue, selectHybridTrack, createAdaptiveBgm } = await import('../src/audio/bgm.js');
 
   assert.equal(HYBRID_TRACKS.menu, './audio/bgm_menu.ogg');
   assert.equal(HYBRID_TRACKS.combat, './audio/bgm_combat.ogg');
@@ -1789,30 +1809,29 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(HYBRID_TRACK_POOLS.combat.length, 4);
   assert.equal(HYBRID_TRACK_POOLS.high.length, 2);
   assert.equal(HYBRID_TRACK_POOLS.boss.length, 1);
+  assert.equal(ALL_HYBRID_TRACKS.length, 8);
+  assert.equal(new Set(ALL_HYBRID_TRACKS).size, 8, 'ALL_HYBRID_TRACKS contains all 8 unique mastered tracks');
 
-  // Menu takes priority over everything
-  assert.equal(selectHybridTrack({ inMenu: true, isBoss: true, stage: 3, wave: 5, chain: 30 }), './audio/bgm_menu.ogg');
-  assert.equal(selectHybridTrack({ inMenu: true, stage: 1 }, 'm4a'), './audio/bgm_menu.m4a');
-
-  // Boss takes priority over high/combat when not in menu
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: true, stage: 2, wave: 4, chain: 20 }), './audio/bgm_boss.ogg');
+  // Backward-compatible selectHybridTrack helper still works
+  assert.equal(selectHybridTrack({ inMenu: true, isBoss: true, stage: 3 }), './audio/bgm_menu.ogg');
   assert.equal(selectHybridTrack({ inMenu: false, isBoss: true, stage: 2 }, 'm4a'), './audio/bgm_boss.m4a');
-
-  // Combat 4-track stage rotation
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 1, wave: 1, chain: 0 }), './audio/bgm_combat.ogg');
   assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 1, chain: 0 }), './audio/bgm_combat_2.ogg');
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 3, wave: 2, chain: 14 }), './audio/bgm_combat_3.ogg');
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 4, wave: 1, chain: 5 }), './audio/bgm_combat_4.ogg');
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 5, wave: 1, chain: 0 }), './audio/bgm_combat.ogg');
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 1, chain: 0 }, 'm4a'), './audio/bgm_combat_2.m4a');
-
-  // High-intensity 2-track rotation (chain >= 15 or wave >= 3)
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 1, wave: 1, chain: 15 }), './audio/bgm_high.ogg');
   assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 3, chain: 0 }), './audio/bgm_high_2.ogg');
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 3, wave: 4, chain: 25 }), './audio/bgm_high.ogg');
-  assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 3, chain: 0 }, 'm4a'), './audio/bgm_high_2.m4a');
 
-  // Mock Web Audio + fetch crossfade, caching, .m4a detection, mute, visibilitychange, and stop()
+  // (a) buildShuffleQueue returns all 8 unique tracks and avoids immediate back-to-back repeat
+  const q1 = buildShuffleQueue(ALL_HYBRID_TRACKS, null, () => 0.37);
+  assert.equal(q1.length, 8);
+  assert.equal(new Set(q1).size, 8, 'Shuffled queue contains all 8 unique tracks');
+  for (const fixedRng of [() => 0, () => 0.5, () => 0.999]) {
+    for (const prev of ALL_HYBRID_TRACKS) {
+      const q = buildShuffleQueue(ALL_HYBRID_TRACKS, prev, fixedRng);
+      assert.equal(q.length, 8);
+      assert.equal(new Set(q).size, 8);
+      assert.notEqual(q[0], prev, `Reshuffled queue must never repeat lastTrack (${prev}) immediately`);
+    }
+  }
+
+  // Mock Web Audio + fetch shuffle playlist, non-interrupting setIntensity, onended advance, cache, .m4a detection, visibilitychange, and stop()
   let fetchCount = 0;
   const startedSources = [];
   const makeGain = () => ({
@@ -1839,11 +1858,11 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
     }),
     createOscillator: () => ({ type: 'sine', frequency: { value: 110, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }),
     createBufferSource: () => {
-      const s = { buffer: null, loop: false, started: false, stopped: false, connect() {}, disconnect() {}, start() { this.started = true; }, stop() { this.stopped = true; } };
+      const s = { buffer: null, loop: true, onended: null, started: false, stopped: false, connect() {}, disconnect() {}, start() { this.started = true; }, stop() { this.stopped = true; } };
       startedSources.push(s);
       return s;
     },
-    decodeAudioData: async (ab) => ({ duration: 30, _src: ab }),
+    decodeAudioData: async (ab) => ({ duration: 90, _src: ab }),
     suspend: async () => { mockCtx.state = 'suspended'; },
     resume: async () => { mockCtx.state = 'running'; }
   };
@@ -1858,28 +1877,56 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
     setTimeout: (fn) => { fn(); return 1; },
     clearTimeout() {}
   };
-  const bgmCtrl = createAdaptiveBgm({ audio: mockAudio, win: mockWin, doc: mockDoc });
+  let seedStep = 0;
+  const detRng = () => {
+    seedStep = (seedStep * 1664525 + 1013904223) >>> 0;
+    return seedStep / 0x100000000;
+  };
+  const bgmCtrl = createAdaptiveBgm({ audio: mockAudio, win: mockWin, doc: mockDoc, rng: detRng });
   assert.equal(bgmCtrl.getState().preferredExt, 'm4a', 'falls back to .m4a when Ogg Vorbis is unsupported');
   assert.equal(bgmCtrl.getActiveTrack(), null);
   bgmCtrl.start();
   await new Promise(r => setTimeout(r, 0));
-  assert.equal(bgmCtrl.getActiveTrack(), './audio/bgm_menu.m4a', 'starts menu track in .m4a');
+  const firstTrack = bgmCtrl.getActiveTrack();
+  assert.ok(firstTrack && firstTrack.endsWith('.m4a'), `starts shuffled track in .m4a (got ${firstTrack})`);
   assert.equal(bgmCtrl.getState().hybridActive, true);
+  assert.equal(startedSources.length, 1);
+  assert.equal(startedSources[0].loop, false, 'shuffled playlist plays each track once (loop = false)');
   assert.equal(fetchCount, 1);
 
-  // Switch to stage 2 combat -> crossfade to bgm_combat_2.m4a and stop previous source
-  bgmCtrl.setIntensity({ inMenu: false, inCombat: true, stage: 2, wave: 1, chain: 0, isBoss: false });
+  // (b) Scene transitions via setIntensity() MUST NOT cut, stop, or switch the active track
+  bgmCtrl.setIntensity({ inMenu: false, inCombat: true, stage: 1, wave: 1, chain: 0, isBoss: false });
+  bgmCtrl.setIntensity({ inMenu: false, inCombat: true, stage: 2, wave: 4, chain: 25, isBoss: false });
+  bgmCtrl.setIntensity({ inMenu: false, inCombat: true, stage: 3, wave: 2, chain: 5, isBoss: true });
+  bgmCtrl.setIntensity({ inMenu: true, inCombat: false, stage: 3, wave: 1, chain: 0, isBoss: false });
   await new Promise(r => setTimeout(r, 0));
-  assert.equal(bgmCtrl.getActiveTrack(), './audio/bgm_combat_2.m4a');
-  assert.equal(startedSources[0].stopped, true, 'previous track source stopped after crossfade');
-  assert.equal(fetchCount, 2);
+  assert.equal(bgmCtrl.getActiveTrack(), firstTrack, 'setIntensity() must NOT interrupt or switch active track');
+  assert.equal(startedSources.length, 1, 'no new AudioBufferSourceNode created on scene changes');
+  assert.equal(startedSources[0].stopped, false, 'active source must remain running across scene changes');
+  assert.equal(fetchCount, 1, 'no extra fetches triggered by setIntensity()');
 
-  // Return to menu -> uses cached AudioBuffer with zero extra fetch
-  bgmCtrl.setIntensity({ inMenu: true, inCombat: false });
-  assert.equal(bgmCtrl.getActiveTrack(), './audio/bgm_menu.m4a', 'cached track switches synchronously');
-  assert.equal(fetchCount, 2, 'cached buffer must not re-fetch');
+  // (c) Firing onended advances cleanly through all 8 unique tracks, then reshuffles without back-to-back repeat using cache
+  const playedCycle1 = [firstTrack];
+  for (let i = 1; i < 8; i++) {
+    const curSrc = startedSources[startedSources.length - 1];
+    assert.equal(typeof curSrc.onended, 'function', 'active source must have onended handler');
+    curSrc.onended();
+    await new Promise(r => setTimeout(r, 0));
+    const nextTrack = bgmCtrl.getActiveTrack();
+    assert.ok(nextTrack && nextTrack.endsWith('.m4a'));
+    playedCycle1.push(nextTrack);
+  }
+  assert.equal(new Set(playedCycle1).size, 8, 'First full shuffle cycle plays all 8 unique tracks');
+  assert.equal(fetchCount, 8, 'All 8 tracks fetched once during first cycle');
 
-  // visibilitychange suspends/resumes cleanly & stop() clears active track
+  // 9th track (start of cycle 2): reshuffles without immediate repeat of 8th track, using cached AudioBuffer (0 extra fetches)
+  const lastOfCycle1 = playedCycle1[7];
+  startedSources[startedSources.length - 1].onended();
+  const firstOfCycle2 = bgmCtrl.getActiveTrack();
+  assert.notEqual(firstOfCycle2, lastOfCycle1, 'Reshuffled cycle must not immediately repeat previous track');
+  assert.equal(fetchCount, 8, 'Cached AudioBuffer plays synchronously with zero extra fetch');
+
+  // visibilitychange suspends/resumes cleanly & stop() clears active track and detaches onended
   mockDoc.visibilityState = 'hidden';
   bgmCtrl.handleVisibilityChange();
   assert.equal(bgmCtrl.getState().pausedByHidden, true);
@@ -1887,8 +1934,10 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   bgmCtrl.handleVisibilityChange();
   assert.equal(bgmCtrl.getState().pausedByHidden, false);
   bgmCtrl.syncMute();
+  const lastSrcBeforeStop = startedSources[startedSources.length - 1];
   bgmCtrl.stop();
   assert.equal(bgmCtrl.getActiveTrack(), null, 'stop() clears active hybrid track');
+  assert.equal(lastSrcBeforeStop.onended, null, 'stop() detaches onended handler');
 
   // Failing fetch gracefully falls back to procedural synth without rejecting
   const failWin = {
@@ -1906,5 +1955,5 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(failBgm.getState().hybridActive, false, 'offline fetch keeps procedural synth active');
   failBgm.stop();
 
-  console.log('PASS: Hybrid Flow BGM (8-track pools, stage rotation, .m4a fallback, crossfade/cache, visibility/stop, and offline synth fallback)');
+  console.log('PASS: Continuous 8-track shuffle BGM (Fisher-Yates queue, no repeat, non-interrupting setIntensity, onended advance/cache, .m4a fallback, visibility/stop, offline synth)');
 }

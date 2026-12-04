@@ -198,12 +198,10 @@
 
     <!-- Minimal Top Telemetry Bar -->
     <div class="title-telemetry-bar">
-      <span class="tele-sys">SYS // v1.0.0</span>
-      <span class="tele-status">
-        <span class="tele-dot" id="titleStatusDot" aria-hidden="true"></span>
-        <span id="titleStatusText">REACTOR STANDBY</span>
+      <span class="tele-sys">v1.0.0</span>
+      <span class="tele-status" aria-hidden="true">
+        <span class="tele-dot" id="titleStatusDot"></span>
       </span>
-      <span class="tele-utc" id="titleUtcDate">UTC ----</span>
     </div>
 
     <!-- Step 1: Primary Landing Menu (Oscilloscope Reactor + Launch Console) -->
@@ -322,20 +320,6 @@
         </div>
       </div>
 
-      <!-- Compact Scientific Micro-Telemetry & 16-Bar Oscilloscope Waveform Strip -->
-      <div class="title-osc-strip">
-        <div class="title-tele-best">
-          <span class="title-tele-lbl">PEAK TELEMETRY</span>
-          <span class="title-tele-val" id="titleOscBest">STANDBY</span>
-        </div>
-        <div class="title-osc-wave" aria-hidden="true">
-          <span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span>
-          <span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span>
-          <span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span>
-          <span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span><span class="osc-bar"></span>
-        </div>
-      </div>
-
       <!-- Precision Launch Console -->
       <div class="title-primary-stack">
         <div class="title-continue-wrap" id="titleContinueWrap" hidden>
@@ -357,7 +341,6 @@
           <span class="cta-corner bl" aria-hidden="true"></span>
           <span class="cta-corner br" aria-hidden="true"></span>
           <span class="title-play-main"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg> <span data-i18n="title.playBtn">新しく始める</span></span>
-          <span class="title-play-sub" data-i18n="title.playSub">モード・初期コアを選んで出撃</span>
         </button>
 
         <button type="button" class="title-daily-btn" id="btnTitleDaily" onclick="startDailyRun()">
@@ -366,9 +349,8 @@
               <svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="2.2" y="3.2" width="11.6" height="10.6"/><path d="M2.2 6.5h11.6M5.2 1.8v2.4M10.8 1.8v2.4"/></svg>
               <span class="title-daily-head" id="titleDailyHead">デイリーラン</span>
             </span>
-            <span class="title-daily-badge" id="titleDailyBadge">UTC</span>
+            <span class="title-daily-badge" id="titleDailyBadge">----</span>
           </span>
-          <span class="title-daily-sub" id="titleDailyMeta"></span>
         </button>
       </div>
 
@@ -377,7 +359,7 @@
         <div class="title-sub-actions">
           <button type="button" class="btn-ghost title-dock-btn" id="btnTitleCodex" onclick="openCodex()">
             <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5z"/><path d="M5.5 6h5M5.5 8.8h3.5"/></svg>
-            <span data-i18n="title.codexBtn">図鑑 / 統計</span>
+            <span data-i18n="title.codexBtn">図鑑</span>
           </button>
           <button type="button" class="btn-ghost title-dock-btn" id="btnTitleHelp" onclick="openHelp()">
             <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5.5 5.5a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2.9-1.2 1.8"/><path d="M8 12.2v.6"/></svg>
@@ -400,17 +382,16 @@
       </div>
     </div>
 
-    <!-- Step 2: Launch Protocol Terminal (Quantum Core, Ascension, Seed -> Mode Modules) -->
+    <!-- Step 2: Launch Setup (Mode Selection + Unlocked Core/Ascension + Collapsible Seed) -->
     <div class="title-setup-view" id="titleSetupView" hidden>
       <div class="title-setup-head">
         <button type="button" class="btn-ghost title-back-btn" id="btnTitleSetupBack" onclick="closeTitleSetup()"><svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M13 8H3.8M7 4.5L3.5 8 7 11.5"/></svg> <span data-i18n="title.backBtn">戻る</span></button>
         <div class="title-setup-title-wrap">
-          <span class="title-setup-prefix">PROTOCOL //</span>
           <div class="title-sec-lbl" data-i18n="title.setupTitle">出撃セットアップ</div>
         </div>
       </div>
 
-      <div class="title-core-box" id="titleCoreBox">
+      <div class="title-core-box" id="titleCoreBox" hidden>
         <div class="title-sec-lbl" data-i18n="title.coreSection">初期コア選択（QUANTUM CORE）</div>
         <div class="title-core-list" id="titleCoreList" role="radiogroup"></div>
         <div class="title-core-desc" id="titleCoreDesc"></div>
@@ -425,34 +406,33 @@
         </div>
       </div>
 
-      <div class="seed-input-row" id="titleSeedRow">
-        <label class="title-sec-lbl" for="inputSeedRun" data-i18n="title.seedLabel">シード指定（任意）</label>
-        <input type="text" id="inputSeedRun" class="seed-input" maxlength="24" autocomplete="off" data-i18n-placeholder="title.seedPlaceholder" placeholder="空欄で通常公式ラン">
-      </div>
-
       <div class="title-mode-launch-box">
-        <div class="title-sec-lbl" data-i18n="title.modeSection">モードを選んで出撃</div>
         <div class="title-modes">
           <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
-            <div class="title-mode-code">MOD-01 // TACTICAL</div>
             <div class="title-mode-head">
               <span class="title-mode-name"><span class="mode-led" aria-hidden="true"></span>TACTICAL</span>
               <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
             </div>
-            <div class="title-mode-desc" data-i18n="title.tacSummary">3枚カード選択と異常盤面・ボス攻略の戦術ローグライク</div>
+            <div class="title-mode-desc" data-i18n="title.tacSummary">カード選択と異常盤面で挑む戦術パズル</div>
             <div class="title-mode-best" id="titleBestTac"></div>
           </button>
           <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
-            <div class="title-mode-code">MOD-02 // OVERDRIVE</div>
             <div class="title-mode-head">
               <span class="title-mode-name"><span class="mode-led" aria-hidden="true"></span>OVERDRIVE</span>
               <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
             </div>
-            <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離エンジンで爆発的連鎖を狙うハイロールモード</div>
+            <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離連鎖でスコアを伸ばす高速モード</div>
             <div class="title-mode-best" id="titleBestOvd"></div>
           </button>
         </div>
       </div>
+
+      <details class="title-seed-details" id="titleSeedRow">
+        <summary class="title-seed-summary" data-i18n="title.seedLabel">シード指定（任意）</summary>
+        <div class="title-seed-body">
+          <input type="text" id="inputSeedRun" class="seed-input" maxlength="24" autocomplete="off" data-i18n-placeholder="title.seedPlaceholder" placeholder="空欄で通常公式ラン">
+        </div>
+      </details>
     </div>
   </div>
 </div>

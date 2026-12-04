@@ -43,9 +43,10 @@ export function hasCoreSelectionUnlocked(game) {
   const meta = game?.meta;
   if (!meta) return false;
   const victories = (meta.stats?.tacticalVictories || 0) + (meta.stats?.overdriveVictories || 0);
-  const maxAsc = Math.max(meta.maxAscension?.tactical || 0, meta.maxAscension?.overdrive || 0);
-  const unlockedCount = Array.isArray(meta.unlockedCores) ? meta.unlockedCores.length : 1;
-  return victories >= 1 || maxAsc >= 1 || unlockedCount > 1;
+  const maxAsc = typeof meta.maxAscension === 'number'
+    ? meta.maxAscension
+    : Math.max(meta.maxAscension?.tactical || 0, meta.maxAscension?.overdrive || 0);
+  return victories >= 1 || maxAsc >= 1;
 }
 
 export function sanitizeMeta(raw) {

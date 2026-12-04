@@ -53,7 +53,7 @@ import {
   tickVisuals,
   triggerEscalationRefill
 } from './core/simulation.js';
-import { loadMeta } from './core/meta.js';
+import { hasCoreSelectionUnlocked, loadMeta } from './core/meta.js';
 import { createSeededRng, getDailyConfig } from './core/daily.js';
 import { createAudioSys } from './audio/synth.js';
 import { createAdaptiveBgm } from './audio/bgm.js';
@@ -462,10 +462,11 @@ export function bootApp(win = globalThis.window, opts = {}) {
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
     game.hasActiveRun = true;
-    game.hasActiveRun = true;
     game.rng = game.baseRng;
     const asc = game.selectedAscension?.[m] || 0;
-    startStage(game, true, { custom: false, coreId: game.selectedCoreId, ascension: asc });
+    const coreSelectionOpen = hasCoreSelectionUnlocked(game);
+    if (!coreSelectionOpen) game.selectedCoreId = 'standard';
+    startStage(game, true, { custom: false, coreId: coreSelectionOpen ? game.selectedCoreId : 'standard', ascension: asc });
     resizeCanvas();
   }
 
