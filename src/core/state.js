@@ -291,7 +291,10 @@ export function countRemainingDrops(game) {
 }
 
 export function overdriveOpeningLevel(game) {
-  return Math.min(MAX_OVERDRIVE_LEVEL, game.tuning.initBurstLv + Math.max(0, Math.floor((game.state.stage - 10) / 2)));
+  const stage = game.state.stage;
+  const preClear = game.tuning.initBurstLv + Math.max(0, Math.floor((stage - 10) / 2));
+  const endlessBonus = stage > 18 ? Math.floor((stage - 18) * 1.5) : 0;
+  return Math.min(MAX_OVERDRIVE_LEVEL, preClear + endlessBonus);
 }
 
 export function overdriveStartingTaps(game) {

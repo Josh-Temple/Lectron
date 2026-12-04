@@ -32,7 +32,7 @@
     - `synth.js` の単一 `AudioContext` およびマスター `DynamicsCompressorNode` を共有し、専用バス（`bgmFilter` ローパス → `bgmGain` → マスターコンプレッサー）経由で出力する。
     - **8トラック連続Fisher-Yatesシャッフルプレイリスト（`public/audio/bgm_*.{ogg,m4a}` / `ALL_HYBRID_TRACKS` / `buildShuffleQueue`）**：
       - ブラウザ再生環境では `Audio.canPlayType('audio/ogg; codecs="vorbis"')` で `.ogg`（非対応環境は `.m4a`）を自動判定し、全8曲（`bgm_menu`, `bgm_combat`, `bgm_combat_2`, `bgm_combat_3`, `bgm_combat_4`, `bgm_high`, `bgm_high_2`, `bgm_boss`）を Fisher-Yates シャッフルキュー（一周消費後に再シャッフル、直前曲の連続再生を回避）で遅延フェッチ＆デコード・インメモリキャッシュ再生する。
-      - 各 `AudioBufferSourceNode` は `loop = false`（約90秒フル再生）で再生し、`onended` 発火時に次のシャッフル曲へ滑らかに移行（フェードイン/クロスフェード）する。
+      - 各 `AudioBufferSourceNode` は `loop = false`（約90秒フル再生）で再生し、**ロング・オーバーラップ・クロスフェード**（`TRACK_FADE_OUT_SEC = 5.0` 秒フェードアウト／`TRACK_FADE_IN_SEC = 3.5` 秒フェードイン／`TRACK_CROSSFADE_LEAD_SEC = 4.0` 秒先行開始。`duration < 10` 秒の短尺バッファでは安全に比率クランプ）を行う。再生開始と同時にキュー先頭の次曲（`peekNextShuffledTrack()`）をバックグラウンドで先行プリフェッチ＆デコードし、終了 `5.0` 秒前から `GainNode` を `1.0 → 0.0001` へ滑らかに減衰させつつ、終了 `4.0` 秒前のタイマーで次曲を `0.0001 → 1.0`（`3.5` 秒）でフェードインさせて途切れなく重ね合わせる。`source.onended` はクロスフェードタイマー未発火時のみのフォールバックガード（二重進行・停止防止）として保持する。`stop()` 時は待機中クロスフェードタイマーを破棄し `1.0` 秒ランプで滑らかに減衰停止する。`visibilitychange`（hidden/visible）時もタイマーを適切に一時停止・再スケジュールする。
       - **シーン遷移での曲中断禁止**：`setIntensity()` によるメニュー／戦闘／高連鎖／ショップ／ボス遷移では再生中トラックを切り替えず流し続ける（停止・音量・ミュート・`visibilitychange` 一時停止/再開のみ制御）。後方互換のため `HYBRID_TRACKS` / `HYBRID_TRACK_POOLS` / `selectHybridTrack` も継続エクスポートする。
       - マスタリング音源の再生中はプロシージャルシンセのスケジューラとドローン（`droneGain → 0`）を自動停止し、`bgmFilter` は `18000Hz` でクリアに保つ。
       - オフライン・音源未配置・Nodeモック環境で `fetch` / `decodeAudioData` が失敗してもエラーを出さず **4層プロシージャルシンセ**（Aマイナー／Cメジャー・ペンタトニック：Layer 1 Drone/Pad、Layer 2 Pulse Bass、Layer 3 Excitation Arp、Layer 4 Overdrive/Boss Percussion、同時発音上限6ボイス）へ無音フォールバックする。
@@ -66,6 +66,11 @@
 - **Stage 9〜**：方向装甲（`UD` 上下遮断 / `LR` 左右遮断）
 - **Stage 11〜**：予告2Wave（1Wave全消し後に湧く2Wave目配置を四隅ブラケットで事前予告）
 - **Stage 13〜**：Lv.5高耐久原子解禁
+- **クリア後エンドレス壁（AREA 4以降 / `endlessArea = max(0, area - 3)`）**：AREA 1〜3のバランスは100%維持し、AREA 4以降では以下の急峻な難度上昇を適用する。
+  - **必要電離Lv**：`bLv = min(10, bLv + endlessArea)`（AREA 4→Lv.6、AREA 5→Lv.7、AREA 6→Lv.8、上限Lv.10）。
+  - **盤面密度・妨害・臨界率・Wave 2**：密度 `min(0.94, baseDensity + endlessArea × 0.04)`、凍結率 `min(0.48, baseFrozenRate + endlessArea × 0.07)`、方向装甲率 `min(0.44, baseArmorRate + endlessArea × 0.07)`、初期臨界率 `max(0.14, 0.34 - endlessArea × 0.05)`、Wave 2出現数 `min(20, baseW2 + endlessArea × 2)`。
+  - **通常ステージ残弾回復の厳格化**：クリア時の残弾回復を AREA 4〜5（`endlessArea = 1..2`）では `+1`、AREA 6以降（`endlessArea >= 3`）では `0`（回復なし）へ引き締める。
+  - **複合異常盤面（非ボス）**：`tacticalTraits(game)` により、AREA 4以降の非ボス異常ステージでは主異常に加え `area` と異常種別から決定論的に選出された第2異常（主異常と重複なし）を同時適用する。
 
 ### TACTICALのカード進行（試験版）
 
@@ -113,11 +118,12 @@
 | Wave 6+ | 8×8 固定 | ステージ・電離Lv・Waveで加速（下記） | 毎回 ×2.0 |
 
 - **スコア計算式**：`round((基礎点 + 連鎖数 * 2) * Wave倍率 * 乗算レリック)`（基礎点初期値10）
-- **目標スコア**：旧来の目標 `420 × odCurve^area × [1.0, 1.7, 2.6][sub]`（`area = floor((stage-1)/3)`、`sub = (stage-1)%3`）に、`max(1, 2.7/odCurve)^max(0, area-2)` と `exp(0.0055 × max(0, stage-9)^2 + 0.003 × max(0, stage-22)^2)` を乗算する。10点単位に丸め、上限は `1e300`。Stage 1〜9は従来の目標を維持し、緩い設定でもStage 10以降のエリア倍率は最低2.7倍になる。
-- **電離Lv**：開幕は `initBurstLv + max(0, floor((stage-10)/2))`。昇格先のWave・昇格前の電離Lv・ステージを見て、基準値 `refillLvInc` に以下を加える。条件が重なる場合は最大の加算を使う。
+- **目標スコア**：旧来の目標 `420 × odCurve^area × [1.0, 1.7, 2.6][sub]`（`area = floor((stage-1)/3)`、`sub = (stage-1)%3`）に、`max(1, 2.7/odCurve)^max(0, area-2)` と `exp(0.0055 × max(0, stage-9)^2 + 0.003 × max(0, stage-22)^2)` を乗算する。さらにクリア後エンドレス（Stage 19以降、`endless = max(0, stage - 18)`）では超指数壁 `exp(0.22 × endless + 0.065 × endless^2)` を乗算する（Stage 1〜18は完全据置）。10点単位に丸め、上限は `1e300`。Stage 1〜9は従来の目標を維持し、緩い設定でもStage 10以降のエリア倍率は最低2.7倍になる。
+- **電離Lv**：開幕は `min(512, initBurstLv + max(0, floor((stage-10)/2)) + (stage > 18 ? floor((stage-18) × 1.5) : 0))`（Stage 1〜18は据置、Stage 19以降は急加速）。昇格先のWave・昇格前の電離Lv・ステージを見て、基準値 `refillLvInc` に以下を加える（Stage 1〜18は据置、条件が重なる場合は最大の加算を使う）。
   - Wave 5以降またはStage 12以降で **+1**。基準値1なら上昇幅は+2。
-  - Wave 9以降・電離Lv.25以上・Stage 24以降のいずれかで **+2**。基準値1なら+3。
-  - Wave 14以降・電離Lv.35以上・Stage 38以降のいずれかで **+4**。基準値1なら+5。
+  - Stage 19以降・Wave 9以降・電離Lv.25以上のいずれかで **+2**。基準値1なら+3。
+  - Stage 22以降・Wave 14以降・電離Lv.35以上のいずれかで **+4**。基準値1なら+5。
+  - Stage 25以降で **+6**。基準値1なら+7。
   - Wave 3では開幕Lvから再評価し、Wave 2と同じ上昇幅なら必要Lvを据え置く。必要Lvの数値上限は512。
 - **進路アシスト**：基準率 `assistRate` に、電離Lv係数 `clamp((38-Lv)/30, 0, 1)`、ステージ係数 `max(0.2, 1-(stage-1)×0.027)`、Wave係数 `max(0.15, 1-max(0, wave-2)×0.07)` を掛ける。電離Lv.38以上で0%。
 - **リフィル妨害**：低LvではWave 3／4／5以降に従来の妨害率を適用し、電離Lv.25から次の比率に切り替える。空白は配置された原子を置き換える。氷殻・装甲は空白と偏向板の配置後に別々の原子へ割り当てる。ビームの短射程は発射時とリフィル直後の飛行中ビームに適用する。

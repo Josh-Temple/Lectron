@@ -67,10 +67,14 @@ export function calcOverdriveTarget(stage, curve = TUNING_SCHEMA.odCurve[0]) {
   const sub = (stage - 1) % 3;
   const mid = Math.max(0, stage - 9);
   const late = Math.max(0, stage - 22);
+  const endless = Math.max(0, stage - 18);
+  const endlessMult = endless > 0 ? Math.exp(0.22 * endless + 0.065 * endless * endless) : 1;
   const base = 420 * Math.pow(curve, area) * Math.pow(Math.max(1, 2.7 / curve), Math.max(0, area - 2)) *
-    Math.exp(0.0055 * mid ** 2 + 0.003 * late ** 2);
+    Math.exp(0.0055 * mid ** 2 + 0.003 * late ** 2) * endlessMult;
   const subMult = sub === 0 ? 1.0 : sub === 1 ? 1.7 : 2.6;
-  return Math.min(1e300, Math.round((base * subMult) / 10) * 10);
+  const raw = base * subMult;
+  if (!Number.isFinite(raw) || raw >= 1e300) return 1e300;
+  return Math.min(1e300, Math.round(raw / 10) * 10);
 }
 
 export function overdriveAssistRate(stage, level, wave, base = TUNING_SCHEMA.assistRate[0]) {
@@ -79,8 +83,9 @@ export function overdriveAssistRate(stage, level, wave, base = TUNING_SCHEMA.ass
 }
 
 export function overdriveRefillInc(stage, level, wave, base = TUNING_SCHEMA.refillLvInc[0]) {
-  if (wave >= 14 || level >= 35 || stage >= 38) return base + 4;
-  if (wave >= 9 || level >= 25 || stage >= 24) return base + 2;
+  if (stage >= 25) return base + 6;
+  if (stage >= 22 || wave >= 14 || level >= 35) return base + 4;
+  if (stage >= 19 || wave >= 9 || level >= 25) return base + 2;
   return base + Number(wave >= 5 || stage >= 12);
 }
 
