@@ -413,6 +413,24 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `不安定炉心（cooling）` 異常盤面の冷却セルに対する直接タップ `+2` ボーナス（`cooledBonus`）を廃止し通常どおり `+1` 励起へ統一、`ja`/`en`/`zh-CN` の異常ルール文言も一致させた。
   - タイトルセットアップ画面の初期コア選択（`#titleCoreBox`）は初回公式クリア（または他コア解放）まで非表示・`standard` 固定とし、初見時の情報負荷を抑える。
 
+## 5.12 Concept C: Precision Quantum Laboratory Oscilloscope Terminal HUD（タイトル・セットアップ・モーダル刷新）
+
+- **オブシディアン計器オシロスコープ筐体（`#titleOverlay` / `#titleShell`）**：
+  - 深黒オブシディアン（`#03060a`）背景に二重スケールの精密ヘアライングリッド（20px / 100px）と中央リアクター背面の放射アンビエントグローを配置し、筐体四隅をシアンL字テクニカルブラケットで縁取る。
+  - 筐体最上部に最小構成のテレメトリバー（`SYS // v1.0.0`・ライブ稼働インジケータードット＋`REACTOR STANDBY` / セーブ再開可能時はエメラルド発光で `SESSION ACTIVE`・`#titleUtcDate` の UTC 日付表示）を常設する。
+- **ヒーローセンターピース：多層SVGキャリブレーション・レティクル＆量子リアクター炉心（`#titleMainView`）**：
+  - 広トラッキング発光ワードマーク `LECTRON` とタグライン直下に、外部資産・Canvas `shadowBlur` 不使用の純粋SVGキャリブレーション・レティクル（360×740モバイル時 ~178px / デスクトップ時 220px）を配置する。
+  - 5°/15°/90° の精密放射目盛り・方位ラベル（`000 / 090 / 180 / 270`）・逆回転する破線軌道リング・3軸傾斜楕円電子軌道＆電子ノード・多層グラデーション量子炉心で構成し、`body.reduce-motion` / `.reduced-motion` / `prefers-reduced-motion: reduce` 時は全アニメーションを停止する。
+  - レティクル直下に **マイクロ・テレメトリ＆16本CSSオシロスコープ波形ストリップ**（左：`#titleOscBest` に公式自己ベスト要約または未記録時 `STANDBY`、右：シアン→エメラルドの16本スペクトル波形）を配置する。
+- **精密ローンチコンソール ＆ インストゥルメントドック**：
+  - 進行中セーブがある場合、`#btnTitleContinue` をエメラルドLEDドット付きレジュームバーとして `#btnTitlePlay` 直上に表示する。
+  - 主CTA `#btnTitlePlay` は四隅シアンブラケット付き・最小高さ50〜54px（>=48px）のルミナスボタン、`#btnTitleDaily` はエメラルド/シアン枠＋UTC日付バッジ（`#titleDailyBadge`）付きボタンとして統一する。
+  - 下部ドックに枠付きSVGアイコン＋ラベルボタン（`#btnTitleCodex` / `#btnTitleHelp` / `#btnTitleSettings` / Desktop専用 `#btnTitleQuit`、>=42px）およびコンパクト言語切替（`#btnTitleLangJa` / `#btnTitleLangEn`、`#btnTitleLangZh` は非表示維持）を配置し、360×740縦画面でも `100dvh` 内に横溢れ・見切れゼロで収める。
+- **ローンチ・プロトコル・ターミナル（`#titleSetupView`）＆ 統一モーダルシェル**：
+  - `#titleSetupView` に `PROTOCOL //` ヘッダーバー（`#btnTitleSetupBack`＋見出し）を設け、既存の順序どおり `#titleCoreBox`（初回クリア解放ゲート維持）・`#titleAscRow`・`#titleSeedRow`（`#inputSeedRun`）をモードカード上部へオブシディアン計器ベイとして配置する。
+  - `#btnTitleTac`（シアン：`MOD-01 // TACTICAL`）および `#btnTitleOvd`（マゼンタ/ゴールド：`MOD-02 // OVERDRIVE`）をステータスLEDドット・概要・公式BESTテレメトリ付きハードウェアモジュールカードとして描画する。
+  - `#helpOverlay` / `#tuneOverlay` / `#codexOverlay` / `#customOverlay` / `#resultOverlay` / `#shopOverlay` / `#victoryOverlay` 等の全モーダル（`.modal`）を統一されたオブシディアンサーフェス・1pxシアン/スレート枠・四隅シアンブラケット装飾へ刷新する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

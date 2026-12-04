@@ -64,6 +64,7 @@ export function createModals({
     doc.getElementById('btnMute').innerHTML = renderIcon(audio.muted ? 'sound_off' : 'sound_on', { size: 15 });
     doc.getElementById('btnMute').setAttribute('aria-pressed', String(audio.muted));
     doc.body.classList.toggle('reduce-motion', reducedMotion());
+    doc.body.classList.toggle('reduced-motion', reducedMotion());
     const bgmVol = game.preferences.bgmVolume ?? 55;
     const sfxVol = game.preferences.sfxVolume ?? 85;
     const bgmInput = doc.getElementById('prefBgmVol');
@@ -333,9 +334,11 @@ export function createModals({
   function setTitleStep(step = 'main') {
     const mainView = doc.getElementById('titleMainView');
     const setupView = doc.getElementById('titleSetupView');
+    const shell = doc.getElementById('titleShell');
     const isSetup = step === 'setup';
     if (mainView) mainView.hidden = isSetup;
     if (setupView) setupView.hidden = !isSetup;
+    if (shell) shell.classList.toggle('is-setup', isSetup);
   }
 
   function openTitleSetup() {
@@ -354,6 +357,10 @@ export function createModals({
     if (!contWrap) return;
     const hasActive = !!game.hasActiveRun && !game.state.runOver;
     contWrap.hidden = !hasActive;
+    const shell = doc.getElementById('titleShell');
+    if (shell) shell.classList.toggle('has-continue', hasActive);
+    const statusText = doc.getElementById('titleStatusText');
+    if (statusText) statusText.textContent = hasActive ? 'SESSION ACTIVE' : 'REACTOR STANDBY';
     if (hasActive) {
       const st = game.state;
       const area = Math.floor((st.stage - 1) / 3) + 1;
@@ -438,9 +445,29 @@ export function createModals({
     if (incBtn) incBtn.disabled = curAsc >= maxAsc;
 
     const daily = getDailyConfig();
+    const utcEl = doc.getElementById('titleUtcDate');
+    if (utcEl) utcEl.textContent = `UTC ${daily.dateKey}`;
+    const oscBestEl = doc.getElementById('titleOscBest');
+    if (oscBestEl) {
+      const hasTac = Boolean(tacBest && tacBest.stage > 0);
+      const hasOvd = Boolean(ovdBest && ovdBest.stage > 0);
+      if (hasTac && hasOvd) {
+        oscBestEl.textContent = `TAC S${String(tacBest.stage).padStart(2, '0')} · OVD ${formatScore(ovdBest.score)}`;
+      } else if (hasTac) {
+        oscBestEl.textContent = `TAC S${String(tacBest.stage).padStart(2, '0')} · ${tacBest.chain}CH`;
+      } else if (hasOvd) {
+        const area = Math.floor((ovdBest.stage - 1) / 3) + 1;
+        const sub = ((ovdBest.stage - 1) % 3) + 1;
+        oscBestEl.textContent = `OVD A${area}-${sub} · ${formatScore(ovdBest.score)}`;
+      } else {
+        oscBestEl.textContent = 'STANDBY';
+      }
+    }
     const dHead = doc.getElementById('titleDailyHead');
+    const dBadge = doc.getElementById('titleDailyBadge');
     const dMeta = doc.getElementById('titleDailyMeta');
     if (dHead) dHead.textContent = t('title.dailyBtn', { date: daily.dateKey });
+    if (dBadge) dBadge.textContent = daily.dateKey;
     if (dMeta) {
       const rec = game.meta?.dailyRecords?.[daily.dateKey];
       dMeta.textContent = rec
