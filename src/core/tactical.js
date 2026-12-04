@@ -69,7 +69,15 @@ export function tacticalTraits(game) {
   if (game.mode !== 'tactical' || game.tacticalRoute?.phase !== 'stage') return [];
   const id = game.tacticalRoute.active;
   if (id === 'boss') return tacticalBoss(game).traits;
-  return Object.hasOwn(TACTICAL_ANOMALIES, id) ? [id] : [];
+  if (!Object.hasOwn(TACTICAL_ANOMALIES, id)) return [];
+  const endlessArea = Math.max(0, (game.tacticalRoute?.area || 1) - 3);
+  if (endlessArea <= 0) return [id];
+  const allIds = Object.keys(TACTICAL_ANOMALIES);
+  const primaryIdx = allIds.indexOf(id);
+  const others = allIds.filter(trait => trait !== id);
+  if (!others.length) return [id];
+  const secondary = others[(endlessArea + primaryIdx) % others.length];
+  return [id, secondary];
 }
 
 export function isTacticalFreezeBoss(game) {

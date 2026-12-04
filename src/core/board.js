@@ -172,9 +172,17 @@ export function populateGrid(game, isRefill = false) {
 
   if (game.mode === 'tactical') {
     const st = state.stage;
-    const density = Math.min(0.84, 0.56 + st * 0.02);
-    const bLv = st >= 13 ? Math.max(5, tuning.initBurstLv + 1) : tuning.initBurstLv;
+    const endlessArea = Math.max(0, (game.tacticalRoute?.area || 1) - 3);
+    const baseDensity = Math.min(0.84, 0.56 + st * 0.02);
+    const density = endlessArea > 0 ? Math.min(0.94, baseDensity + endlessArea * 0.04) : baseDensity;
+    let bLv = st >= 13 ? Math.max(5, tuning.initBurstLv + 1) : tuning.initBurstLv;
+    if (endlessArea > 0) bLv = Math.min(10, bLv + endlessArea);
     state.burstLv = bLv;
+    const critRatio = endlessArea > 0 ? Math.max(0.14, 0.34 - endlessArea * 0.05) : 0.34;
+    const baseFrozenRate = Math.min(0.24, 0.10 + Math.max(0, st - 7) * 0.015);
+    const frozenRate = endlessArea > 0 ? Math.min(0.48, baseFrozenRate + endlessArea * 0.07) : baseFrozenRate;
+    const baseArmorRate = Math.min(0.22, 0.09 + Math.max(0, st - 9) * 0.015);
+    const armorRate = endlessArea > 0 ? Math.min(0.44, baseArmorRate + endlessArea * 0.07) : baseArmorRate;
 
     if (st >= 5) {
       const bCount = Math.min(4, 1 + Math.floor((st - 5) / 3));
@@ -191,13 +199,13 @@ export function populateGrid(game, isRefill = false) {
         if (bumpers[r][c]) continue;
         if (rng() < density) {
           const roll = rng();
-          let lv = roll < 0.34 ? bLv - 1 : roll < 0.72 ? Math.max(1, bLv - 2) : Math.max(1, bLv - 3);
+          let lv = roll < critRatio ? bLv - 1 : roll < 0.72 ? Math.max(1, bLv - 2) : Math.max(1, bLv - 3);
           if (lv === bLv - 1) criticals++;
           let type = 'normal';
           if (st >= 3 && rng() < Math.min(0.32, 0.12 + (st - 3) * 0.02)) type = 'cross';
-          let frozen = st >= 7 && rng() < Math.min(0.24, 0.10 + (st - 7) * 0.015);
+          let frozen = (st >= 7 || endlessArea > 0) && rng() < frozenRate;
           let armor = null;
-          if (!frozen && st >= 9 && rng() < Math.min(0.22, 0.09 + (st - 9) * 0.015)) {
+          if (!frozen && (st >= 9 || endlessArea > 0) && rng() < armorRate) {
             armor = rng() < 0.5 ? 'UD' : 'LR';
           }
           grid[r][c] = makeDrop(game, lv, bLv, { type, frozen, armor });
@@ -215,9 +223,10 @@ export function populateGrid(game, isRefill = false) {
     }
     state.wave2Preview = null;
     state.wave2Done = false;
-    if (st >= 11) {
+    if (st >= 11 || endlessArea > 0) {
       state.wave2Preview = [];
-      const w2Count = Math.min(12, 6 + Math.floor((st - 11) / 2));
+      const baseW2 = Math.min(12, 6 + Math.floor(Math.max(0, st - 11) / 2));
+      const w2Count = endlessArea > 0 ? Math.min(20, baseW2 + endlessArea * 2) : baseW2;
       for (let i = 0; i < w2Count; i++) {
         const r = Math.floor(rng() * size), c = Math.floor(rng() * size);
         if (!bumpers[r][c] && !state.wave2Preview.some(p => p.r === r && p.c === c)) {

@@ -28,6 +28,11 @@ export const ALL_HYBRID_TRACKS = Object.freeze([
   ...HYBRID_TRACK_POOLS.boss
 ]);
 
+export const TRACK_FADE_OUT_SEC = 5.0;
+export const TRACK_FADE_IN_SEC = 3.5;
+export const TRACK_CROSSFADE_LEAD_SEC = 4.0;
+const STOP_FADE_OUT_SEC = 1.0;
+
 export function buildShuffleQueue(tracks = ALL_HYBRID_TRACKS, lastTrack = null, rng = Math.random) {
   const queue = Array.from(tracks || []);
   for (let i = queue.length - 1; i > 0; i--) {
@@ -97,6 +102,8 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
   let activeTrackUrl = null;
   let activeSource = null;
   let activeSourceGain = null;
+  let activeTrackEntry = null;
+  let crossfadeTimerId = null;
   let hybridActive = false;
   let shuffleQueue = [];
   let lastQueuedBase = null;
@@ -184,14 +191,14 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     } catch (_) {}
   }
 
-  function syncBusParams() {
+  function syncBusParams({ fadeTimeConstant = 0.08 } = {}) {
     const ctx = audio.ctx;
     if (!ctx || !bgmGain) return;
     const now = ctx.currentTime || 0;
     const targetG = effectiveGain();
     try {
       if (typeof bgmGain.gain.setTargetAtTime === 'function') {
-        bgmGain.gain.setTargetAtTime(targetG, now, 0.08);
+        bgmGain.gain.setTargetAtTime(targetG, now, fadeTimeConstant);
       } else {
         bgmGain.gain.value = targetG;
       }
@@ -224,22 +231,73 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     }
   }
 
+  function clearCrossfadeTimer() {
+    if (crossfadeTimerId !== null && typeof win.clearTimeout === 'function') {
+      win.clearTimeout(crossfadeTimerId);
+    }
+    crossfadeTimerId = null;
+  }
+
+  function computeFadeTimings(buffer) {
+    const duration = Number(buffer?.duration);
+    const hasDuration = Number.isFinite(duration) && duration > 0;
+    if (!hasDuration) {
+      return {
+        hasDuration: false,
+        duration: 0,
+        fadeOutSec: TRACK_FADE_OUT_SEC,
+        fadeInSec: TRACK_FADE_IN_SEC,
+        leadSec: TRACK_CROSSFADE_LEAD_SEC
+      };
+    }
+    const fadeOutSec = duration < 10
+      ? Math.min(TRACK_FADE_OUT_SEC, duration * 0.35)
+      : TRACK_FADE_OUT_SEC;
+    const fadeInSec = duration < 10
+      ? Math.min(TRACK_FADE_IN_SEC, duration * 0.25)
+      : TRACK_FADE_IN_SEC;
+    const leadSec = duration < 10
+      ? Math.min(TRACK_CROSSFADE_LEAD_SEC, duration * 0.30)
+      : TRACK_CROSSFADE_LEAD_SEC;
+    return { hasDuration: true, duration, fadeOutSec, fadeInSec, leadSec };
+  }
+
+  function scheduleCrossfadeTimer(entry, token, delayMs) {
+    clearCrossfadeTimer();
+    if (!entry || !entry.hasDuration || entry.advanced || pausedByHidden || !running || token !== playbackToken) return;
+    if (typeof win.setTimeout !== 'function') return;
+    const ms = Math.max(100, Math.round(delayMs));
+    crossfadeTimerId = win.setTimeout(() => {
+      crossfadeTimerId = null;
+      if (!running || pausedByHidden || token !== playbackToken) return;
+      if (activeTrackEntry !== entry || entry.advanced) return;
+      entry.advanced = true;
+      startNextShuffledTrack(token, { crossfadeFrom: entry });
+    }, ms);
+  }
+
   function fadeOutAndStop(src, gainNode, ctx, now, fadeDur = 1.5, stopDelay = 1.6) {
     try {
       if (typeof gainNode.gain.cancelScheduledValues === 'function') {
         gainNode.gain.cancelScheduledValues(now);
       }
-      const curVal = Number.isFinite(gainNode.gain.value) ? gainNode.gain.value : 1.0;
+      const curVal = Number.isFinite(gainNode.gain.value) ? Math.max(0.0001, gainNode.gain.value) : 1.0;
       if (typeof gainNode.gain.setValueAtTime === 'function' && typeof gainNode.gain.linearRampToValueAtTime === 'function') {
         gainNode.gain.setValueAtTime(curVal, now);
-        gainNode.gain.linearRampToValueAtTime(0.0, now + fadeDur);
+        gainNode.gain.linearRampToValueAtTime(0.0001, now + fadeDur);
       } else {
         gainNode.gain.value = 0;
       }
       const entry = { src, gain: gainNode, tid: null };
       fadingSources.add(entry);
       const cleanup = () => {
+        if (!fadingSources.has(entry)) return;
         fadingSources.delete(entry);
+        if (entry.tid !== null && typeof win.clearTimeout === 'function') {
+          win.clearTimeout(entry.tid);
+          entry.tid = null;
+        }
+        try { src.onended = null; } catch (_) {}
         try { src.stop(); } catch (_) {}
         try { src.disconnect(); } catch (_) {}
         try { gainNode.disconnect(); } catch (_) {}
@@ -255,35 +313,53 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     } catch (_) {}
   }
 
-  function stopAllHybridSources() {
-    if (activeSource) {
-      try { activeSource.onended = null; } catch (_) {}
-      try { activeSource.stop(); } catch (_) {}
-      try { activeSource.disconnect(); } catch (_) {}
+  function stopAllHybridSources(smooth = false) {
+    clearCrossfadeTimer();
+    const ctx = audio.ctx;
+    const now = ctx ? (ctx.currentTime || 0) : 0;
+
+    const prevFading = Array.from(fadingSources);
+    fadingSources.clear();
+    for (const entry of prevFading) {
+      if (entry.tid !== null && typeof win.clearTimeout === 'function') {
+        win.clearTimeout(entry.tid);
+        entry.tid = null;
+      }
+      try { entry.src.onended = null; } catch (_) {}
+      if (smooth && ctx && entry.gain) {
+        fadeOutAndStop(entry.src, entry.gain, ctx, now, STOP_FADE_OUT_SEC, STOP_FADE_OUT_SEC + 0.05);
+      } else {
+        try { entry.src.stop(); } catch (_) {}
+        try { entry.src.disconnect(); } catch (_) {}
+        try { entry.gain.disconnect(); } catch (_) {}
+      }
     }
-    if (activeSourceGain) {
-      try { activeSourceGain.disconnect(); } catch (_) {}
+
+    if (activeSource) {
+      const src = activeSource;
+      const gain = activeSourceGain;
+      if (activeTrackEntry) activeTrackEntry.advanced = true;
+      try { src.onended = null; } catch (_) {}
+      if (smooth && ctx && gain) {
+        fadeOutAndStop(src, gain, ctx, now, STOP_FADE_OUT_SEC, STOP_FADE_OUT_SEC + 0.05);
+      } else {
+        try { src.stop(); } catch (_) {}
+        try { src.disconnect(); } catch (_) {}
+        if (gain) {
+          try { gain.disconnect(); } catch (_) {}
+        }
+      }
     }
     activeSource = null;
     activeSourceGain = null;
+    activeTrackEntry = null;
     activeTrackUrl = null;
     hybridActive = false;
-
-    for (const entry of fadingSources) {
-      if (entry.tid !== null && typeof win.clearTimeout === 'function') {
-        win.clearTimeout(entry.tid);
-      }
-      try { entry.src.onended = null; } catch (_) {}
-      try { entry.src.stop(); } catch (_) {}
-      try { entry.src.disconnect(); } catch (_) {}
-      try { entry.gain.disconnect(); } catch (_) {}
-    }
-    fadingSources.clear();
   }
 
-  function nextShuffledTrackUrl() {
+  function ensureShuffleQueue() {
     const candidates = ALL_HYBRID_TRACKS.filter(base => !failedUrls.has(`${base}.${preferredExt}`));
-    if (!candidates.length) return null;
+    if (!candidates.length) return false;
 
     while (shuffleQueue.length > 0 && failedUrls.has(`${shuffleQueue[0]}.${preferredExt}`)) {
       shuffleQueue.shift();
@@ -291,30 +367,55 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     if (shuffleQueue.length === 0) {
       shuffleQueue = buildShuffleQueue(candidates, lastQueuedBase, rng);
     }
+    return shuffleQueue.length > 0;
+  }
+
+  function peekNextShuffledTrack() {
+    if (!ensureShuffleQueue()) return null;
+    return `${shuffleQueue[0]}.${preferredExt}`;
+  }
+
+  function nextShuffledTrackUrl() {
+    if (!ensureShuffleQueue()) return null;
     const nextBase = shuffleQueue.shift();
     if (!nextBase) return null;
     lastQueuedBase = nextBase;
     return `${nextBase}.${preferredExt}`;
   }
 
-  function playHybridBuffer(url, buffer, token) {
+  function prefetchNextTrack() {
+    const ctx = audio.ctx;
+    if (!running || !ctx || typeof win.fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
+    const nextUrl = peekNextShuffledTrack();
+    if (!nextUrl || bufferCache.has(nextUrl) || inFlight.has(nextUrl) || failedUrls.has(nextUrl)) return;
+    loadTrackBuffer(nextUrl).catch(() => {});
+  }
+
+  function playHybridBuffer(url, buffer, token, { crossfadeFrom = null } = {}) {
     const ctx = audio.ctx;
     if (!running || !ctx || !bgmGain || token !== playbackToken || desiredTrackUrl !== url) return;
-    if (activeTrackUrl === url && activeSource) return;
+    if (!crossfadeFrom && activeTrackUrl === url && activeSource) return;
     if (typeof ctx.createBufferSource !== 'function') return;
 
     try {
+      clearCrossfadeTimer();
       const now = ctx.currentTime || 0;
       const dest = bgmFilter || bgmGain;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = false;
 
+      const { hasDuration, duration, fadeOutSec, fadeInSec, leadSec } = computeFadeTimings(buffer);
       const trackGain = ctx.createGain();
-      const fadeDur = 1.2;
       if (typeof trackGain.gain.setValueAtTime === 'function' && typeof trackGain.gain.linearRampToValueAtTime === 'function') {
         trackGain.gain.setValueAtTime(0.0001, now);
-        trackGain.gain.linearRampToValueAtTime(1.0, now + fadeDur);
+        trackGain.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+        if (hasDuration) {
+          const fadeOutStart = now + Math.max(0, duration - fadeOutSec);
+          const fadeOutEnd = now + duration;
+          trackGain.gain.setValueAtTime(1.0, Math.max(now + fadeInSec, fadeOutStart));
+          trackGain.gain.linearRampToValueAtTime(0.0001, fadeOutEnd);
+        }
       } else {
         trackGain.gain.value = 1.0;
       }
@@ -324,25 +425,80 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
       src.start(now);
 
       if (activeSource && activeSourceGain) {
-        try { activeSource.onended = null; } catch (_) {}
-        fadeOutAndStop(activeSource, activeSourceGain, ctx, now, 1.2, 1.3);
+        if (crossfadeFrom && crossfadeFrom.src === activeSource) {
+          // Outgoing track already has its 5.0s fade-out ramp scheduled; let it finish naturally while incoming fades in.
+          const outSrc = activeSource;
+          const outGain = activeSourceGain;
+          const outEntry = { src: outSrc, gain: outGain, tid: null };
+          fadingSources.add(outEntry);
+          const remainingSec = crossfadeFrom.hasDuration
+            ? Math.max(0.2, Math.min(crossfadeFrom.fadeOutSec + 0.5, (crossfadeFrom.startTime + crossfadeFrom.duration) - now))
+            : crossfadeFrom.fadeOutSec;
+          const cleanupOut = () => {
+            if (!fadingSources.has(outEntry)) return;
+            fadingSources.delete(outEntry);
+            if (outEntry.tid !== null && typeof win.clearTimeout === 'function') {
+              win.clearTimeout(outEntry.tid);
+              outEntry.tid = null;
+            }
+            try { outSrc.onended = null; } catch (_) {}
+            try { outSrc.disconnect(); } catch (_) {}
+            try { outGain.disconnect(); } catch (_) {}
+          };
+          outSrc.onended = cleanupOut;
+          if (typeof win.setTimeout === 'function') {
+            outEntry.tid = win.setTimeout(cleanupOut, Math.round((remainingSec + 0.15) * 1000));
+          }
+        } else {
+          try { activeSource.onended = null; } catch (_) {}
+          fadeOutAndStop(activeSource, activeSourceGain, ctx, now, 1.2, 1.3);
+        }
       }
+
+      const entry = {
+        src,
+        gain: trackGain,
+        url,
+        startTime: now,
+        duration,
+        hasDuration,
+        fadeOutSec,
+        fadeInSec,
+        leadSec,
+        advanced: false
+      };
 
       activeSource = src;
       activeSourceGain = trackGain;
+      activeTrackEntry = entry;
       activeTrackUrl = url;
       hybridActive = true;
+
       src.onended = () => {
-        if (activeSource !== src) return;
+        if (activeTrackEntry === entry) {
+          clearCrossfadeTimer();
+          activeSource = null;
+          activeSourceGain = null;
+          activeTrackEntry = null;
+        }
         try { src.disconnect(); } catch (_) {}
         try { trackGain.disconnect(); } catch (_) {}
-        activeSource = null;
-        activeSourceGain = null;
+        if (entry.advanced) return;
+        entry.advanced = true;
         if (!running || pausedByHidden || token !== playbackToken) return;
         startNextShuffledTrack(token);
       };
+
       stopScheduler();
       syncBusParams();
+
+      // Pre-fetch next shuffled track immediately so its AudioBuffer is ready before crossfade time
+      prefetchNextTrack();
+
+      // Schedule overlap crossfade timer before the current track finishes its 5.0s fade-out
+      if (hasDuration) {
+        scheduleCrossfadeTimer(entry, token, (duration - leadSec) * 1000);
+      }
     } catch (_) {
       // Keep procedural synth running cleanly if playback setup fails
     }
@@ -383,7 +539,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     return p;
   }
 
-  function startNextShuffledTrack(token = playbackToken) {
+  function startNextShuffledTrack(token = playbackToken, { crossfadeFrom = null } = {}) {
     if (!running || token !== playbackToken) return;
     const ctx = audio.ctx;
     if (!ctx || typeof win.fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
@@ -399,7 +555,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     desiredTrackUrl = targetUrl;
 
     if (bufferCache.has(targetUrl)) {
-      playHybridBuffer(targetUrl, bufferCache.get(targetUrl), token);
+      playHybridBuffer(targetUrl, bufferCache.get(targetUrl), token, { crossfadeFrom });
       return;
     }
 
@@ -407,9 +563,9 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
       .then(buf => {
         if (!running || token !== playbackToken || desiredTrackUrl !== targetUrl) return;
         if (buf) {
-          playHybridBuffer(targetUrl, buf, token);
+          playHybridBuffer(targetUrl, buf, token, { crossfadeFrom });
         } else {
-          startNextShuffledTrack(token);
+          startNextShuffledTrack(token, { crossfadeFrom });
         }
       })
       .catch(() => {});
@@ -549,12 +705,13 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
   }
 
   function stop() {
+    const wasHybrid = hybridActive;
     running = false;
     playbackToken += 1;
     desiredTrackUrl = null;
     stopScheduler();
-    stopAllHybridSources();
-    syncBusParams();
+    stopAllHybridSources(true);
+    syncBusParams({ fadeTimeConstant: wasHybrid ? 0.35 : 0.08 });
   }
 
   function setVolume(v) {
@@ -601,6 +758,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     pausedByHidden = hidden;
     syncBusParams();
     if (hidden) {
+      clearCrossfadeTimer();
       try {
         if (audio.ctx && typeof audio.ctx.suspend === 'function' && audio.ctx.state === 'running') {
           const r = audio.ctx.suspend();
@@ -614,8 +772,12 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
           if (r && typeof r.catch === 'function') r.catch(() => {});
         }
       } catch (_) {}
-      nextStepTime = (audio.ctx.currentTime || 0) + 0.05;
-      if (hybridActive && !activeSource && !inFlight.has(desiredTrackUrl)) {
+      const now = audio.ctx.currentTime || 0;
+      nextStepTime = now + 0.05;
+      if (activeSource && activeTrackEntry && !activeTrackEntry.advanced && activeTrackEntry.hasDuration) {
+        const crossfadeAt = activeTrackEntry.startTime + Math.max(0, activeTrackEntry.duration - activeTrackEntry.leadSec);
+        scheduleCrossfadeTimer(activeTrackEntry, playbackToken, (crossfadeAt - now) * 1000);
+      } else if (hybridActive && !activeSource && !inFlight.has(desiredTrackUrl)) {
         startNextShuffledTrack(playbackToken);
       }
     }
@@ -633,6 +795,10 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     setIntensity,
     getActiveTrack,
     getHybridTrackKey,
+    peekNextShuffledTrack,
+    TRACK_FADE_OUT_SEC,
+    TRACK_FADE_IN_SEC,
+    TRACK_CROSSFADE_LEAD_SEC,
     HYBRID_TRACKS,
     HYBRID_TRACK_POOLS,
     ALL_HYBRID_TRACKS,

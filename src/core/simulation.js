@@ -1203,8 +1203,10 @@ export function onStageClear(game) {
         game.hooks.onVictory({ mode: 'tactical', stage: state.stage, unlockedAscension });
       }
     }
+    const endlessArea = Math.max(0, (game.tacticalRoute?.area || 1) - 3);
+    const normalTapRecovery = endlessArea > 0 ? (endlessArea >= 3 ? 0 : 1) : 2;
     state.coins += reward;
-    if (normal) state.taps = Math.min(state.maxTaps, state.taps + 2);
+    if (normal && normalTapRecovery > 0) state.taps = Math.min(state.maxTaps, state.taps + normalTapRecovery);
     if (hasRelic(game, 'clean_sweep') && (state.tapsUsedStage || 0) <= 2) {
       state.taps = Math.min(state.maxTaps, state.taps + 1);
       state.coins += 2;
@@ -1213,7 +1215,10 @@ export function onStageClear(game) {
     commitBestRecords(game);
     game.hooks.pulseCoin();
     game.hooks.audio('chime', true);
-    game.hooks.toast(t('toast.stageClearTac', { reward, bonus: normal ? t('toast.stageClearTacBonus') : '' }), '#00e58b');
+    const clearBonus = normal && normalTapRecovery > 0
+      ? (normalTapRecovery === 2 ? t('toast.stageClearTacBonus') : t('toast.stageClearTacBonus').replace('2', String(normalTapRecovery)))
+      : '';
+    game.hooks.toast(t('toast.stageClearTac', { reward, bonus: clearBonus }), '#00e58b');
     state.stage++;
     if (boss) offerTacticalBlessings(game);
     else completeTacticalCard(game);
