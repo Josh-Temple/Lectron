@@ -21,6 +21,30 @@ export const HYBRID_TRACK_POOLS = Object.freeze({
   boss: Object.freeze(['./audio/bgm_boss'])
 });
 
+export const ALL_HYBRID_TRACKS = Object.freeze([
+  ...HYBRID_TRACK_POOLS.menu,
+  ...HYBRID_TRACK_POOLS.combat,
+  ...HYBRID_TRACK_POOLS.high,
+  ...HYBRID_TRACK_POOLS.boss
+]);
+
+export function buildShuffleQueue(tracks = ALL_HYBRID_TRACKS, lastTrack = null, rng = Math.random) {
+  const queue = Array.from(tracks || []);
+  for (let i = queue.length - 1; i > 0; i--) {
+    const r = Number(rng());
+    const clamped = Number.isFinite(r) ? Math.max(0, Math.min(0.999999999, r)) : 0;
+    const j = Math.floor(clamped * (i + 1));
+    [queue[i], queue[j]] = [queue[j], queue[i]];
+  }
+  if (lastTrack != null && queue.length > 1 && queue[0] === lastTrack) {
+    const swapIdx = queue.findIndex((item, idx) => idx > 0 && item !== lastTrack);
+    if (swapIdx > 0) {
+      [queue[0], queue[swapIdx]] = [queue[swapIdx], queue[0]];
+    }
+  }
+  return queue;
+}
+
 export function selectHybridTrack(intensity = {}, ext = 'ogg') {
   const stageIdx = Math.max(1, Math.floor(Number(intensity.stage) || 1)) - 1;
   let base;
@@ -48,7 +72,7 @@ function detectAudioExt(win) {
   return 'ogg';
 }
 
-export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document } = {}) {
+export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document, rng = Math.random } = {}) {
   let bgmGain = null;
   let bgmFilter = null;
   let droneOscA = null;
@@ -74,6 +98,9 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
   let activeSource = null;
   let activeSourceGain = null;
   let hybridActive = false;
+  let shuffleQueue = [];
+  let lastQueuedBase = null;
+  let playbackToken = 0;
 
   let intensity = {
     inMenu: true,
@@ -169,17 +196,9 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
         bgmGain.gain.value = targetG;
       }
       if (bgmFilter) {
-        let cutoff;
-        if (hybridActive) {
-          if (!intensity.inMenu) {
-            cutoff = 18000;
-          } else {
-            const isMenuTrack = typeof activeTrackUrl === 'string' && activeTrackUrl.includes('bgm_menu.');
-            cutoff = isMenuTrack ? 18000 : 2200;
-          }
-        } else {
-          cutoff = intensity.inMenu ? 550 : intensity.isBoss || intensity.wave >= 4 ? 3200 : 2100;
-        }
+        const cutoff = hybridActive
+          ? 18000
+          : (intensity.inMenu ? 550 : intensity.isBoss || intensity.wave >= 4 ? 3200 : 2100);
         if (typeof bgmFilter.frequency.setTargetAtTime === 'function') {
           bgmFilter.frequency.setTargetAtTime(cutoff, now, 0.14);
         } else {
@@ -238,6 +257,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
 
   function stopAllHybridSources() {
     if (activeSource) {
+      try { activeSource.onended = null; } catch (_) {}
       try { activeSource.stop(); } catch (_) {}
       try { activeSource.disconnect(); } catch (_) {}
     }
@@ -253,6 +273,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
       if (entry.tid !== null && typeof win.clearTimeout === 'function') {
         win.clearTimeout(entry.tid);
       }
+      try { entry.src.onended = null; } catch (_) {}
       try { entry.src.stop(); } catch (_) {}
       try { entry.src.disconnect(); } catch (_) {}
       try { entry.gain.disconnect(); } catch (_) {}
@@ -260,9 +281,25 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
     fadingSources.clear();
   }
 
-  function playHybridBuffer(url, buffer) {
+  function nextShuffledTrackUrl() {
+    const candidates = ALL_HYBRID_TRACKS.filter(base => !failedUrls.has(`${base}.${preferredExt}`));
+    if (!candidates.length) return null;
+
+    while (shuffleQueue.length > 0 && failedUrls.has(`${shuffleQueue[0]}.${preferredExt}`)) {
+      shuffleQueue.shift();
+    }
+    if (shuffleQueue.length === 0) {
+      shuffleQueue = buildShuffleQueue(candidates, lastQueuedBase, rng);
+    }
+    const nextBase = shuffleQueue.shift();
+    if (!nextBase) return null;
+    lastQueuedBase = nextBase;
+    return `${nextBase}.${preferredExt}`;
+  }
+
+  function playHybridBuffer(url, buffer, token) {
     const ctx = audio.ctx;
-    if (!running || !ctx || !bgmGain || desiredTrackUrl !== url) return;
+    if (!running || !ctx || !bgmGain || token !== playbackToken || desiredTrackUrl !== url) return;
     if (activeTrackUrl === url && activeSource) return;
     if (typeof ctx.createBufferSource !== 'function') return;
 
@@ -271,10 +308,10 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
       const dest = bgmFilter || bgmGain;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      src.loop = true;
+      src.loop = false;
 
       const trackGain = ctx.createGain();
-      const fadeDur = 1.5;
+      const fadeDur = 1.2;
       if (typeof trackGain.gain.setValueAtTime === 'function' && typeof trackGain.gain.linearRampToValueAtTime === 'function') {
         trackGain.gain.setValueAtTime(0.0001, now);
         trackGain.gain.linearRampToValueAtTime(1.0, now + fadeDur);
@@ -287,13 +324,23 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
       src.start(now);
 
       if (activeSource && activeSourceGain) {
-        fadeOutAndStop(activeSource, activeSourceGain, ctx, now, 1.5, 1.6);
+        try { activeSource.onended = null; } catch (_) {}
+        fadeOutAndStop(activeSource, activeSourceGain, ctx, now, 1.2, 1.3);
       }
 
       activeSource = src;
       activeSourceGain = trackGain;
       activeTrackUrl = url;
       hybridActive = true;
+      src.onended = () => {
+        if (activeSource !== src) return;
+        try { src.disconnect(); } catch (_) {}
+        try { trackGain.disconnect(); } catch (_) {}
+        activeSource = null;
+        activeSourceGain = null;
+        if (!running || pausedByHidden || token !== playbackToken) return;
+        startNextShuffledTrack(token);
+      };
       stopScheduler();
       syncBusParams();
     } catch (_) {
@@ -336,25 +383,33 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
     return p;
   }
 
-  function updateHybridPlayback() {
-    if (!running) return;
+  function startNextShuffledTrack(token = playbackToken) {
+    if (!running || token !== playbackToken) return;
     const ctx = audio.ctx;
     if (!ctx || typeof win.fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
 
-    const targetUrl = selectHybridTrack(intensity, preferredExt);
-    desiredTrackUrl = targetUrl;
-
-    if (activeTrackUrl === targetUrl && activeSource) return;
-    if (bufferCache.has(targetUrl)) {
-      playHybridBuffer(targetUrl, bufferCache.get(targetUrl));
+    const targetUrl = nextShuffledTrackUrl();
+    if (!targetUrl) {
+      desiredTrackUrl = null;
+      hybridActive = false;
+      startScheduler();
+      syncBusParams();
       return;
     }
-    if (failedUrls.has(targetUrl) || inFlight.has(targetUrl)) return;
+    desiredTrackUrl = targetUrl;
+
+    if (bufferCache.has(targetUrl)) {
+      playHybridBuffer(targetUrl, bufferCache.get(targetUrl), token);
+      return;
+    }
 
     loadTrackBuffer(targetUrl)
       .then(buf => {
-        if (buf && running && desiredTrackUrl === targetUrl) {
-          playHybridBuffer(targetUrl, buf);
+        if (!running || token !== playbackToken || desiredTrackUrl !== targetUrl) return;
+        if (buf) {
+          playHybridBuffer(targetUrl, buf, token);
+        } else {
+          startNextShuffledTrack(token);
         }
       })
       .catch(() => {});
@@ -482,18 +537,20 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
   function start() {
     if (running) {
       syncBusParams();
-      updateHybridPlayback();
+      if (!activeSource && !desiredTrackUrl) startNextShuffledTrack(playbackToken);
       return;
     }
     if (!ensureBus()) return;
     running = true;
+    playbackToken += 1;
     startScheduler();
     syncBusParams();
-    updateHybridPlayback();
+    startNextShuffledTrack(playbackToken);
   }
 
   function stop() {
     running = false;
+    playbackToken += 1;
     desiredTrackUrl = null;
     stopScheduler();
     stopAllHybridSources();
@@ -512,7 +569,6 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
   function setIntensity(next = {}) {
     intensity = { ...intensity, ...next };
     syncBusParams();
-    if (running) updateHybridPlayback();
   }
 
   function getActiveTrack() {
@@ -559,6 +615,9 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
         }
       } catch (_) {}
       nextStepTime = (audio.ctx.currentTime || 0) + 0.05;
+      if (hybridActive && !activeSource && !inFlight.has(desiredTrackUrl)) {
+        startNextShuffledTrack(playbackToken);
+      }
     }
   }
 
@@ -576,6 +635,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document 
     getHybridTrackKey,
     HYBRID_TRACKS,
     HYBRID_TRACK_POOLS,
+    ALL_HYBRID_TRACKS,
     sync: syncBusParams,
     syncMute: syncBusParams,
     getState,

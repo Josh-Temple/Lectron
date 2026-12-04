@@ -2,7 +2,7 @@ import { OVERDRIVE_BREAKTHROUGHS } from '../data/anomalies.js';
 import { isCoreAllowedInBuild } from '../data/achievements.js';
 import { renderIcon } from './icons.js';
 import { BOSS_MODS, TACTICAL_ANOMALIES, TACTICAL_BOSSES } from '../data/anomalies.js';
-import { OVERDRIVE_RELICS, TACTICAL_RELICS, relicIcon } from '../data/relics.js';
+import { OVERDRIVE_RELICS, TACTICAL_RELICS, relicIcon, roleBadgeHtml } from '../data/relics.js';
 import { CORE_MAP, QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
 import { clampAscension } from '../data/ascension.js';
 import { getDailyConfig } from '../core/daily.js';
@@ -359,8 +359,6 @@ export function createModals({
     contWrap.hidden = !hasActive;
     const shell = doc.getElementById('titleShell');
     if (shell) shell.classList.toggle('has-continue', hasActive);
-    const statusText = doc.getElementById('titleStatusText');
-    if (statusText) statusText.textContent = hasActive ? 'SESSION ACTIVE' : 'REACTOR STANDBY';
     if (hasActive) {
       const st = game.state;
       const area = Math.floor((st.stage - 1) / 3) + 1;
@@ -445,38 +443,18 @@ export function createModals({
     if (incBtn) incBtn.disabled = curAsc >= maxAsc;
 
     const daily = getDailyConfig();
-    const utcEl = doc.getElementById('titleUtcDate');
-    if (utcEl) utcEl.textContent = `UTC ${daily.dateKey}`;
-    const oscBestEl = doc.getElementById('titleOscBest');
-    if (oscBestEl) {
-      const hasTac = Boolean(tacBest && tacBest.stage > 0);
-      const hasOvd = Boolean(ovdBest && ovdBest.stage > 0);
-      if (hasTac && hasOvd) {
-        oscBestEl.textContent = `TAC S${String(tacBest.stage).padStart(2, '0')} · OVD ${formatScore(ovdBest.score)}`;
-      } else if (hasTac) {
-        oscBestEl.textContent = `TAC S${String(tacBest.stage).padStart(2, '0')} · ${tacBest.chain}CH`;
-      } else if (hasOvd) {
-        const area = Math.floor((ovdBest.stage - 1) / 3) + 1;
-        const sub = ((ovdBest.stage - 1) % 3) + 1;
-        oscBestEl.textContent = `OVD A${area}-${sub} · ${formatScore(ovdBest.score)}`;
-      } else {
-        oscBestEl.textContent = 'STANDBY';
-      }
-    }
     const dHead = doc.getElementById('titleDailyHead');
     const dBadge = doc.getElementById('titleDailyBadge');
-    const dMeta = doc.getElementById('titleDailyMeta');
-    if (dHead) dHead.textContent = t('title.dailyBtn', { date: daily.dateKey });
+    if (dHead) dHead.textContent = t('title.dailyBtn');
     if (dBadge) dBadge.textContent = daily.dateKey;
-    if (dMeta) {
-      const rec = game.meta?.dailyRecords?.[daily.dateKey];
-      dMeta.textContent = rec
-        ? t('title.dailyDone', { stage: rec.stage, score: formatScore(rec.score) })
-        : t('title.dailyMeta', { mode: daily.mode.toUpperCase(), core: t(`core.${daily.coreId}.name`) });
-    }
   }
 
   function selectTitleCore(id) {
+    if (!hasCoreSelectionUnlocked(game)) {
+      game.selectedCoreId = 'standard';
+      renderTitleScreen();
+      return;
+    }
     const norm = normalizeCoreId(id);
     if (!isCoreUnlocked(game, norm)) return;
     game.selectedCoreId = norm;
@@ -512,17 +490,33 @@ export function createModals({
       const renderGroup = (titleKey, list) => `<div class="sec-lbl">${t(titleKey)}</div><div class="codex-grid">` + list.map(r => {
         const rec = game.meta.discoveredRelics[r.id];
         if (!rec) {
-          return `<div class="codex-card locked"><div class="codex-name">? ${t('codex.unknown')}</div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
+          return `<div class="codex-card locked">` +
+            `<div class="codex-card-head">` +
+              `<span class="codex-icon codex-relic-icon is-locked" aria-hidden="true">?</span>` +
+              `<div class="codex-head-info"><div class="codex-name">${t('codex.unknown')}</div></div>` +
+            `</div>` +
+            `<div class="codex-desc">${t('codex.unknownHint')}</div>` +
+          `</div>`;
         }
-        return `<div class="codex-card"><div class="codex-name">${relicIcon(r.id)} ${t(`relic.${r.id}.name`)}</div><div class="codex-desc">${t(`relic.${r.id}.desc`)}</div><div class="codex-meta">${t('codex.relicMeta', { count: rec.count, stage: rec.maxStage })}</div></div>`;
+        return `<div class="codex-card${r.rarity ? ' rarity-' + r.rarity : ''}">` +
+          `<div class="codex-card-head">` +
+            `<span class="codex-icon codex-relic-icon" aria-hidden="true">${relicIcon(r.id)}</span>` +
+            `<div class="codex-head-info">` +
+              `<div class="codex-name">${t(`relic.${r.id}.name`)}</div>` +
+              `<div class="codex-badges">${roleBadgeHtml('relic', r, t)}</div>` +
+            `</div>` +
+          `</div>` +
+          `<div class="codex-desc">${t(`relic.${r.id}.desc`)}</div>` +
+          `<div class="codex-meta">${t('codex.relicMeta', { count: rec.count, stage: rec.maxStage })}</div>` +
+        `</div>`;
       }).join('') + '</div>';
       body.innerHTML = renderGroup('codex.secTacRelics', TACTICAL_RELICS) + renderGroup('codex.secOvdRelics', OVERDRIVE_RELICS);
     } else if (codexTab === 'threats') {
       const anomHtml = `<div class="sec-lbl">${t('codex.secAnomalies')}</div><div class="codex-grid">` + anomalyEntries.map(a => {
         const seen = game.meta.seenAnomalies.includes(a.id);
         return seen
-          ? `<div class="codex-card"><div class="codex-name">${renderIcon(a.icon, { size: 14 })} ${t(`anomaly.${a.id}.name`)}</div><div class="codex-desc">${t(`anomaly.${a.id}.rule`)}</div></div>`
-          : `<div class="codex-card locked"><div class="codex-name">? ${t('codex.unknown')}</div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
+          ? `<div class="codex-card"><div class="codex-card-head"><span class="codex-icon codex-threat-icon" aria-hidden="true">${renderIcon(a.icon, { size: 18 })}</span><div class="codex-head-info"><div class="codex-name">${t(`anomaly.${a.id}.name`)}</div></div></div><div class="codex-desc">${t(`anomaly.${a.id}.rule`)}</div></div>`
+          : `<div class="codex-card locked"><div class="codex-card-head"><span class="codex-icon codex-threat-icon is-locked" aria-hidden="true">?</span><div class="codex-head-info"><div class="codex-name">${t('codex.unknown')}</div></div></div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
       }).join('') + '</div>';
       const bossEntries = [
         ...TACTICAL_BOSSES.map(b => ({
@@ -541,8 +535,8 @@ export function createModals({
       const bossHtml = `<div class="sec-lbl">${t('codex.secBosses')}</div><div class="codex-grid">` + bossEntries.map(b => {
         const seen = game.meta.seenBosses.includes(b.id);
         return seen
-          ? `<div class="codex-card"><div class="codex-name">${renderIcon(b.icon, { size: 14 })} ${b.name}</div><div class="codex-desc">${b.desc}</div></div>`
-          : `<div class="codex-card locked"><div class="codex-name">? ${t('codex.unknown')}</div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
+          ? `<div class="codex-card"><div class="codex-card-head"><span class="codex-icon codex-threat-icon" aria-hidden="true">${renderIcon(b.icon, { size: 18 })}</span><div class="codex-head-info"><div class="codex-name">${b.name}</div></div></div><div class="codex-desc">${b.desc}</div></div>`
+          : `<div class="codex-card locked"><div class="codex-card-head"><span class="codex-icon codex-threat-icon is-locked" aria-hidden="true">?</span><div class="codex-head-info"><div class="codex-name">${t('codex.unknown')}</div></div></div><div class="codex-desc">${t('codex.unknownHint')}</div></div>`;
       }).join('') + '</div>';
       body.innerHTML = anomHtml + bossHtml;
     } else if (codexTab === 'cores') {
@@ -551,9 +545,15 @@ export function createModals({
         const prog = c.progress(game.meta);
         const pct = Math.min(100, Math.round((prog.current / Math.max(1, prog.target)) * 100));
         return `<div class="codex-card${unlocked ? '' : ' locked'}">` +
-          `<div class="codex-name">${renderIcon(c.icon, { size: 14 })} ${t(`core.${c.id}.name`)}</div>` +
+          `<div class="codex-card-head">` +
+            `<span class="codex-icon codex-core-icon${unlocked ? '' : ' is-locked'}" aria-hidden="true">${renderIcon(c.icon, { size: 18 })}</span>` +
+            `<div class="codex-head-info">` +
+              `<div class="codex-name">${t(`core.${c.id}.name`)}</div>` +
+              `<div class="codex-meta">${unlocked ? t('codex.unlocked') : t('codex.locked', { cur: prog.current, tgt: prog.target })}</div>` +
+            `</div>` +
+          `</div>` +
           `<div class="codex-desc">${t(`core.${c.id}.desc`)}</div>` +
-          `<div class="codex-meta">${t(`core.${c.id}.unlock`)} · ${unlocked ? t('codex.unlocked') : t('codex.locked', { cur: prog.current, tgt: prog.target })}</div>` +
+          `<div class="codex-unlock-cond">${t(`core.${c.id}.unlock`)}</div>` +
           `<div class="codex-bar"><div class="codex-bar-fill" style="width:${pct}%"></div></div>` +
         `</div>`;
       }).join('') + `</div>`;
@@ -571,7 +571,7 @@ export function createModals({
         game.meta.recentRuns.length
           ? `<div class="codex-recent">` + game.meta.recentRuns.map(r => {
               const core = CORE_MAP[normalizeCoreId(r.coreId)];
-              return `<div class="codex-recent-row"><span>${renderIcon(core.icon, { size: 13 })} ${r.mode.toUpperCase()} · S${r.stage}</span><span>${formatScore(r.score)} / ${r.chain}ch</span></div>`;
+              return `<div class="codex-recent-row"><span>${renderIcon(core.icon, { size: 14 })} ${r.mode.toUpperCase()} · S${r.stage}</span><span>${formatScore(r.score)} / ${r.chain}ch</span></div>`;
             }).join('') + `</div>`
           : `<div class="codex-desc">${t('codex.recentEmpty')}</div>`
       );
