@@ -145,8 +145,11 @@ export function bootApp(win = globalThis.window, opts = {}) {
     const inShop = doc.getElementById('shopOverlay')?.classList.contains('open');
     const onRoute = game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage';
     const isBoss = (game.mode === 'overdrive' && !!game.state.bossMod) ||
-      (game.mode === 'tactical' && game.tacticalRoute?.currentCard?.kind === 'boss');
-    const isAnomaly = game.mode === 'tactical' && game.tacticalRoute?.currentCard?.kind === 'anomaly';
+      (game.mode === 'tactical' && (game.tacticalRoute?.active === 'boss' || game.tacticalRoute?.currentCard?.kind === 'boss'));
+    const isAnomaly = game.mode === 'tactical' && (
+      game.tacticalRoute?.currentCard?.kind === 'anomaly' ||
+      (typeof game.tacticalRoute?.active === 'string' && !game.tacticalRoute.active.startsWith('normal-') && !['boss', 'shop', 'supply', 'lab', 'legacy'].includes(game.tacticalRoute.active))
+    );
     bgm.setIntensity({
       inMenu: Boolean(inTitle || inShop || onRoute || game.state.runOver),
       inCombat: Boolean(!inTitle && !inShop && !onRoute && !game.state.runOver),

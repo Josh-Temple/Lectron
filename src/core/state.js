@@ -126,6 +126,7 @@ export function createInitialState() {
     wave2Preview: null,
     wave2Done: false,
     freezeTurnCount: 0,
+    coolingTurnCount: 0,
     shake: 0,
     edgePulse: 0,
     edgePulseColor: '#00e5ff',
@@ -483,6 +484,7 @@ export function saveRunState(game, phase = 'stage') {
       mirrorShieldActive: state.mirrorShieldActive,
       wave2Done: state.wave2Done,
       freezeTurnCount: state.freezeTurnCount,
+      coolingTurnCount: state.coolingTurnCount,
       startBest: state.startBest,
       inv: {
         tactical: {
@@ -616,6 +618,7 @@ export function restoreRunState(game, deps) {
     state.mirrorShieldActive = !!saved.mirrorShieldActive;
     state.wave2Done = !!saved.wave2Done;
     state.freezeTurnCount = Math.max(0, Math.floor(Number(saved.freezeTurnCount) || 0));
+    state.coolingTurnCount = Math.max(0, Math.floor(Number(saved.coolingTurnCount) || 0));
     state.startBest = saved.startBest ? sanitizeRecordEntry(saved.startBest) : { ...game.records[game.mode] };
     state.tappedThisStage = false;
     state.busy = false;

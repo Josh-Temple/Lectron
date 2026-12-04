@@ -85,12 +85,15 @@ export function applyTacticalAnomalies(game) {
 
 export function settleTacticalAnomalies(game) {
   const traits = tacticalTraits(game);
-  if (traits.includes('cooling')) {
-    const drop = game.grid.flat().find(cell => cell && cell.lv > 1 && cell.burstLv - cell.lv === 1);
-    if (drop) {
-      drop.lv--;
-      drop.cooled = true;
-      game.hooks.flashAnomaly(game.hooks.t('anomaly.cooled'));
+  if (game.state.spentPulseThisTurn && traits.includes('cooling')) {
+    game.state.coolingTurnCount = (game.state.coolingTurnCount || 0) + 1;
+    if (game.state.coolingTurnCount % 2 === 0) {
+      const drop = game.grid.flat().find(cell => cell && cell.lv > 1 && cell.burstLv - cell.lv === 1);
+      if (drop) {
+        drop.lv--;
+        drop.cooled = true;
+        game.hooks.flashAnomaly(game.hooks.t('anomaly.cooled'));
+      }
     }
   }
   if (game.state.spentPulseThisTurn && traits.includes('freeze')) {

@@ -169,6 +169,7 @@ export function startStage(game, newRun = false, opts = {}) {
   state.pendingRefill = false;
   state.stageCleared = false;
   state.freezeTurnCount = 0;
+  state.coolingTurnCount = 0;
   state.hitstop = 0;
   state.hitstopCd = 0;
   game.droplets = [];
