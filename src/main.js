@@ -113,6 +113,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   const audio = createAudioSys({
     win,
     onPulseChassis: () => hud.pulseChassis(),
+    onDuckBgm: (depth, dur) => bgm?.duckBriefly?.(depth, dur),
     rng
   });
   const bgm = createAdaptiveBgm({ audio, win, doc });
