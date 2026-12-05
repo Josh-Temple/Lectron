@@ -2568,3 +2568,130 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: PR #37 (Top Screen 1-tap onboarding & post-clear RUN SETUP, 420ms pulse & reducedMotion, ENABLE_DAILY_RUN=false, 2-division #rankingOverlay & offline fallback, nickname sanitization, official run guard, X share & PNG card rank badge)');
 }
+
+// PR #38: Quantum Crystal SE Overhaul (HPF/LPF + Stereo Room Reverb Bus, Key-Neutral FM Harmonics, Tactile Clicks, BGM Ducking)
+{
+  const { createAudioSys } = await import('../src/audio/synth.js');
+
+  let filterCount = 0;
+  let convolverCount = 0;
+  let oscCount = 0;
+  let noiseSrcCount = 0;
+  let duckCalls = 0;
+  let pulseCalls = 0;
+
+  class RichMockAudioContext {
+    constructor() {
+      this.currentTime = 1.0;
+      this.sampleRate = 44100;
+      this.state = 'running';
+      this.destination = { id: 'dest' };
+    }
+    resume() { return Promise.resolve(); }
+    createGain() {
+      return {
+        gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {}
+      };
+    }
+    createDynamicsCompressor() {
+      return {
+        threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 1 },
+        attack: { value: 0 }, release: { value: 0 }, connect() {}
+      };
+    }
+    createBiquadFilter() {
+      filterCount++;
+      return {
+        type: 'lowpass',
+        frequency: { value: 1000, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        Q: { value: 1 },
+        connect() {}
+      };
+    }
+    createConvolver() {
+      convolverCount++;
+      return { buffer: null, connect() {} };
+    }
+    createBuffer(channels, len) {
+      return {
+        numberOfChannels: channels,
+        length: len,
+        getChannelData() { return new Float32Array(len); }
+      };
+    }
+    createBufferSource() {
+      noiseSrcCount++;
+      return { buffer: null, connect() {}, start() {}, stop() {} };
+    }
+    createOscillator() {
+      oscCount++;
+      return {
+        type: 'sine',
+        frequency: { value: 440, setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {}, start() {}, stop() {}
+      };
+    }
+  }
+
+  const synth = createAudioSys({
+    win: { AudioContext: RichMockAudioContext },
+    onPulseChassis: () => { pulseCalls++; },
+    onDuckBgm: () => { duckCalls++; },
+    rng: () => 0.5
+  });
+
+  synth.init();
+  assert.ok(synth.seBus && synth.seHP && synth.seLP, 'Quantum Crystal SE bus with HPF/LPF must initialize');
+  assert.equal(synth.seHP.frequency.value, 95);
+  assert.equal(synth.seLP.frequency.value, 11000);
+  assert.equal(convolverCount, 1, 'Short stereo room reverb convolver must initialize');
+  assert.ok(synth.verbNode?.buffer?.numberOfChannels === 2, 'Room impulse response must be stereo');
+
+  // Exercise all 8 SE families across timestamps
+  synth.excite(1, true);
+  synth.ctx.currentTime += 0.1;
+  synth.pop(5, false, true);
+  synth.ctx.currentTime += 0.1;
+  synth.reflect(true);
+  synth.ctx.currentTime += 0.1;
+  synth.shatter();
+  synth.ctx.currentTime += 0.1;
+  synth.armorBlock(true);
+  synth.ctx.currentTime += 0.1;
+  synth.mechClick('equip');
+  synth.ctx.currentTime += 0.1;
+  synth.mechClick('buy');
+  synth.ctx.currentTime += 0.1;
+  synth.mechClick('lock');
+  synth.ctx.currentTime += 0.1;
+  synth.arc();
+  synth.ctx.currentTime += 0.2;
+  synth.fanfare('wave', 3);
+  synth.ctx.currentTime += 0.3;
+  synth.chime(true);
+  synth.ctx.currentTime += 0.3;
+  synth.chime(false);
+
+  assert.ok(oscCount >= 18, `Expected FM/harmonic oscillators across all SE families, got ${oscCount}`);
+  assert.ok(noiseSrcCount >= 8, `Expected tactile noise transients, got ${noiseSrcCount}`);
+  assert.ok(filterCount >= 10, `Expected filtered SE nodes, got ${filterCount}`);
+  assert.equal(pulseCalls, 1, 'Critical pop triggers chassis pulse');
+  assert.equal(duckCalls, 3, 'fanfare(wave), chime(true), and chime(false) trigger BGM ducking');
+
+  // Minimal AudioContext fallback (no createBiquadFilter / createConvolver) must not throw
+  class MinimalAudioContext {
+    constructor() { this.currentTime = 0; this.destination = {}; }
+    createGain() { return { gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+    createOscillator() { return { type: 'sine', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }; }
+  }
+  const minSynth = createAudioSys({ win: { AudioContext: MinimalAudioContext } });
+  minSynth.excite(2, true);
+  minSynth.pop(3);
+  minSynth.mechClick('equip');
+  minSynth.fanfare('clear');
+  minSynth.chime(false);
+  minSynth.arc();
+
+  console.log('PASS: PR #38 (Quantum Crystal SE bus HPF/LPF + stereo room reverb, key-neutral FM harmonics, tactile UI clicks, BGM ducking & minimal AudioContext fallback)');
+}

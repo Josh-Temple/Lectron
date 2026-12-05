@@ -787,8 +787,24 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     doc.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
+  function duckBriefly(depth = 0.72, dur = 0.38) {
+    if (!bgmGain || !running || audio.muted || volume <= 0 || !audio.ctx) return;
+    try {
+      const now = audio.ctx.currentTime || 0;
+      const base = effectiveGain();
+      if (base <= 0) return;
+      const clampedDepth = Math.max(0.25, Math.min(1, Number(depth) || 0.72));
+      const clampedDur = Math.max(0.08, Math.min(1.5, Number(dur) || 0.38));
+      bgmGain.gain.cancelScheduledValues?.(now);
+      bgmGain.gain.setValueAtTime?.(bgmGain.gain.value, now);
+      bgmGain.gain.linearRampToValueAtTime?.(base * clampedDepth, now + 0.02);
+      bgmGain.gain.exponentialRampToValueAtTime?.(Math.max(0.0005, base), now + clampedDur);
+    } catch (_) {}
+  }
+
   return {
     start,
+    duckBriefly,
     stop,
     setVolume,
     getVolume,
