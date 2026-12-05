@@ -2397,3 +2397,174 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: SNS / X Virality Step 1 (parseChallengeParams XSS-safe, buildSharePayload zero-emoji/URLs, #btnResultShareX & #btnResultShareCard Web Share + PNG fallback, Concept C 1200x675 shareCard zero-shadowBlur, Challenge URL boot auto-setup)');
 }
+
+// PR #37: Top Screen Onboarding, Post-Clear RUN SETUP, Daily Feature Flag, 2-Division Ranking & Offline Resilience
+{
+  const { ENABLE_DAILY_RUN } = await import('../src/config.js');
+  const { buildScoreSubmitPayload, startOfficialRun } = await import('../src/net/ranking.js');
+  const { buildSharePayload } = await import('../src/ui/share.js');
+  const { renderResultCardCanvas } = await import('../src/render/shareCard.js');
+
+  // 1) Feature flag ENABLE_DAILY_RUN = false hides #btnTitleDaily
+  assert.equal(ENABLE_DAILY_RUN, false);
+  const freshRun = launch({ navLang: 'ja-JP' });
+  assert.equal(freshRun.el('btnTitleDaily').hidden, true, 'Daily button must be hidden when ENABLE_DAILY_RUN = false');
+  assert.equal(freshRun.el('titleOverlay').classList.contains('open'), true);
+  assert.equal(freshRun.el('titleMainView').hidden, false);
+  assert.equal(freshRun.el('titleSetupView').hidden, true);
+
+  // 2) Onboarding transition: uncleared -> 1-tap direct launch (core=standard, asc=0)
+  freshRun.w.selectModeFromTitle('overdrive');
+  assert.equal(freshRun.el('titleOverlay').classList.contains('open'), false, 'Uncleared mode selection launches immediately');
+  assert.equal(freshRun.t.getMode(), 'overdrive');
+  assert.equal(freshRun.t.state.coreId, 'standard');
+  assert.equal(freshRun.t.state.ascension, 0);
+
+  // 3) Post-clear transition: cleared -> opens RUN SETUP (#titleSetupView) with selected mode
+  freshRun.t.game.meta.stats.overdriveVictories = 1;
+  freshRun.t.game.meta.maxAscension.overdrive = 2;
+  freshRun.t.game.meta.unlockedCores.push('mirror');
+  freshRun.w.openTitleScreen();
+  assert.equal(freshRun.el('titleMainView').hidden, false);
+  assert.equal(freshRun.el('titleSetupView').hidden, true);
+
+  // Test 420ms single-pulse confirm animation with trigger element & timer
+  let scheduledMs = null;
+  let scheduledCb = null;
+  const origSetTimeout = freshRun.w.setTimeout;
+  freshRun.w.setTimeout = (fn, ms) => { scheduledCb = fn; scheduledMs = ms; return 99; };
+  const tacCard = freshRun.el('btnTitleTac');
+  freshRun.w.selectModeFromTitle('tactical', tacCard);
+  assert.equal(scheduledMs, 420, 'Confirm pulse must schedule a 420ms transition');
+  assert.equal(tacCard.classList.contains('is-confirm-pulse'), true, 'Trigger button receives .is-confirm-pulse');
+  assert.equal(freshRun.el('titleSetupView').hidden, true, 'Should not transition until 420ms pulse finishes');
+  scheduledCb();
+  assert.equal(tacCard.classList.contains('is-confirm-pulse'), false, '.is-confirm-pulse cleared after 420ms');
+  assert.equal(freshRun.el('titleSetupView').hidden, false, 'Cleared player routes to RUN SETUP');
+  assert.equal(freshRun.el('btnSetupModeTac').classList.contains('is-active'), true, 'TACTICAL segment active');
+  freshRun.w.setTimeout = origSetTimeout;
+
+  // Switch segment to OVERDRIVE, pick mirror core, step ascension to 1, and launch with reducedMotion (immediate)
+  freshRun.w.selectSetupMode('overdrive');
+  assert.equal(freshRun.el('btnSetupModeOvd').classList.contains('is-active'), true);
+  freshRun.w.selectTitleCore('mirror');
+  freshRun.w.stepAscension(1);
+  assert.equal(freshRun.el('valTitleAsc').textContent, 'ASCENSION 1');
+  freshRun.t.preferences.reduceMotion = true;
+  let reducedTimerCalled = false;
+  freshRun.w.setTimeout = () => { reducedTimerCalled = true; return 100; };
+  freshRun.w.launchFromRunSetup(freshRun.el('btnSetupStart'));
+  assert.equal(reducedTimerCalled, false, 'reducedMotion skips 420ms timer and transitions immediately');
+  assert.equal(freshRun.el('titleOverlay').classList.contains('open'), false);
+  assert.equal(freshRun.t.getMode(), 'overdrive');
+  assert.equal(freshRun.t.state.coreId, 'mirror');
+  assert.equal(freshRun.t.state.ascension, 1);
+  freshRun.w.setTimeout = origSetTimeout;
+
+  // 4) Offline resilience: 500 & network error fall back to LOCAL RECORDS without unhandled exception
+  const fail500Fetch = async () => ({ ok: false, status: 500, json: async () => ({ error: 'server' }) });
+  const disconnectFetch = async () => { throw new Error('Network disconnected'); };
+  const startOfflineRes = await startOfficialRun('overdrive', { fetch: disconnectFetch });
+  assert.equal(startOfflineRes.runToken, null);
+  assert.equal(startOfflineRes.offline, true);
+
+  freshRun.t.state.runScore = 88000;
+  freshRun.t.state.stage = 7;
+  freshRun.t.state.maxChainRun = 21;
+  freshRun.t.onGameOver();
+  assert.equal(freshRun.el('resultRankSubmitBox').hidden, false, 'Official run shows score submit box');
+  assert.equal(freshRun.el('resultRankUnofficialNote').hidden, true);
+
+  // Input sanitization: reject >12 chars & forbidden characters
+  freshRun.el('inputRankNickname').value = 'ABCDEFGHIJKLM';
+  const badLen = await freshRun.w.submitOfficialScore({ fetch: fail500Fetch });
+  assert.equal(badLen.ok, false);
+  assert.equal(badLen.error, 'too_long');
+
+  freshRun.el('inputRankNickname').value = '<b>xss</b>';
+  const badChars = await freshRun.w.submitOfficialScore({ fetch: fail500Fetch });
+  assert.equal(badChars.ok, false);
+  assert.equal(badChars.error, 'invalid_chars');
+
+  // Offline submit falls back cleanly to local ranking
+  freshRun.el('inputRankNickname').value = 'Josh_01';
+  const offlineSubmit = await freshRun.w.submitOfficialScore({ fetch: disconnectFetch });
+  assert.equal(offlineSubmit.ok, true);
+  assert.equal(offlineSubmit.source, 'local');
+  assert.equal(offlineSubmit.offline, true);
+  assert.equal(offlineSubmit.rank, 1);
+  assert.equal(freshRun.el('resultRankBadge').hidden, false);
+  assert.equal(freshRun.el('resultRankBadge').textContent, 'RANK #1');
+
+  // Fetch ranking under 500 error -> falls back to LOCAL RECORDS and renders #rankingOverlay safely
+  freshRun.w.fetch = fail500Fetch;
+  const rankRes = await freshRun.t.openRanking('overdrive');
+  assert.equal(rankRes.source, 'local');
+  assert.equal(rankRes.offline, true);
+  assert.equal(freshRun.el('rankingOverlay').classList.contains('open'), true);
+  assert.equal(freshRun.el('rankingSourceBadge').textContent, 'LOCAL RECORDS');
+  assert.ok(freshRun.el('rankingList').children.length >= 1, 'Local ranking entries rendered');
+  assert.ok(freshRun.el('rankingList').children[0].classList.contains('is-self-record'), 'Self record highlighted with cyan border');
+
+  // 5) Official run guard: custom run cannot generate submit payload or submit score
+  const customRun = launch({ navLang: 'en-US' });
+  customRun.t.state.isCustomRun = true;
+  customRun.t.state.runScore = 999999;
+  assert.equal(buildScoreSubmitPayload(customRun.t.game, { nickname: 'ValidName', clientUuid: 'u1' }), null);
+  customRun.t.onGameOver();
+  assert.equal(customRun.el('resultRankSubmitBox').hidden, true, 'Custom run hides submit box');
+  assert.equal(customRun.el('resultRankUnofficialNote').hidden, false, 'Custom run shows unofficial note');
+  const blockedRes = await customRun.w.submitOfficialScore({ nickname: 'ValidName' });
+  assert.equal(blockedRes.ok, false);
+  assert.equal(blockedRes.error, 'unofficial');
+
+  // 6) Online submit + X share text & Concept C 1200x675 PNG card rank badge reflection
+  const onlineRun = launch({ navLang: 'en-US' });
+  onlineRun.w.startModeFromTitle('overdrive');
+  onlineRun.t.state.runScore = 123456;
+  onlineRun.t.state.stage = 10;
+  onlineRun.t.state.maxChainRun = 33;
+  onlineRun.t.onGameOver();
+  const mockOnlineFetch = async (url) => {
+    if (String(url).includes('/api/run/submit')) {
+      return { ok: true, status: 200, json: async () => ({ rank: 12, isNewBest: true }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  onlineRun.el('inputRankNickname').value = 'QuantumAce';
+  const onlineSub = await onlineRun.w.submitOfficialScore({ fetch: mockOnlineFetch });
+  assert.equal(onlineSub.ok, true);
+  assert.equal(onlineSub.source, 'online');
+  assert.equal(onlineSub.rank, 12);
+  assert.equal(onlineRun.el('resultRankBadge').textContent, 'RANK #12');
+  const shareWithRank = buildSharePayload(onlineRun.t.game, { lang: 'en' });
+  assert.equal(shareWithRank.rank, 12);
+  assert.ok(shareWithRank.text.includes('[RANK #12]'), 'X share text includes confirmed rank');
+  const cardTexts = [];
+  let cardShadowUsed = false;
+  const mockCardCanvas = {
+    width: 0,
+    height: 0,
+    getContext() {
+      const ctx = {
+        save() {}, restore() {}, fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+        arc() {}, closePath() {}, stroke() {}, fill() {}, translate() {}, rotate() {}, scale() {},
+        setLineDash() {}, measureText(s) { return { width: String(s).length * 9 }; },
+        createRadialGradient() { return { addColorStop() {} }; },
+        fillText(txt) { cardTexts.push(String(txt)); }
+      };
+      return new Proxy(ctx, {
+        set(target, prop, val) {
+          if (prop === 'shadowBlur') cardShadowUsed = true;
+          target[prop] = val;
+          return true;
+        }
+      });
+    }
+  };
+  renderResultCardCanvas(onlineRun.t.game, { canvas: mockCardCanvas, lang: 'en' });
+  assert.equal(cardShadowUsed, false, 'Share card with rank badge must never use shadowBlur');
+  assert.ok(cardTexts.includes('RANK #12'), 'Share card PNG draws RANK #12 badge');
+
+  console.log('PASS: PR #37 (Top Screen 1-tap onboarding & post-clear RUN SETUP, 420ms pulse & reducedMotion, ENABLE_DAILY_RUN=false, 2-division #rankingOverlay & offline fallback, nickname sanitization, official run guard, X share & PNG card rank badge)');
+}

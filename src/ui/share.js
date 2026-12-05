@@ -133,7 +133,10 @@ export function buildSharePayload(game, opts = {}) {
 
   const modeTag = mode === 'overdrive' ? 'OVERDRIVE' : 'TACTICAL';
   const headerCore = isDaily ? `LECTRON // DAILY ${dailyDate}` : `LECTRON // ${modeTag}`;
+  const rawRank = opts.rank ?? state.submittedRank;
+  const confirmedRank = Number.isInteger(Number(rawRank)) && Number(rawRank) >= 1 ? Number(rawRank) : null;
   const extraTags = [];
+  if (confirmedRank) extraTags.push(`[RANK #${confirmedRank}]`);
   if (state.ascension > 0) extraTags.push(`[ASC ${state.ascension}]`);
   if (seed) extraTags.push(`[SEED:${seed}]`);
   if (state.isCustomRun) extraTags.push('[CUSTOM]');
@@ -198,6 +201,7 @@ export function buildSharePayload(game, opts = {}) {
     coreName,
     eqCount,
     maxSlotsCount,
+    rank: confirmedRank,
     hashtags
   };
 }
