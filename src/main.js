@@ -201,6 +201,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
       else hud.syncTacticalScreen();
     }
     if (doc.getElementById('loadoutSheet').classList.contains('open')) loadout.renderLoadout();
+    if (doc.getElementById('helpOverlay')?.classList.contains('open')) modals.renderHelpActiveCore();
     if (doc.getElementById('shopOverlay').classList.contains('open')) {
       shop.updateShopHeading();
       shop.renderShop();
@@ -765,6 +766,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   }
   hud.syncOnboardingBanner();
   loadout.syncDesktopDock();
+  modals.renderHelpActiveCore();
 
   win.addEventListener('resize', resizeCanvas);
   win.addEventListener('load', resizeCanvas);

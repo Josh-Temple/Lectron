@@ -1,6 +1,7 @@
 import { OVERDRIVE_BREAKTHROUGHS } from '../data/anomalies.js';
 import { isCoreAllowedInBuild } from '../data/achievements.js';
 import { renderIcon } from './icons.js';
+import { buildActiveCoreCardHtml } from './loadout.js';
 import { BOSS_MODS, TACTICAL_ANOMALIES, TACTICAL_BOSSES } from '../data/anomalies.js';
 import { OVERDRIVE_RELICS, TACTICAL_RELICS, relicIcon, roleBadgeHtml } from '../data/relics.js';
 import { CORE_MAP, QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
@@ -220,8 +221,18 @@ export function createModals({
     saveOrWarn();
   }
 
+  function renderHelpActiveCore() {
+    const card = doc.getElementById('helpActiveCore');
+    if (!card) return;
+    const inTitle = doc.getElementById('titleOverlay')?.classList.contains('open');
+    const cid = normalizeCoreId(game.state.coreId);
+    card.innerHTML = buildActiveCoreCardHtml(cid, t);
+    card.hidden = Boolean(inTitle && !game.hasActiveRun);
+  }
+
   function openHelp() {
     closeLoadoutSheet();
+    renderHelpActiveCore();
     audio.mechClick('equip');
     doc.getElementById('helpOverlay').classList.add('open');
     doc.getElementById('btnHelpClose').focus();
@@ -1278,6 +1289,7 @@ export function createModals({
     resetPreferences,
     setLanguage,
     toggleMute,
+    renderHelpActiveCore,
     openHelp,
     closeModal,
     openTuning,

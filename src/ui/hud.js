@@ -1,4 +1,5 @@
 import { OVERDRIVE_STAGE_TRAIT_MAP } from '../data/anomalies.js';
+import { normalizeCoreId } from '../data/cores.js';
 import { renderIcon } from './icons.js';
 import { getAreaTheme } from '../data/config.js';
 import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
@@ -145,8 +146,15 @@ export function createHud({
 
   function renderDesktopCockpit() {
     const { state } = game;
+    const cid = normalizeCoreId(state.coreId);
     const coreEl = doc.getElementById('cockpitCoreVal');
-    if (coreEl) coreEl.textContent = t(`core.${state.coreId || 'standard'}.name`);
+    if (coreEl) coreEl.textContent = t(`core.${cid}.name`);
+    const coreDescEl = doc.getElementById('cockpitCoreDesc');
+    if (coreDescEl) {
+      const desc = t(`core.${cid}.desc`);
+      coreDescEl.textContent = desc;
+      coreDescEl.setAttribute('title', desc);
+    }
     const rngEl = doc.getElementById('cockpitRangeVal');
     if (rngEl) {
       const cells = beamRangeCells(game, { forPreview: true });

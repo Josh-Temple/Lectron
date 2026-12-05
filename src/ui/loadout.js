@@ -1,4 +1,20 @@
+import { CORE_MAP, normalizeCoreId } from '../data/cores.js';
 import { relicIcon, roleBadgeHtml } from '../data/relics.js';
+import { renderIcon } from './icons.js';
+
+export function buildActiveCoreCardHtml(coreId, t) {
+  const cid = normalizeCoreId(coreId);
+  const coreCfg = CORE_MAP[cid];
+  return (
+    `<span class="core-summary-icon">${renderIcon(coreCfg.icon, { size: 22 })}</span>` +
+    `<span class="core-summary-bar" aria-hidden="true"></span>` +
+    `<span class="core-summary-text">` +
+      `<span class="active-core-kicker">${t('core.activeLabel')}</span>` +
+      `<strong class="core-summary-name">${t(`core.${cid}.name`)}</strong>` +
+      `<span class="core-summary-desc">${t(`core.${cid}.desc`)}</span>` +
+    `</span>`
+  );
+}
 import {
   curInv,
   maxSlots,
@@ -41,6 +57,10 @@ export function createLoadout({
       ? t('loadout.noteUnlocked')
       : t('loadout.noteLocked');
     renderMutationStatus();
+    const coreCard = doc.getElementById('loadoutActiveCore');
+    if (coreCard) {
+      coreCard.innerHTML = buildActiveCoreCardHtml(state.coreId, t);
+    }
 
     const eqBox = doc.getElementById('equippedList');
     const bnBox = doc.getElementById('benchList');

@@ -1713,7 +1713,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(ob.el('onboardingBanner').hidden, true, 'Onboarding banner must stay hidden while title overlay is open');
   ob.w.startModeFromTitle('overdrive');
   assert.equal(ob.el('onboardingBanner').hidden, false, 'Onboarding banner must show on Stage 1-1 of a brand-new OVERDRIVE run');
-  assert.ok(ob.el('onboardText').textContent.includes('Tap a glowing electron cloud'), 'Onboarding banner must display step 1 hint');
+  assert.ok(ob.el('onboardText').textContent.includes('Tap a glowing Energy Orb'), 'Onboarding banner must display step 1 hint');
   const targetCell = pick(ob.t.getGrid());
   ob.t.activateCell(targetCell.r, targetCell.c);
   assert.equal(ob.el('onboardingBanner').hidden, true, 'Onboarding banner must dismiss cleanly after first tap');
@@ -2694,4 +2694,36 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   minSynth.arc();
 
   console.log('PASS: PR #38 (Quantum Crystal SE bus HPF/LPF + stereo room reverb, key-neutral FM harmonics, tactile UI clicks, BGM ducking & minimal AudioContext fallback)');
+}
+
+// PR #39: In-Run Active Core Card (#loadoutActiveCore, #helpActiveCore, #cockpitCoreDesc) & Live i18n Sync
+{
+  const coreRun = launch({ navLang: 'ja-JP', innerWidth: 1280, innerHeight: 720 });
+  coreRun.t.game.meta.stats.overdriveVictories = 1;
+  coreRun.t.game.meta.unlockedCores.push('cryo');
+  coreRun.t.game.selectedCoreId = 'cryo';
+  coreRun.w.startModeFromTitle('overdrive');
+
+  // Open Loadout Sheet & Help Modal and verify Active Core card displays Cryo Core name, desc & SVG icon
+  coreRun.w.toggleLoadoutSheet();
+  coreRun.w.openHelp();
+  const jaName = coreRun.t.i18n.t('core.cryo.name');
+  const jaDesc = coreRun.t.i18n.t('core.cryo.desc');
+  assert.ok(coreRun.el('loadoutActiveCore').innerHTML.includes(jaName), '#loadoutActiveCore shows active core name');
+  assert.ok(coreRun.el('loadoutActiveCore').innerHTML.includes(jaDesc), '#loadoutActiveCore shows active core desc');
+  assert.ok(coreRun.el('loadoutActiveCore').innerHTML.includes('<svg'), '#loadoutActiveCore renders SVG icon');
+  assert.equal(coreRun.el('helpActiveCore').hidden, false, '#helpActiveCore visible during active run');
+  assert.ok(coreRun.el('helpActiveCore').innerHTML.includes(jaName), '#helpActiveCore shows active core name');
+  assert.ok(coreRun.el('helpActiveCore').innerHTML.includes(jaDesc), '#helpActiveCore shows active core desc');
+  assert.equal(coreRun.el('cockpitCoreDesc').textContent, jaDesc, '#cockpitCoreDesc shows active core desc');
+
+  // Switch language to English live while Loadout & Help are open -> verify all 3 update immediately
+  coreRun.w.setLanguage('en');
+  const enName = coreRun.t.i18n.t('core.cryo.name');
+  const enDesc = coreRun.t.i18n.t('core.cryo.desc');
+  assert.ok(coreRun.el('loadoutActiveCore').innerHTML.includes(enName) && coreRun.el('loadoutActiveCore').innerHTML.includes(enDesc), '#loadoutActiveCore updates on language switch');
+  assert.ok(coreRun.el('helpActiveCore').innerHTML.includes(enName) && coreRun.el('helpActiveCore').innerHTML.includes(enDesc), '#helpActiveCore updates on language switch');
+  assert.equal(coreRun.el('cockpitCoreDesc').textContent, enDesc, '#cockpitCoreDesc updates on language switch');
+
+  console.log('PASS: PR #39 (In-Run Active Core Card in #loadoutSheet, #helpOverlay & #desktopCockpitPanel + live ja<->en sync)');
 }
