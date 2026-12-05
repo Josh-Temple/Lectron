@@ -338,6 +338,10 @@ export function createHud({
       runBadge.hidden = false;
       runBadge.className = 'tag-chip custom-badge';
       runBadge.textContent = t('hud.customBadge');
+    } else if (state.isSeededRun) {
+      runBadge.hidden = false;
+      runBadge.className = 'tag-chip seeded-badge';
+      runBadge.textContent = t('hud.seededBadge');
     } else {
       runBadge.hidden = true;
       runBadge.textContent = '';

@@ -92,6 +92,9 @@ export function startStage(game, newRun = false, opts = {}) {
     state.victoryAchieved = false;
     state.isDailyRun = Boolean(opts?.dailyDate);
     state.dailyDate = typeof opts?.dailyDate === 'string' ? opts.dailyDate : null;
+    const rawSeed = typeof opts?.seed === 'string' ? opts.seed.trim() : '';
+    state.isSeededRun = Boolean(rawSeed) && !state.isDailyRun;
+    state.customSeed = state.isSeededRun ? rawSeed : '';
     const tacBaseTaps = (cid === 'glass' ? 6 : cid === 'ionizer' ? 9 : 10) - asc.tapPenalty;
     state.taps = game.mode === 'tactical' ? Math.max(4, tacBaseTaps) : 5;
     state.maxTaps = cid === 'glass' ? 10 : 15;

@@ -65,6 +65,7 @@ import { createShop } from './ui/shop.js';
 import { createModals } from './ui/modals.js';
 import { createInput } from './ui/input.js';
 import { createGamepad } from './ui/gamepad.js';
+import { parseChallengeParams, sanitizeSeed } from './ui/share.js';
 
 export function bootApp(win = globalThis.window, opts = {}) {
   const doc = win.document;
@@ -414,7 +415,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
     if (game.hasActiveRun && !game.state.runOver) {
       if (typeof win.confirm === 'function' && !win.confirm(t('title.confirmOverwrite'))) return;
     }
-    const cfg = getDailyConfig(dateKey);
+    const effectiveDate = dateKey || game.challengeDailyDate || undefined;
+    const cfg = getDailyConfig(effectiveDate);
+    game.challengeDailyDate = null;
+    doc.getElementById('btnTitleDaily')?.classList.remove('is-challenge-target');
     bgm.start();
     clearRunSave(game);
     game.rng = createSeededRng(cfg.seed);
@@ -462,11 +466,23 @@ export function bootApp(win = globalThis.window, opts = {}) {
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
     game.hasActiveRun = true;
-    game.rng = game.baseRng;
+    const rawSeed = doc.getElementById('inputSeedRun')?.value || '';
+    const cleanSeed = sanitizeSeed(rawSeed);
+    game.challengeDailyDate = null;
+    if (cleanSeed) {
+      game.rng = createSeededRng(`lectron-seed:${m}:${cleanSeed}`);
+    } else {
+      game.rng = game.baseRng;
+    }
     const asc = game.selectedAscension?.[m] || 0;
     const coreSelectionOpen = hasCoreSelectionUnlocked(game);
     if (!coreSelectionOpen) game.selectedCoreId = 'standard';
-    startStage(game, true, { custom: false, coreId: coreSelectionOpen ? game.selectedCoreId : 'standard', ascension: asc });
+    startStage(game, true, {
+      custom: false,
+      coreId: coreSelectionOpen ? game.selectedCoreId : 'standard',
+      ascension: asc,
+      seed: cleanSeed || undefined
+    });
     resizeCanvas();
   }
 
@@ -566,6 +582,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     importTuneJson: modals.importTuneJson,
     resetPreferences: modals.resetPreferences,
     copyRunShare: modals.copyRunShare,
+    shareRunToX: modals.shareRunToX,
+    shareResultCard: modals.shareResultCard,
     exportBuildCard: modals.exportBuildCard,
     setGameSpeed: modals.setGameSpeed,
     chooseBreakthrough: modals.chooseBreakthrough,
@@ -661,6 +679,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
   if (!restored) startStage(game, true, { custom: false });
   modals.renderTitleScreen();
   doc.getElementById('titleOverlay')?.classList.add('open');
+  const bootChallenge = parseChallengeParams(win.location?.search || '');
+  if (bootChallenge.hasChallenge) {
+    modals.applyChallengeFromUrl(bootChallenge);
+  }
   hud.syncOnboardingBanner();
   loadout.syncDesktopDock();
 
@@ -733,6 +755,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     continueFromTitle,
     startModeFromTitle,
     returnToTitleFromResult,
+    shareRunToX: modals.shareRunToX,
+    shareResultCard: modals.shareResultCard,
     isWideCockpit,
     resizeCanvas
   };

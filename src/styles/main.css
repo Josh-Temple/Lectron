@@ -3393,6 +3393,90 @@ body[data-platform="desktop"] .title-sub-actions {
   background: rgba(0, 229, 255, 0.1);
 }
 
+/* --- 5b. Concept C Result Share Controls & Challenge URL Highlights --- */
+.res-share-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+.btn-share-x,
+.btn-share-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, box-shadow 0.14s, transform 0.1s;
+}
+.btn-share-x {
+  background: linear-gradient(180deg, #161d2b 0%, #090d16 100%);
+  color: #f8fbff;
+  border: 1px solid rgba(226, 241, 255, 0.72);
+  border-left: 3px solid #ffffff;
+}
+.btn-share-x:hover:not(:disabled),
+.btn-share-x:focus-visible {
+  background: linear-gradient(180deg, #222d42 0%, #0e1624 100%);
+  border-color: #ffffff;
+  box-shadow: 0 0 16px rgba(226, 241, 255, 0.24);
+  transform: translateY(-1px);
+}
+.btn-share-card {
+  background: linear-gradient(180deg, rgba(0, 229, 255, 0.14) 0%, rgba(6, 16, 28, 0.94) 100%);
+  color: #dffbff;
+  border: 1px solid rgba(0, 229, 255, 0.65);
+  border-left: 3px solid var(--cyan);
+}
+.btn-share-card:hover:not(:disabled),
+.btn-share-card:focus-visible {
+  background: linear-gradient(180deg, rgba(0, 229, 255, 0.24) 0%, rgba(6, 20, 34, 0.96) 100%);
+  border-color: var(--cyan);
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.28);
+  transform: translateY(-1px);
+}
+.btn-share-x:active:not(:disabled),
+.btn-share-card:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.tag-chip.seeded-badge {
+  border-color: rgba(0, 229, 255, 0.62);
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.12);
+}
+.title-challenge-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #dffbff;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.58);
+  border-left: 3px solid var(--cyan);
+  text-align: center;
+}
+.title-mode-card.is-challenge-target {
+  box-shadow: 0 0 0 1px var(--cyan), 0 0 22px rgba(0, 229, 255, 0.30);
+}
+.title-mode-card.ovd.is-challenge-target {
+  box-shadow: 0 0 0 1px var(--pink), 0 0 22px rgba(255, 46, 126, 0.34);
+}
+.title-daily-btn.is-challenge-target {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 1px var(--emerald), 0 0 20px rgba(0, 229, 139, 0.30);
+  background: linear-gradient(180deg, rgba(0, 229, 139, 0.18) 0%, rgba(5, 16, 20, 0.96) 100%);
+}
+
 /* --- 6. Desktop 720p Zero-Scroll Fit & Mobile 360x740 Portrait Rhythm --- */
 @media (min-width: 560px) and (max-height: 760px) {
   .title-overlay {
