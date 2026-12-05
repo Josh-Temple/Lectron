@@ -394,6 +394,21 @@ assert.ok(html.includes('id="rankingOverlay"'), 'Missing #rankingOverlay in inde
 assert.ok(html.includes('id="btnTitleRanking"'), 'Missing #btnTitleRanking in index.html');
 assert.ok(html.includes('id="btnSetupStart"'), 'Missing #btnSetupStart in index.html');
 
+// 9h. PR #39 PWA Icon Suite, Terminology Fixes & In-Run Active Core UI
+assert.ok(fs.existsSync(path.join(root, 'public', 'icon.svg')), 'Missing public/icon.svg');
+assert.ok(fs.existsSync(path.join(root, 'public', 'icon-192.png')), 'Missing public/icon-192.png');
+assert.ok(fs.existsSync(path.join(root, 'public', 'icon-512.png')), 'Missing public/icon-512.png');
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public', 'manifest.webmanifest'), 'utf8'));
+assert.equal(manifest.theme_color, '#050c18');
+assert.ok(manifest.icons.some(i => i.src === './icon-192.png' && i.purpose === 'maskable'), 'Manifest missing maskable 192 PNG');
+assert.ok(manifest.icons.some(i => i.src === './icon-512.png' && i.purpose === 'any'), 'Manifest missing any 512 PNG');
+assert.ok(html.includes('id="loadoutActiveCore"'), 'Missing #loadoutActiveCore in index.html');
+assert.ok(html.includes('id="helpActiveCore"'), 'Missing #helpActiveCore in index.html');
+assert.ok(html.includes('id="cockpitCoreDesc"'), 'Missing #cockpitCoreDesc in index.html');
+assert.ok(DICTS.ja['demo.endDesc'].includes('92') && !DICTS.ja['demo.endDesc'].includes('60'), 'demo.endDesc must reflect 92 relics');
+assert.ok(DICTS.en['demo.endDesc'].includes('92') && !DICTS.en['demo.endDesc'].includes('Daily'), 'demo.endDesc en must reflect 92 relics without Daily');
+assert.ok(DICTS.ja['tut.s2.desc'].includes('/ \\'), 'tut.s2.desc must include escaped backslash deflector symbol');
+
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 assert.ok(buildOut.includes('built in'), 'Vite build did not complete');

@@ -3,18 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Lectron is a quantum electron-cloud chain-reaction roguelike puzzle game with Tactical and Overdrive modes, 92 relics, 8 Quantum Cores, and zero runtime dependencies.">
-<meta name="theme-color" content="#07090e">
-<meta property="og:title" content="Lectron — Quantum Electron-Cloud Chain Roguelike">
-<meta property="og:description" content="Excite glowing electron clouds to critical mass and unleash cascading ionization chains across Tactical and Overdrive modes.">
+<meta name="description" content="Lectron is a chain-reaction puzzle roguelike with Tactical and Overdrive modes, 92 relics, 8 Quantum Cores, and zero runtime dependencies.">
+<meta name="theme-color" content="#050c18">
+<meta property="og:title" content="Lectron — Quantum Chain Puzzle Roguelike">
+<meta property="og:description" content="Charge glowing orbs to full charge and unleash cascading chain bursts across Tactical and Overdrive modes.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://josh-temple.github.io/Lectron/">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Lectron — Quantum Electron-Cloud Chain Roguelike">
-<meta name="twitter:description" content="Excite glowing electron clouds to critical mass and unleash cascading ionization chains across Tactical and Overdrive modes.">
+<meta name="twitter:title" content="Lectron — Quantum Chain Puzzle Roguelike">
+<meta name="twitter:description" content="Charge glowing orbs to full charge and unleash cascading chain bursts across Tactical and Overdrive modes.">
 <title>Lectron</title>
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%2307090e%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2722%27 fill=%27none%27 stroke=%27%2300e5ff%27 stroke-width=%273%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2710%27 fill=%27%23ff2e7e%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%274%27 fill=%27white%27/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23050c18%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2724%27 fill=%27%2300e5ff%27 opacity=%270.14%27/%3E%3Cellipse cx=%2732%27 cy=%2732%27 rx=%279.5%27 ry=%2722%27 fill=%27none%27 stroke=%27%2300e5ff%27 stroke-width=%272.4%27/%3E%3Cellipse cx=%2732%27 cy=%2732%27 rx=%279.5%27 ry=%2722%27 fill=%27none%27 stroke=%27%2300e5ff%27 stroke-width=%272.4%27 transform=%27rotate(60 32 32)%27/%3E%3Cellipse cx=%2732%27 cy=%2732%27 rx=%279.5%27 ry=%2722%27 fill=%27none%27 stroke=%27%2300e5ff%27 stroke-width=%272.4%27 transform=%27rotate(-60 32 32)%27/%3E%3Ccircle cx=%2732%27 cy=%2710%27 r=%272.8%27 fill=%27%2370f8ff%27/%3E%3Ccircle cx=%2712.9%27 cy=%2743%27 r=%272.8%27 fill=%27%2370f8ff%27/%3E%3Ccircle cx=%2751.1%27 cy=%2743%27 r=%272.8%27 fill=%27%2370f8ff%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%277.5%27 fill=%27%2300e5ff%27 opacity=%270.28%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%275%27 fill=%27%2322f2ff%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%272.4%27 fill=%27%23e8feff%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/styles/main.css">
 </head>
 <body data-mode="tactical">
@@ -154,7 +155,7 @@
       <div class="cockpit-card">
         <div class="cockpit-card-head" data-i18n="cockpit.summaryTitle">RUN TELEMETRY · ラン状況</div>
         <div class="cockpit-stat-grid">
-          <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.coreLabel">コア</span><strong class="cockpit-stat-val" id="cockpitCoreVal">-</strong></div>
+          <div class="cockpit-stat cockpit-stat-core"><span class="cockpit-stat-lbl" data-i18n="cockpit.coreLabel">コア</span><strong class="cockpit-stat-val" id="cockpitCoreVal">-</strong><span class="cockpit-core-desc" id="cockpitCoreDesc"></span></div>
           <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.rangeLabel">基本射程</span><strong class="cockpit-stat-val" id="cockpitRangeVal">RNG 4</strong></div>
           <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.scoreLabel">累計スコア</span><strong class="cockpit-stat-val" id="cockpitScoreVal">0</strong></div>
           <div class="cockpit-stat"><span class="cockpit-stat-lbl" data-i18n="cockpit.chainLabel">最大連鎖</span><strong class="cockpit-stat-val" id="cockpitChainVal">0</strong></div>
@@ -178,6 +179,7 @@
     <button class="btn-ghost" id="btnCloseLoadout" onclick="closeLoadoutSheet()" data-i18n="loadout.close">閉じる</button>
   </div>
   <div class="sheet-body">
+    <div class="active-core-card" id="loadoutActiveCore" role="region" data-i18n-aria="core.activeAria" aria-label="使用中コア"></div>
     <div class="mut-bar" id="loadoutMutBar" hidden></div>
     <div class="sec-lbl" data-i18n="loadout.secEquipped">装備中（クリックで控えへ）</div>
     <div class="card-grid" id="equippedList"></div>
@@ -570,6 +572,7 @@
       <div class="modal-title" id="helpTitle" data-i18n="help.title">? QUICK GUIDE · 遊び方</div>
       <div style="display:flex;gap:6px;"><button type="button" class="btn-ghost" id="btnHelpTutorial" onclick="closeModal('helpOverlay'); openTutorial();" data-i18n="settings.tutorialBtn">3ステップガイドを見る</button><button class="btn-ghost" id="btnHelpClose" onclick="closeModal('helpOverlay')" data-i18n="help.close">閉じる</button></div>
     </div>
+    <div class="active-core-card is-help-core" id="helpActiveCore" role="region" data-i18n-aria="core.activeAria" aria-label="使用中コア"></div>
     <div class="help-block">
       <div class="help-h"><span data-i18n="help.h1">1. 電子雲の色と励起段階</span><span style="color:var(--pink);font-size:10px;" data-i18n="help.h1Sub">臨界＋1発＝電離！</span></div>
       <div class="help-p" data-i18n-html="help.p1">タップや被弾で準位が上がり、<strong>臨界（ピンク白熱＋破線リング）</strong>に当てると電離して周囲4方向へ電子ビームを放出します。</div>
@@ -664,7 +667,7 @@
 <div class="overlay" id="demoEndOverlay" role="dialog" aria-labelledby="demoEndTitle">
   <div class="modal" style="text-align:center;">
     <div class="modal-title" id="demoEndTitle" style="color:var(--cyan);" data-i18n="demo.endTitle">DEMO COMPLETE</div>
-    <p id="demoEndDesc" style="font-size:12.5px;color:var(--ink2);line-height:1.5;margin:6px 0 12px;" data-i18n="demo.endDesc">体験版の到達上限に達しました。製品版では全60種レリック・8コア・アセンションLv.10・デイリーランが解放されます。</p>
+    <p id="demoEndDesc" style="font-size:12.5px;color:var(--ink2);line-height:1.5;margin:6px 0 12px;" data-i18n="demo.endDesc">体験版の到達上限に達しました。製品版では全92種レリック（OVERDRIVE 72種＋TACTICAL 20種）・8コア・アセンションLv.10が解放されます。</p>
     <div style="display:flex;flex-direction:column;gap:8px;">
       <button class="btn-primary" id="btnDemoWishlist" onclick="openDemoWishlist()" data-i18n="demo.wishlistBtn">Steamでウィッシュリストに追加</button>
       <button class="btn-ghost" onclick="closeModal('demoEndOverlay');openTitleScreen();" data-i18n="result.titleBtn">タイトルへ戻る</button>

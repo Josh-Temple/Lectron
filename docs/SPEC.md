@@ -498,6 +498,18 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   7. **`mechClick(kind)`**：UI操作（`equip`）は `4600Hz` 極短バンドパスノイズ（7ms）＋極短クリスタルティック（14ms）の精密タクタイルクリックへ刷新。`lock` は2段ラッチ＋サブ着地、`buy` はマイクロクリック＋完全5度2音チャイム。
   8. **`arc()`**：未フィルタ鋸波をバンドパスフィルタ（2200Hz）＋5200Hzスパークノイズへ整え、耳障りな角を抑えたプラズマスナップとする。
 
+## 5.16 メニューUI全面統一・用語平易化＆誤記修正・プレイ中アクティブコア表示・PWAロゴ刷新（PR #39）
+
+- **全二次メニュー／モーダル・装備ハーフシートのUI言語統一（`src/styles/main.css`）**：
+  - ゲーム盤面レイアウトは維持しつつ、`#helpOverlay`・`#tuneOverlay`・`#customOverlay`・`#codexOverlay`・`#rankingOverlay`・`#shopOverlay`・`#resultOverlay`・`#victoryOverlay`・`#breakthroughOverlay`・`#tutorialOverlay`・`#demoEndOverlay`・`#loadoutSheet` の全二次UIを、PR #37 の新トップ画面＆RUN SETUP と同一のデザイン言語（`#071020`〜`#050c18` 角丸モーダル、`rgba(15,26,44,0.86)` 内部パネル、擬似3D押し込み付きシアン `#00e5ff` 主CTA、セグメントコントロール型タブ、`reducedMotion` 完全連動）へ統一する。
+- **用語の平易化 ＆ 事実誤記の修正（`src/i18n/{ja,en,zh-CN}.js`, `index.html`）**：
+  - タイトル・世界観（`LECTRON` / `QUANTUM CHAIN PUZZLE`）は維持しつつ、HUD・オンボーディング・遊び方・設定・ショップ・強化・コア説明の難解な物理専門語を直感的な表現へ平易化する（日本語：`電子雲/原子`→`エネルギー球`、`励起`→`チャージ`、`臨界`→`フルチャージ`、`電離`→`破裂/バースト`、`残耐久`→`残り回数`、英語：`Orb` / `Charge` / `Full Charge` / `Burst` / `Hits Left`、簡体字中国語も同期）。
+  - 全体点検で検出した事実誤記・古い記述を修正：`demo.endDesc` の旧レリック数「60種」および非表示中のデイリーラン言及を「全92種レリック（OVERDRIVE 72種＋TACTICAL 20種）・8コア・アセンションLv.10」へ更新、`anomaly.freeze.rule` の英語/中国語版を実コード（2タップごと再凍結）へ統一、`relic.last_stand.desc`・`relic.golden_excitation.desc`・`relic.overload_reactor.{short,desc}` の旧バランス文言を現行実装へ一致させ、`tut.s2.desc` の `\` エスケープ欠落を修正する。
+- **プレイ中のアクティブコア確認UI（`index.html`, `src/ui/loadout.js`, `src/ui/modals.js`, `src/ui/hud.js`, `src/main.js`）**：
+  - RUN SETUP と同じ構成（コアSVGアイコン＋縦シアンバー＋コア名＋効果説明）の **ACTIVE CORE カード** を、装備ハーフシート最上部（`#loadoutActiveCore`）およびヘルプモーダル最上部（`#helpActiveCore`）へ常設し、PCワイドコックピット左パネルのコア欄にも効果説明（`#cockpitCoreDesc`）を追加する。言語切替・ラン開始／復帰時にリアルタイム同期する。
+- **PWA ロゴ＆ブランド資産刷新（`public/icon.svg`, `public/icon-192.png`, `public/icon-512.png`, `public/manifest.webmanifest`, `index.html`）**：
+  - 新トップ画面の3重シアン電子軌道エンブレムに合わせた 512×512 フルブリード `#050c18` 背景＋安全余白（約14.8%）付き `public/icon.svg`、およびラスタライズ済み `public/icon-192.png`・`public/icon-512.png` を同梱し、`manifest.webmanifest`（`any` / `maskable` 分離定義、`theme_color: "#050c18"`）と `index.html` のファビコン・`apple-touch-icon` を統一する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。
