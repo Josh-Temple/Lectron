@@ -375,7 +375,10 @@ export function renderResultCardCanvas(game, opts = {}) {
   const statusLabel = payload.victoryAchieved ? 'VICTORY' : 'RUN LOG';
   const statusColor = payload.victoryAchieved ? '#00e58b' : '#ffb020';
   const statusBg = payload.victoryAchieved ? 'rgba(0, 229, 139, 0.14)' : 'rgba(255, 176, 32, 0.14)';
-  drawPill(ctx, 290 + modePillW + 12, 60, statusLabel, statusColor, statusBg);
+  const statusPillW = drawPill(ctx, 290 + modePillW + 12, 60, statusLabel, statusColor, statusBg);
+  if (Number.isInteger(payload.rank) && payload.rank >= 1) {
+    drawPill(ctx, 290 + modePillW + 12 + statusPillW + 12, 60, `RANK #${payload.rank}`, '#00e5ff', 'rgba(0, 229, 255, 0.16)');
+  }
 
   // Right header tag: date / seed / ascension / official
   const metaParts = [];

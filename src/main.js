@@ -66,6 +66,7 @@ import { createModals } from './ui/modals.js';
 import { createInput } from './ui/input.js';
 import { createGamepad } from './ui/gamepad.js';
 import { parseChallengeParams, sanitizeSeed } from './ui/share.js';
+import { startOfficialRun } from './net/ranking.js';
 
 export function bootApp(win = globalThis.window, opts = {}) {
   const doc = win.document;
@@ -208,6 +209,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     }
     modals.renderTitleScreen();
     if (doc.getElementById('codexOverlay')?.classList.contains('open')) modals.renderCodex();
+    if (doc.getElementById('rankingOverlay')?.classList.contains('open')) modals.renderRankingFromCache();
     gamepad?.updateHintBar();
     if (doc.activeElement === canvas) input.describeKeyboardCell();
   }
@@ -449,6 +451,59 @@ export function bootApp(win = globalThis.window, opts = {}) {
     audio.mechClick('equip');
   }
 
+  let confirmPulseActive = false;
+
+  function runConfirmPulse(triggerEl, callback) {
+    if (confirmPulseActive) return;
+    audio.mechClick('equip');
+    if (!triggerEl || reducedMotion()) {
+      callback();
+      return;
+    }
+    confirmPulseActive = true;
+    triggerEl.classList?.remove('is-confirm-pulse');
+    triggerEl.classList?.add('is-confirm-pulse');
+    win.setTimeout(() => {
+      triggerEl.classList?.remove('is-confirm-pulse');
+      confirmPulseActive = false;
+      callback();
+    }, 420);
+  }
+
+  function selectModeFromTitle(m, triggerEl = null, opts = {}) {
+    const mode = m === 'tactical' ? 'tactical' : 'overdrive';
+    game.setupMode = mode;
+    const proceed = () => {
+      if (hasCoreSelectionUnlocked(game)) {
+        modals.openTitleSetup(mode);
+      } else {
+        game.selectedCoreId = 'standard';
+        if (game.selectedAscension) {
+          game.selectedAscension.tactical = 0;
+          game.selectedAscension.overdrive = 0;
+        }
+        startModeFromTitle(mode);
+      }
+    };
+    if (opts.immediate) {
+      audio.mechClick('equip');
+      proceed();
+      return;
+    }
+    runConfirmPulse(triggerEl, proceed);
+  }
+
+  function launchFromRunSetup(triggerEl = null, opts = {}) {
+    const mode = game.setupMode === 'tactical' ? 'tactical' : 'overdrive';
+    const proceed = () => startModeFromTitle(mode);
+    if (opts.immediate) {
+      audio.mechClick('equip');
+      proceed();
+      return;
+    }
+    runConfirmPulse(triggerEl, proceed);
+  }
+
   function startModeFromTitle(m) {
     bgm.start();
     if (game.hasActiveRun && !game.state.runOver) {
@@ -456,6 +511,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     }
     clearRunSave(game);
     game.mode = m;
+    game.setupMode = m;
     doc.body.setAttribute('data-mode', m);
     doc.getElementById('btnTac').className = 'mode-btn ' + (m === 'tactical' ? 'active-tac' : '');
     doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
@@ -474,8 +530,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     } else {
       game.rng = game.baseRng;
     }
-    const asc = game.selectedAscension?.[m] || 0;
     const coreSelectionOpen = hasCoreSelectionUnlocked(game);
+    const asc = coreSelectionOpen ? (game.selectedAscension?.[m] || 0) : 0;
     if (!coreSelectionOpen) game.selectedCoreId = 'standard';
     startStage(game, true, {
       custom: false,
@@ -483,6 +539,16 @@ export function bootApp(win = globalThis.window, opts = {}) {
       ascension: asc,
       seed: cleanSeed || undefined
     });
+    game.state.submittedRank = null;
+    game.state.submittedRankSource = null;
+    game.state.runToken = null;
+    if (!cleanSeed) {
+      startOfficialRun(m, { fetch: win.fetch }).then(res => {
+        if (res?.runToken && !game.state.runOver && game.mode === m) {
+          game.state.runToken = res.runToken;
+        }
+      }).catch(() => {});
+    }
     resizeCanvas();
   }
 
@@ -503,6 +569,12 @@ export function bootApp(win = globalThis.window, opts = {}) {
     game.rng = game.baseRng;
     game.hasActiveRun = true;
     startStage(game, true, { custom: false });
+    game.state.submittedRank = null;
+    game.state.submittedRankSource = null;
+    game.state.runToken = null;
+    startOfficialRun(game.mode, { fetch: win.fetch }).then(res => {
+      if (res?.runToken && !game.state.runOver) game.state.runToken = res.runToken;
+    }).catch(() => {});
   }
 
   function switchMode(m) {
@@ -554,8 +626,14 @@ export function bootApp(win = globalThis.window, opts = {}) {
     openTitleSetup: modals.openTitleSetup,
     closeTitleSetup: modals.closeTitleSetup,
     continueFromTitle,
+    selectModeFromTitle,
+    selectSetupMode: modals.selectSetupMode,
+    launchFromRunSetup,
     startModeFromTitle,
     returnToTitleFromResult,
+    openRanking: modals.openRanking,
+    setRankingTab: modals.setRankingTab,
+    submitOfficialScore: modals.submitOfficialScore,
     toggleMute: modals.toggleMute,
     setLanguage: modals.setLanguage,
     openHelp: modals.openHelp,
@@ -678,6 +756,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   game.hasActiveRun = !!restored;
   if (!restored) startStage(game, true, { custom: false });
   modals.renderTitleScreen();
+  modals.setTitleStep('main');
   doc.getElementById('titleOverlay')?.classList.add('open');
   const bootChallenge = parseChallengeParams(win.location?.search || '');
   if (bootChallenge.hasChallenge) {
@@ -753,8 +832,15 @@ export function bootApp(win = globalThis.window, opts = {}) {
     openTitleSetup: modals.openTitleSetup,
     closeTitleSetup: modals.closeTitleSetup,
     continueFromTitle,
+    selectModeFromTitle,
+    selectSetupMode: modals.selectSetupMode,
+    launchFromRunSetup,
     startModeFromTitle,
     returnToTitleFromResult,
+    openRanking: modals.openRanking,
+    setRankingTab: modals.setRankingTab,
+    loadAndRenderRanking: modals.loadAndRenderRanking,
+    submitOfficialScore: modals.submitOfficialScore,
     shareRunToX: modals.shareRunToX,
     shareResultCard: modals.shareResultCard,
     isWideCockpit,

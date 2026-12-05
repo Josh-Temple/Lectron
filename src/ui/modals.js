@@ -6,11 +6,21 @@ import { OVERDRIVE_RELICS, TACTICAL_RELICS, relicIcon, roleBadgeHtml } from '../
 import { CORE_MAP, QUANTUM_CORES, normalizeCoreId } from '../data/cores.js';
 import { clampAscension } from '../data/ascension.js';
 import { getDailyConfig } from '../core/daily.js';
-import { hasCoreSelectionUnlocked, isCoreUnlocked, recordDailyResult, recordRunFinished } from '../core/meta.js';
+import { ENABLE_DAILY_RUN } from '../config.js';
+import { hasCoreSelectionUnlocked, isCoreUnlocked, isOfficialRun, recordDailyResult, recordRunFinished } from '../core/meta.js';
+import {
+  buildScoreSubmitPayload,
+  fetchRanking,
+  getOrCreateClientUuid,
+  loadSavedNickname,
+  submitScore,
+  validateNickname
+} from '../net/ranking.js';
 import {
   TUNING_SCHEMA,
   calcOverdriveTarget,
   defaultTuning,
+  formatBestStage,
   isTuningCustom,
   validateTuning
 } from '../data/config.js';
@@ -344,10 +354,21 @@ export function createModals({
     if (shell) shell.classList.toggle('is-setup', isSetup);
   }
 
-  function openTitleSetup() {
+  function openTitleSetup(mode) {
+    if (mode === 'overdrive' || mode === 'tactical') {
+      game.setupMode = mode;
+    } else if (!game.setupMode) {
+      game.setupMode = 'overdrive';
+    }
     audio.mechClick('equip');
     renderTitleScreen();
     setTitleStep('setup');
+  }
+
+  function selectSetupMode(mode) {
+    game.setupMode = mode === 'tactical' ? 'tactical' : 'overdrive';
+    audio.mechClick('equip');
+    renderTitleScreen();
   }
 
   function closeTitleSetup() {
@@ -403,6 +424,18 @@ export function createModals({
       }
     }
 
+    const setupMode = game.setupMode === 'tactical' ? 'tactical' : 'overdrive';
+    const segOvd = doc.getElementById('btnSetupModeOvd');
+    const segTac = doc.getElementById('btnSetupModeTac');
+    if (segOvd) {
+      segOvd.classList.toggle('is-active', setupMode === 'overdrive');
+      segOvd.setAttribute('aria-selected', String(setupMode === 'overdrive'));
+    }
+    if (segTac) {
+      segTac.classList.toggle('is-active', setupMode === 'tactical');
+      segTac.setAttribute('aria-selected', String(setupMode === 'tactical'));
+    }
+
     const coreSelectionOpen = hasCoreSelectionUnlocked(game);
     const coreBox = doc.getElementById('titleCoreBox');
     const coreList = doc.getElementById('titleCoreList');
@@ -416,34 +449,48 @@ export function createModals({
         const unlocked = isCoreUnlocked(game, core.id) && isCoreAllowedInBuild(core.id, platform?.buildTarget);
         const btn = doc.createElement('button');
         btn.type = 'button';
-        btn.className = 'core-chip' + (game.selectedCoreId === core.id ? ' selected' : '') + (!unlocked ? ' locked' : '');
+        btn.className = 'core-chip core-tile' + (game.selectedCoreId === core.id ? ' selected' : '') + (!unlocked ? ' locked' : '');
         btn.disabled = !unlocked;
-        btn.innerHTML = `${renderIcon(core.icon, { size: 13 })} <span>${t(`core.${core.id}.name`)}</span>`;
+        const coreLabel = t(`core.${core.id}.name`);
+        btn.setAttribute('aria-label', coreLabel);
+        btn.setAttribute('title', coreLabel);
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(game.selectedCoreId === core.id));
+        btn.innerHTML = unlocked
+          ? `${renderIcon(core.icon, { size: 22 })}<span class="core-tile-lbl">${coreLabel}</span>`
+          : `${renderIcon('lock', { size: 20 })}<span class="core-tile-lbl">${coreLabel}</span>`;
         btn.onclick = () => selectTitleCore(core.id);
         coreList.appendChild(btn);
       }
     }
     if (coreDesc) {
       const sel = normalizeCoreId(game.selectedCoreId);
-      coreDesc.innerHTML = `${renderIcon(CORE_MAP[sel].icon, { size: 13 })} <span>${t(`core.${sel}.name`)} — ${t(`core.${sel}.desc`)}</span>`;
+      coreDesc.innerHTML =
+        `<span class="core-summary-icon">${renderIcon(CORE_MAP[sel].icon, { size: 24 })}</span>` +
+        `<span class="core-summary-bar" aria-hidden="true"></span>` +
+        `<span class="core-summary-text">` +
+          `<strong class="core-summary-name">${t(`core.${sel}.name`)}</strong>` +
+          `<span class="core-summary-desc">${t(`core.${sel}.desc`)}</span>` +
+        `</span>`;
     }
 
     const maxAscTac = game.meta?.maxAscension?.tactical ?? 0;
     const maxAscOvd = game.meta?.maxAscension?.overdrive ?? 0;
-    const maxAsc = Math.max(maxAscTac, maxAscOvd);
-    const curAsc = Math.min(maxAsc, Math.max(clampAscension(game.selectedAscension?.tactical ?? 0), clampAscension(game.selectedAscension?.overdrive ?? 0)));
+    const maxAscAll = Math.max(maxAscTac, maxAscOvd);
+    const modeMaxAsc = setupMode === 'tactical' ? maxAscTac : maxAscOvd;
+    const curModeAsc = clampAscension(game.selectedAscension?.[setupMode] ?? 0);
+    const clampedAsc = Math.min(modeMaxAsc, curModeAsc);
     if (game.selectedAscension) {
-      game.selectedAscension.tactical = Math.min(maxAscTac, curAsc);
-      game.selectedAscension.overdrive = Math.min(maxAscOvd, curAsc);
+      game.selectedAscension[setupMode] = clampedAsc;
     }
     const ascRow = doc.getElementById('titleAscRow');
-    if (ascRow) ascRow.hidden = maxAsc <= 0;
+    if (ascRow) ascRow.hidden = maxAscAll <= 0;
     const ascVal = doc.getElementById('valTitleAsc');
-    if (ascVal) ascVal.textContent = t('title.ascVal', { lv: curAsc, max: maxAsc });
+    if (ascVal) ascVal.textContent = t('title.ascShort', { lv: clampedAsc });
     const decBtn = doc.getElementById('btnAscDec');
     const incBtn = doc.getElementById('btnAscInc');
-    if (decBtn) decBtn.disabled = curAsc <= 0;
-    if (incBtn) incBtn.disabled = curAsc >= maxAsc;
+    if (decBtn) decBtn.disabled = clampedAsc <= 0;
+    if (incBtn) incBtn.disabled = clampedAsc >= modeMaxAsc;
 
     const daily = getDailyConfig(game.challengeDailyDate || undefined);
     const dHead = doc.getElementById('titleDailyHead');
@@ -451,7 +498,10 @@ export function createModals({
     const dBtn = doc.getElementById('btnTitleDaily');
     if (dHead) dHead.textContent = t('title.dailyBtn');
     if (dBadge) dBadge.textContent = daily.dateKey;
-    if (dBtn) dBtn.classList.toggle('is-challenge-target', Boolean(game.challengeDailyDate));
+    if (dBtn) {
+      dBtn.hidden = !ENABLE_DAILY_RUN;
+      dBtn.classList.toggle('is-challenge-target', Boolean(game.challengeDailyDate));
+    }
 
     const badgeEl = doc.getElementById('titleChallengeBadge');
     if (badgeEl) {
@@ -480,6 +530,9 @@ export function createModals({
       game.challengeDailyDate = null;
       game.challengeSeed = challenge.seed;
       game.challengeMode = challenge.mode || null;
+      if (challenge.mode === 'tactical' || challenge.mode === 'overdrive') {
+        game.setupMode = challenge.mode;
+      }
       const seedInput = doc.getElementById('inputSeedRun');
       if (seedInput) seedInput.value = challenge.seed;
       const seedDetails = doc.getElementById('titleSeedRow');
@@ -519,6 +572,12 @@ export function createModals({
     game.selectedCoreId = norm;
     audio.mechClick('equip');
     renderTitleScreen();
+    const coreDesc = doc.getElementById('titleCoreDesc');
+    if (coreDesc && !reducedMotion()) {
+      coreDesc.classList.remove('is-core-scan');
+      void coreDesc.offsetWidth;
+      coreDesc.classList.add('is-core-scan');
+    }
   }
 
   function renderCodex() {
@@ -639,15 +698,12 @@ export function createModals({
   }
 
   function stepAscension(delta) {
-    const maxTac = game.meta?.maxAscension?.tactical ?? 0;
-    const maxOvd = game.meta?.maxAscension?.overdrive ?? 0;
-    const maxAll = Math.max(maxTac, maxOvd);
-    const cur = Math.max(clampAscension(game.selectedAscension?.tactical ?? 0), clampAscension(game.selectedAscension?.overdrive ?? 0));
-    const next = Math.max(0, Math.min(maxAll, cur + delta));
-    game.selectedAscension = {
-      tactical: Math.min(maxTac, next),
-      overdrive: Math.min(maxOvd, next)
-    };
+    const mode = game.setupMode === 'tactical' ? 'tactical' : 'overdrive';
+    const maxForMode = game.meta?.maxAscension?.[mode] ?? 0;
+    const cur = clampAscension(game.selectedAscension?.[mode] ?? 0);
+    const next = Math.max(0, Math.min(maxForMode, cur + delta));
+    if (!game.selectedAscension) game.selectedAscension = { tactical: 0, overdrive: 0 };
+    game.selectedAscension[mode] = next;
     audio.mechClick('equip');
     renderTitleScreen();
   }
@@ -674,6 +730,224 @@ export function createModals({
     codexTab = tab;
     audio.mechClick('equip');
     renderCodex();
+  }
+
+  let rankingTab = 'overdrive';
+  let lastRankingData = { entries: [], source: 'local', offline: true };
+
+  function formatRankingTime(ts) {
+    if (!ts || !Number.isFinite(ts) || ts <= 0) return '--';
+    try {
+      const d = new Date(ts);
+      const y = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${y}-${mo}-${day} ${hh}:${mm}`;
+    } catch (_) {
+      return '--';
+    }
+  }
+
+  function renderRankingList(data, mode = rankingTab) {
+    const listEl = doc.getElementById('rankingList');
+    const srcBadge = doc.getElementById('rankingSourceBadge');
+    const tabOvd = doc.getElementById('rankingTabOverdrive');
+    const tabTac = doc.getElementById('rankingTabTactical');
+    if (tabOvd) {
+      tabOvd.classList.toggle('active-lang', mode === 'overdrive');
+      tabOvd.setAttribute('aria-selected', String(mode === 'overdrive'));
+    }
+    if (tabTac) {
+      tabTac.classList.toggle('active-lang', mode === 'tactical');
+      tabTac.setAttribute('aria-selected', String(mode === 'tactical'));
+    }
+    if (srcBadge) {
+      const isOnline = data?.source === 'online' && !data?.offline;
+      srcBadge.textContent = isOnline ? t('ranking.sourceOnline') : t('ranking.sourceLocal');
+      srcBadge.classList.toggle('is-online', isOnline);
+      srcBadge.classList.toggle('is-local', !isOnline);
+    }
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    const entries = Array.isArray(data?.entries) ? data.entries : [];
+    if (!entries.length) {
+      const empty = doc.createElement('div');
+      empty.className = 'ranking-empty';
+      empty.textContent = t('ranking.empty');
+      listEl.appendChild(empty);
+      return;
+    }
+
+    for (const entry of entries) {
+      const row = doc.createElement('div');
+      row.className = 'ranking-row';
+      row.classList?.add('ranking-row');
+      if (entry.isSelf) row.classList?.add('is-self-record');
+
+      const rankCell = doc.createElement('span');
+      rankCell.className = 'ranking-col-rank';
+      rankCell.textContent = `#${entry.rank}`;
+      row.appendChild(rankCell);
+
+      const coreWrap = doc.createElement('span');
+      coreWrap.className = 'ranking-col-core';
+      const coreCfg = CORE_MAP[normalizeCoreId(entry.coreId)];
+      coreWrap.innerHTML = renderIcon(coreCfg.icon, { size: 15 });
+      row.appendChild(coreWrap);
+
+      const nameWrap = doc.createElement('span');
+      nameWrap.className = 'ranking-col-name';
+      const nameText = doc.createElement('span');
+      nameText.className = 'ranking-nick';
+      nameText.textContent = String(entry.nickname || 'PLAYER');
+      nameWrap.appendChild(nameText);
+      if (entry.isSelf && entry.isPersonalBest) {
+        const b = doc.createElement('span');
+        b.className = 'ranking-self-chip';
+        b.textContent = t('ranking.selfBestBadge');
+        nameWrap.appendChild(b);
+      } else if (entry.isSelf && entry.isRecent) {
+        const b = doc.createElement('span');
+        b.className = 'ranking-self-chip is-recent';
+        b.textContent = t('ranking.selfRecentBadge');
+        nameWrap.appendChild(b);
+      }
+      row.appendChild(nameWrap);
+
+      const scoreCell = doc.createElement('span');
+      scoreCell.className = 'ranking-col-score';
+      scoreCell.textContent = formatScore(entry.score);
+      row.appendChild(scoreCell);
+
+      const metaCell = doc.createElement('span');
+      metaCell.className = 'ranking-col-meta';
+      const stageSpan = doc.createElement('span');
+      stageSpan.className = 'ranking-stage';
+      stageSpan.textContent = formatBestStage(mode, entry.stage);
+      const timeSpan = doc.createElement('span');
+      timeSpan.className = 'ranking-date';
+      timeSpan.textContent = formatRankingTime(entry.createdAt);
+      metaCell.appendChild(stageSpan);
+      metaCell.appendChild(timeSpan);
+      row.appendChild(metaCell);
+
+      listEl.appendChild(row);
+    }
+  }
+
+  async function loadAndRenderRanking(mode = rankingTab, fetchOpts = {}) {
+    rankingTab = mode === 'tactical' ? 'tactical' : 'overdrive';
+    const listEl = doc.getElementById('rankingList');
+    if (listEl) {
+      listEl.innerHTML = '';
+      const loadEl = doc.createElement('div');
+      loadEl.className = 'ranking-loading';
+      loadEl.textContent = t('ranking.loading');
+      listEl.appendChild(loadEl);
+    }
+    const clientUuid = getOrCreateClientUuid(game.storage);
+    const res = await fetchRanking(rankingTab, 50, {
+      game,
+      storage: game.storage,
+      clientUuid,
+      fetch: fetchOpts.fetch ?? win.fetch,
+      apiBase: fetchOpts.apiBase
+    });
+    lastRankingData = res;
+    renderRankingList(res, rankingTab);
+    return res;
+  }
+
+  function renderRankingFromCache() {
+    renderRankingList(lastRankingData, rankingTab);
+  }
+
+  function openRanking(mode = rankingTab) {
+    rankingTab = mode === 'tactical' ? 'tactical' : 'overdrive';
+    audio.mechClick('equip');
+    doc.getElementById('rankingOverlay')?.classList.add('open');
+    return loadAndRenderRanking(rankingTab);
+  }
+
+  function setRankingTab(mode) {
+    rankingTab = mode === 'tactical' ? 'tactical' : 'overdrive';
+    audio.mechClick('equip');
+    return loadAndRenderRanking(rankingTab);
+  }
+
+  async function submitOfficialScore(opts = {}) {
+    const statusEl = doc.getElementById('rankSubmitStatus');
+    const nickInput = doc.getElementById('inputRankNickname');
+    const submitBtn = doc.getElementById('btnSubmitScore');
+    if (!isOfficialRun(game)) {
+      if (statusEl) {
+        statusEl.textContent = t('result.unofficialRankNote');
+        statusEl.className = 'res-rank-status is-error';
+      }
+      return { ok: false, error: 'unofficial', rank: null };
+    }
+
+    const rawNick = opts.nickname !== undefined ? opts.nickname : (nickInput?.value || '');
+    const check = validateNickname(rawNick);
+    if (!check.valid) {
+      const errKey = check.reason === 'empty'
+        ? 'result.nickErrEmpty'
+        : check.reason === 'too_long'
+          ? 'result.nickErrTooLong'
+          : 'result.nickErrInvalid';
+      if (statusEl) {
+        statusEl.textContent = t(errKey);
+        statusEl.className = 'res-rank-status is-error';
+      }
+      return { ok: false, error: check.reason, rank: null };
+    }
+
+    const clientUuid = getOrCreateClientUuid(game.storage);
+    const payload = buildScoreSubmitPayload(game, {
+      runToken: game.state.runToken || null,
+      clientUuid,
+      nickname: check.value
+    });
+    if (!payload) {
+      return { ok: false, error: 'unofficial', rank: null };
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    if (statusEl) {
+      statusEl.textContent = t('result.submitting');
+      statusEl.className = 'res-rank-status';
+    }
+
+    const res = await submitScore(payload, {
+      storage: game.storage,
+      fetch: opts.fetch ?? win.fetch,
+      apiBase: opts.apiBase
+    });
+
+    if (res.ok && Number.isInteger(res.rank) && res.rank >= 1) {
+      game.state.submittedRank = res.rank;
+      game.state.submittedRankSource = res.source;
+      game.state.lastSharePayload = buildSharePayload(game, { t, lang: i18n.getLang(), win });
+      audio.mechClick('equip');
+      const badgeEl = doc.getElementById('resultRankBadge');
+      if (badgeEl) {
+        badgeEl.hidden = false;
+        badgeEl.textContent = t('result.rankBadge', { rank: res.rank });
+      }
+      if (statusEl) {
+        statusEl.textContent = res.offline
+          ? t('result.submittedLocal', { rank: res.rank })
+          : t('result.submittedOnline', { rank: res.rank });
+        statusEl.className = 'res-rank-status is-ok';
+      }
+      return res;
+    }
+
+    if (submitBtn) submitBtn.disabled = false;
+    return res;
   }
 
   function renderResultModal() {
@@ -752,6 +1026,31 @@ export function createModals({
         const pct = Math.round(bestCand.ratio * 100);
         return `<div class="res-next-unlock" id="resNextUnlock"><div class="res-next-head"><span>${t('result.nextUnlock', { name: t(`core.${bestCand.id}.name`) })}</span><span>${bestCand.cur}/${bestCand.target}</span></div><div class="res-next-bar"><div class="res-next-fill" style="width:${pct}%;"></div></div></div>`;
       })();
+
+    const official = isOfficialRun(game);
+    const submitBox = doc.getElementById('resultRankSubmitBox');
+    const unofficialNote = doc.getElementById('resultRankUnofficialNote');
+    const rankBadgeEl = doc.getElementById('resultRankBadge');
+    const nickInput = doc.getElementById('inputRankNickname');
+    const submitBtn = doc.getElementById('btnSubmitScore');
+    const statusEl = doc.getElementById('rankSubmitStatus');
+
+    if (submitBox) submitBox.hidden = !official;
+    if (unofficialNote) unofficialNote.hidden = official;
+    if (nickInput && !nickInput.value) {
+      const savedNick = loadSavedNickname(game.storage);
+      if (savedNick) nickInput.value = savedNick;
+    }
+    const hasRank = Number.isInteger(state.submittedRank) && state.submittedRank >= 1;
+    if (rankBadgeEl) {
+      rankBadgeEl.hidden = !hasRank;
+      rankBadgeEl.textContent = hasRank ? t('result.rankBadge', { rank: state.submittedRank }) : '';
+    }
+    if (submitBtn) submitBtn.disabled = !official || hasRank;
+    if (statusEl && !hasRank) {
+      statusEl.textContent = '';
+      statusEl.className = 'res-rank-status';
+    }
   }
 
   function onGameOver() {
@@ -994,7 +1293,13 @@ export function createModals({
     setTitleStep,
     openTitleSetup,
     closeTitleSetup,
+    selectSetupMode,
     selectTitleCore,
+    openRanking,
+    setRankingTab,
+    loadAndRenderRanking,
+    renderRankingFromCache,
+    submitOfficialScore,
     stepAscension,
     openVictoryModal,
     openCodex,

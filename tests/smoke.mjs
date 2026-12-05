@@ -7,6 +7,8 @@ import { createSeededRng, getDailyConfig } from '../src/core/daily.js';
 import { QUANTUM_CORES, normalizeCoreId } from '../src/data/cores.js';
 import { AREA_THEMES, getAreaTheme } from '../src/data/config.js';
 import { formatScore } from '../src/core/state.js';
+import { ENABLE_DAILY_RUN } from '../src/config.js';
+import { buildScoreSubmitPayload, fetchRanking, startOfficialRun, validateNickname } from '../src/net/ranking.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -233,11 +235,11 @@ const japaneseRe = /[\u3040-\u30ff\u3400-\u9fff]/;
 for (const [rel, code] of Object.entries(allSources)) {
   assert.ok(!code.includes('sort(() => Math.random() - 0.5)'), `Bad shuffle in ${rel}`);
   assert.ok(!/\bshadowBlur\b/.test(code), `Forbidden shadowBlur in ${rel}`);
-  if (rel.startsWith('src/i18n/') || rel.startsWith('src/data/') || rel.startsWith('src/core/')) {
+  if (rel === 'src/config.js' || rel.startsWith('src/i18n/') || rel.startsWith('src/data/') || rel.startsWith('src/core/')) {
     const match = code.match(domForbidden);
     assert.equal(match, null, `DOM/Browser API "${match?.[0]}" found in pure module ${rel}`);
   }
-  if (rel.startsWith('src/data/') || rel.startsWith('src/core/') || rel.startsWith('src/ui/')) {
+  if (rel === 'src/config.js' || rel.startsWith('src/data/') || rel.startsWith('src/core/') || rel.startsWith('src/ui/') || rel.startsWith('src/net/')) {
     const stripped = stripComments(code);
     const jpMatch = stripped.match(japaneseRe);
     assert.equal(jpMatch, null, `Hardcoded Japanese "${jpMatch?.[0]}" found in ${rel}`);
@@ -246,9 +248,9 @@ for (const [rel, code] of Object.entries(allSources)) {
 
 // 8. Dependency direction & cycle detection (i18n/data -> core -> render/audio/ui -> main)
 const layerOf = rel => {
-  if (rel.startsWith('src/i18n/') || rel.startsWith('src/data/')) return 0;
+  if (rel === 'src/config.js' || rel.startsWith('src/i18n/') || rel.startsWith('src/data/')) return 0;
   if (rel.startsWith('src/core/')) return 1;
-  if (rel.startsWith('src/render/') || rel.startsWith('src/audio/') || rel.startsWith('src/ui/') || rel.startsWith('src/platform/')) return 2;
+  if (rel.startsWith('src/render/') || rel.startsWith('src/audio/') || rel.startsWith('src/net/') || rel.startsWith('src/ui/') || rel.startsWith('src/platform/')) return 2;
   if (rel === 'src/main.js') return 3;
   throw Error('Unknown layer: ' + rel);
 };
@@ -363,6 +365,34 @@ assert.equal(detectInitialLang('zh-CN'), 'zh-CN');
 assert.ok(rustLib.includes('run_callbacks()'), 'Rust SingleClient run_callbacks loop missing');
 assert.ok(rustLib.includes('upload_leaderboard_score'), 'Rust upload_leaderboard_score call missing');
 assert.ok(rustLib.includes('encode_leaderboard_score'), 'Rust encode_leaderboard_score missing');
+
+// 9g. PR #37 Feature Flag, Nickname Sanitization, Official Guard, Offline Fallback & D1 Schema
+assert.equal(ENABLE_DAILY_RUN, false, 'ENABLE_DAILY_RUN must default to false');
+assert.equal(validateNickname('').valid, false);
+assert.equal(validateNickname('   ').reason, 'empty');
+assert.equal(validateNickname('ABCDEFGHIJKLM').reason, 'too_long');
+assert.equal(validateNickname('123456789012').valid, true);
+assert.equal(validateNickname('<script>').reason, 'invalid_chars');
+assert.equal(validateNickname('bad@name!').reason, 'invalid_chars');
+assert.equal(validateNickname('カタカナ_ひらがな1').valid, true);
+assert.equal(validateNickname('Josh-01.x').valid, true);
+
+const customGameStub = { mode: 'overdrive', state: { isCustomRun: true, isDebugUsed: false, isSeededRun: false, runScore: 5000, stage: 4, maxChainRun: 10, coreId: 'standard' } };
+assert.equal(buildScoreSubmitPayload(customGameStub, { nickname: 'ValidUser', clientUuid: 'u1' }), null, 'Custom run must not generate submit payload');
+const devGameStub = { mode: 'overdrive', state: { isCustomRun: false, isDebugUsed: true, isSeededRun: false, runScore: 5000, stage: 4, maxChainRun: 10, coreId: 'standard' } };
+assert.equal(buildScoreSubmitPayload(devGameStub, { nickname: 'ValidUser', clientUuid: 'u1' }), null, 'DEV run must not generate submit payload');
+const officialGameStub = { mode: 'overdrive', state: { isCustomRun: false, isDebugUsed: false, isSeededRun: false, runScore: 5000, stage: 4, maxChainRun: 10, coreId: 'standard' } };
+const validPayload = buildScoreSubmitPayload(officialGameStub, { nickname: 'ValidUser', clientUuid: 'u1', runToken: 'tok_1' });
+assert.equal(validPayload?.score, 5000);
+assert.equal(validPayload?.mode, 'overdrive');
+
+const d1Sql = fs.readFileSync(path.join(root, 'docs', 'ranking_d1_schema.sql'), 'utf8');
+assert.ok(d1Sql.includes('CREATE TABLE IF NOT EXISTS official_records'), 'D1 schema missing official_records');
+assert.ok(d1Sql.includes('idx_records_mode_score'), 'D1 schema missing idx_records_mode_score');
+assert.ok(d1Sql.includes('idx_client_best_record'), 'D1 schema missing idx_client_best_record');
+assert.ok(html.includes('id="rankingOverlay"'), 'Missing #rankingOverlay in index.html');
+assert.ok(html.includes('id="btnTitleRanking"'), 'Missing #btnTitleRanking in index.html');
+assert.ok(html.includes('id="btnSetupStart"'), 'Missing #btnSetupStart in index.html');
 
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

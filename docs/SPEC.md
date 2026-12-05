@@ -7,7 +7,7 @@
 ## 1. アーキテクチャ方針
 
 - **配布形態・モジュール構成**：外部CDN・外部フォント・外部画像・外部音声・外部ランタイムライブラリに一切依存しない **Vite + ES Modules** 構成（ビルドツールのみ `devDependencies`）。`vite.config.js` で `base: './'` を指定し、GitHub Pages（GitHub Actions 経由で `dist/` を配信）と将来のデスクトップ化（Tauri / Electron）の両方に対応する。
-  - **依存方向（循環参照禁止）**：`src/i18n/`・`src/data/` → `src/core/` → `src/render/`・`src/audio/`・`src/ui/` → `src/main.js`
+  - **依存方向（循環参照禁止）**：`src/config.js`・`src/i18n/`・`src/data/` → `src/core/` → `src/render/`・`src/audio/`・`src/net/`・`src/ui/`・`src/platform/` → `src/main.js`
   - **純粋ロジック分離**：`src/i18n/`（`index.js`, `ja.js`, `en.js`）、`src/data/`（`config.js`, `relics.js`, `upgrades.js`, `anomalies.js`）、`src/core/`（`state.js`, `board.js`, `simulation.js`, `economy.js`, `tactical.js`）は DOM・Canvas・Web Audio・`localStorage` に直接依存しない純粋JSとし、ストレージや乱数はDI経由で注入する。
 - **多言語（i18n）基盤**：
   - 外部ライブラリを使わない自前軽量辞書（`src/i18n/`）で日本語（`ja`）と英語（`en`）に完全対応。初回起動時は `navigator.language` が `ja` 始まりなら `ja`、それ以外は `en` を自動選択する。
@@ -454,6 +454,35 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **リザルト画面共有コントロール ＆ 挑戦状URL自動セットアップ（`#resultOverlay`, `src/main.js`, `src/ui/modals.js`）**：
   - `#resultOverlay` に Concept C 統一デザインの共有アクション行（`#btnResultShareX`：`Xでポスト` / `Post on X`、`#btnResultShareCard`：`戦績カード保存/共有` / `Share Card PNG`）を既存の `#btnCopyShare`・タイトル帰還・リトライ導線と並設する。
   - 起動時に `parseChallengeParams(win.location.search)` を評価し、`?seed=...`（および任意 `?mode=...`）検出時は `#inputSeedRun` への自動入力・`#titleSetupView` 展開・`<details id="titleSeedRow">` 自動開放・`#titleChallengeBadge` 表示・対象モードカード強調・トースト通知を行い、出撃時に決定論的シードラン（`isSeededRun: true`, `SEEDED` バッジ、公式ベスト・メタ非更新）を開始する。`?daily=YYYY-MM-DD` 検出時は `#btnTitleDaily` を強調・日付バッジ反映・トースト通知し、1タップで該当日のデイリーランを開始できる。
+
+## 5.14 トップUI刷新・初回クリア後 RUN SETUP・デイリー非表示フラグ・2部門ランキング（PR #37）
+
+- **段階的開示（オンボーディング）フロー**：
+  - 進行中オートセーブが存在する場合は、トップ画面モードカード直上に到達ステージ付きの `CONTINUE`（`#btnTitleContinue`）を最優先表示する。
+  - 初回公式クリア前（`hasCoreSelectionUnlocked(game) === false`）は、トップ画面の `OVERDRIVE` / `TACTICAL` カードをタップした瞬間に `RUN SETUP` を経由せず標準構成（`coreId = 'standard'`, `ascension = 0`）で1タップ即出撃する。
+  - 初回公式クリア後（`hasCoreSelectionUnlocked(game) === true`）は、モードカード選択で `#titleSetupView`（`RUN SETUP`）へ遷移し、モード・量子コア・アセンション難易度を選択して出撃する。
+- **新トップ画面レイアウト（9:16スマホ基準 / 16:9レスポンシブ）**：
+  - 画面右上ユーティリティ：言語切替（`EN / JA`、`#btnTitleLangZh` は非表示維持）・ヘルプ（`?` SVG）・設定（歯車SVG、カスタムルールは設定モーダル内へ格納）。
+  - ヒーローエリア：3重電子軌道SVGエンブレム（低速回転＋中心コアの穏やかな脈動）、`LECTRON` ワードマーク、タグライン `QUANTUM CHAIN PUZZLE`、不透明度5〜10%の微細量子パーティクル背景（軽量CSS/SVG）。
+  - メインアクションカード：`OVERDRIVE`（シアン塗りつぶし `#00E5FF`・黒太字・`PLAY >` ピル・数秒間隔の控えめな斜め光沢スイープ）と `TACTICAL`（ダークスレート `#1E293B`＋シアン境界線・白太字・`PLAY >` ピル）を縦積み配置。
+  - 下部サブアクション：`RANKING`（トロフィーSVG）と `CODEX`（図鑑SVG）を視覚的優先度を下げて横並び配置。
+- **RUN SETUP 画面構成（`#titleSetupView`）**：
+  - 上から下への単一視線誘導で、ヘッダー（戻る `←` ＋ `RUN SETUP`）、`OVERDRIVE / TACTICAL` セグメントコントロール、`SELECT CORE`（横並びアイコンタイル＋下部1行効果サマリー、コア切替時は左アクセントラインのスキャン演出＋フェードイン）、`DIFFICULTY`（`< ASCENSION N >` ステッパー）、折り畳み任意シード入力、最下部固定のシアン塗りつぶし `START RUN` ボタンを配置する。
+- **インタラクション・アクセシビリティ規約**：
+  - モードカード・`START RUN` 等の主要ボタンに下部立体縁（擬似3D）を設け、`:active` 時に `translateY(3px) scale(0.97)` を適用する。
+  - 決定時は **420ms の落ち着いた単発パルス**（沈み込み → 輝度上昇発光 → 復帰）＋既存 Web Audio 決定SEを再生する（激しい連続点滅・全画面青フラッシュ禁止）。
+  - `prefers-reduced-motion: reduce` および設定の演出軽減（`reducedMotion()`）と完全連動し、有効時は背景パーティクル・軌道回転・光沢スイープ・スキャン・決定パルスを全停止して即時遷移とする。
+- **デイリーランのフィーチャーフラグ化（`src/config.js`）**：
+  - `src/config.js` に `export const ENABLE_DAILY_RUN = false;` を新設し、`false` 時はトップ画面・RUN SETUP・図鑑・実績表示からデイリー関連のUI導線を一括非表示化する。
+  - 将来の復活に備え、`src/core/daily.js`・`recordDailyResult`・`startDailyRun` 等の内部ロジックは削除せず保持する。
+- **2部門ランキング画面（`#rankingOverlay`）＆ ネットワーク層（`src/net/ranking.js`）**：
+  - `src/net/ranking.js` を独立ネットワーク層（Layer 2、純粋計算層 `src/core/` を汚染しない）として新設し、`startOfficialRun(mode)`（`POST /api/run/start`、失敗時もゲーム起動をブロックしない）、`submitScore({ runToken, clientUuid, nickname, score, stage, maxChain, coreId, mode })`（`POST /api/run/submit`）、`fetchRanking(mode, limit = 50)`（`GET /api/ranking?mode=...&limit=...`）を提供する。
+  - `#rankingOverlay` は `OVERDRIVE` / `TACTICAL` の2タブ切替とし、順位（`#1`〜）・ニックネーム（`textContent` によるXSS安全描画）・`formatScore()` 適用スコア・到達ステージ・使用コアSVGアイコン・達成日時を表示し、自身の直近スコアおよび自己ベスト行をシアン枠（`#00E5FF`）でハイライトする。
+  - API未接続・500応答・オフライン時は例外を出さず `localStorage` 保存のローカル記録および自己ベスト／直近履歴を `LOCAL RECORDS` として自動フォールバック表示する。
+- **リザルト画面スコア送信・シェア／戦績PNG順位反映・D1スキーマ**：
+  - リザルト画面（`#resultOverlay`）は `isOfficialRun(game) === true` のときのみスコア送信UI（ニックネーム最大12文字・半角英数/ひらがな/カタカナ/一部記号バリデーション・`localStorage` 前回値自動復元・`SUBMIT SCORE` ボタン）を表示し、非公式ラン（カスタム・DEV・シード）時は注記表示＋送信ペイロード生成拒否とする。
+  - 送信後に確定順位バッジ（例：`#12`）を表示し、Xシェア文言（`src/ui/share.js`）および Concept C 1200×675 戦績PNGカード（`src/render/shareCard.js`、`ctx.shadowBlur` 不使用）へ確定順位バッジを反映する。
+  - 次期 Cloudflare Pages Functions + D1 移行用DDLとして `docs/ranking_d1_schema.sql`（`official_records` テーブルおよびインデックス）を同梱する。
 
 ## 6. ツール・ボスの追加仕様
 

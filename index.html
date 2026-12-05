@@ -188,139 +188,96 @@
 </div>
 </div>
 
-<!-- Product Title Screen Overlay (Concept C: Precision Quantum Laboratory Oscilloscope Terminal HUD) -->
+<!-- Product Title Screen Overlay (PR #37: Streamlined Top Screen & Post-Clear RUN SETUP) -->
 <div class="overlay title-overlay" id="titleOverlay" role="dialog" aria-labelledby="titleLogoText">
   <div class="title-shell" id="titleShell">
-    <span class="title-corner tl" aria-hidden="true"></span>
-    <span class="title-corner tr" aria-hidden="true"></span>
-    <span class="title-corner bl" aria-hidden="true"></span>
-    <span class="title-corner br" aria-hidden="true"></span>
-
-    <!-- Minimal Top Telemetry Bar -->
-    <div class="title-telemetry-bar">
-      <span class="tele-sys">v1.0.0</span>
-      <span class="tele-status" aria-hidden="true">
-        <span class="tele-dot" id="titleStatusDot"></span>
-      </span>
+    <!-- Subtle 5-10% Opacity Quantum Particle Field -->
+    <div class="title-particles" aria-hidden="true">
+      <span class="tp-dot tp-1"></span>
+      <span class="tp-dot tp-2"></span>
+      <span class="tp-dot tp-3"></span>
+      <span class="tp-dot tp-4"></span>
+      <span class="tp-dot tp-5"></span>
+      <span class="tp-dot tp-6"></span>
+      <span class="tp-dot tp-7"></span>
+      <span class="tp-dot tp-8"></span>
+      <span class="tp-dot tp-9"></span>
+      <span class="tp-dot tp-10"></span>
     </div>
 
-    <!-- Step 1: Primary Landing Menu (Oscilloscope Reactor + Launch Console) -->
+    <!-- Step 1: Primary Top Screen -->
     <div class="title-main-view" id="titleMainView">
-      <div class="title-hero">
-        <div class="title-brand">
-          <h1 class="title-logo" id="titleLogoText">LECTRON</h1>
-          <div class="title-tagline" data-i18n="title.tagline">量子電子雲・連鎖ローグライクパズル</div>
-        </div>
-
-        <!-- Bespoke Multi-Layer SVG Calibration Reticle & Quantum Reactor Core -->
-        <div class="title-reticle-stage" aria-hidden="true">
-          <svg class="title-reticle-svg" viewBox="0 0 240 240" width="220" height="220">
-            <defs>
-              <radialGradient id="reticleFieldHalo" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.22"/>
-                <stop offset="42%" stop-color="#00e58b" stop-opacity="0.08"/>
-                <stop offset="76%" stop-color="#00e5ff" stop-opacity="0.02"/>
-                <stop offset="100%" stop-color="#03060a" stop-opacity="0"/>
-              </radialGradient>
-              <radialGradient id="reticleNucleusOuter" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
-                <stop offset="22%" stop-color="#ff85b3" stop-opacity="0.88"/>
-                <stop offset="52%" stop-color="#ff2e7e" stop-opacity="0.48"/>
-                <stop offset="80%" stop-color="#00e5ff" stop-opacity="0.16"/>
-                <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
-              </radialGradient>
-              <radialGradient id="reticleCoreBright" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="48%" stop-color="#c4fbff"/>
-                <stop offset="85%" stop-color="#00e5ff"/>
-                <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
-              </radialGradient>
-              <linearGradient id="reticleCyanEmer" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#00e5ff"/>
-                <stop offset="50%" stop-color="#00e58b"/>
-                <stop offset="100%" stop-color="#00e5ff"/>
-              </linearGradient>
-              <linearGradient id="reticlePinkAmber" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#ff2e7e"/>
-                <stop offset="50%" stop-color="#ffb020"/>
-                <stop offset="100%" stop-color="#00e5ff"/>
-              </linearGradient>
-            </defs>
-
-            <!-- Ambient Field & Concentric Hairline Measurement Rings -->
-            <circle cx="120" cy="120" r="102" fill="url(#reticleFieldHalo)"/>
-            <circle cx="120" cy="120" r="95" fill="none" stroke="rgba(0,229,255,0.24)" stroke-width="0.75"/>
-            <circle cx="120" cy="120" r="85" fill="none" stroke="rgba(0,229,255,0.13)" stroke-width="0.6"/>
-            <circle cx="120" cy="120" r="67" fill="none" stroke="rgba(0,229,255,0.2)" stroke-width="0.75" stroke-dasharray="2 4"/>
-            <circle cx="120" cy="120" r="42" fill="none" stroke="rgba(0,229,139,0.26)" stroke-width="0.8"/>
-
-            <!-- Diagonal Crosshairs & Precision Radial Ticks (5 / 15 / 90 deg) -->
-            <path d="M52,52L76,76 M188,52L164,76 M188,188L164,164 M52,188L76,164" stroke="rgba(0,229,255,0.14)" stroke-width="0.7" fill="none"/>
-            <path d="M127.7,31.8L128,28.4 M135.4,32.8L136,29.4 M150.3,36.8L151.5,33.5 M157.4,39.8L158.9,36.6 M170.8,47.5L172.8,44.6 M176.9,52.2L179.1,49.5 M187.8,63.1L190.5,60.9 M192.5,69.2L195.4,67.2 M200.2,82.6L203.4,81.1 M203.2,89.7L206.5,88.5 M207.2,104.6L210.6,104 M208.2,112.3L211.6,112 M208.2,127.7L211.6,128 M207.2,135.4L210.6,136 M203.2,150.3L206.5,151.5 M200.2,157.4L203.4,158.9 M192.5,170.8L195.4,172.8 M187.8,176.9L190.5,179.1 M176.9,187.8L179.1,190.5 M170.8,192.5L172.8,195.4 M157.4,200.2L158.9,203.4 M150.3,203.2L151.5,206.5 M135.4,207.2L136,210.6 M127.7,208.2L128,211.6 M112.3,208.2L112,211.6 M104.6,207.2L104,210.6 M89.7,203.2L88.5,206.5 M82.6,200.2L81.1,203.4 M69.2,192.5L67.2,195.4 M63.1,187.8L60.9,190.5 M52.2,176.9L49.5,179.1 M47.5,170.8L44.6,172.8 M39.8,157.4L36.6,158.9 M36.8,150.3L33.5,151.5 M32.8,135.4L29.4,136 M31.8,127.7L28.4,128 M31.8,112.3L28.4,112 M32.8,104.6L29.4,104 M36.8,89.7L33.5,88.5 M39.8,82.6L36.6,81.1 M47.5,69.2L44.6,67.2 M52.2,63.1L49.5,60.9 M63.1,52.2L60.9,49.5 M69.2,47.5L67.2,44.6 M82.6,39.8L81.1,36.6 M89.7,36.8L88.5,33.5 M104.6,32.8L104,29.4 M112.3,31.8L112,28.4" stroke="rgba(0,229,255,0.28)" stroke-width="0.7" fill="none"/>
-            <path d="M142.3,36.9L144.5,28.7 M163,45.5L167.3,38.2 M180.8,59.2L186.8,53.2 M194.5,77L201.8,72.8 M203.1,97.7L211.3,95.5 M203.1,142.3L211.3,144.5 M194.5,163L201.8,167.3 M180.8,180.8L186.8,186.8 M163,194.5L167.3,201.8 M142.3,203.1L144.5,211.3 M97.7,203.1L95.5,211.3 M77,194.5L72.8,201.8 M59.2,180.8L53.2,186.8 M45.5,163L38.2,167.3 M36.9,142.3L28.7,144.5 M36.9,97.7L28.7,95.5 M45.5,77L38.2,72.8 M59.2,59.2L53.2,53.2 M77,45.5L72.7,38.2 M97.7,36.9L95.5,28.7" stroke="rgba(0,229,255,0.58)" stroke-width="1" fill="none"/>
-            <path d="M120,40L120,20 M120,90L120,80 M200,120L220,120 M150,120L160,120 M120,200L120,220 M120,150L120,160 M40,120L20,120 M90,120L80,120" stroke="#00e5ff" stroke-width="1.25" fill="none" opacity="0.88"/>
-
-            <!-- Cardinal Degree Markers -->
-            <g class="reticle-labels" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="700" fill="rgba(0,229,255,0.78)" text-anchor="middle">
-              <text x="120" y="13">000</text>
-              <text x="230" y="122.5">090</text>
-              <text x="120" y="233">180</text>
-              <text x="10" y="122.5">270</text>
-            </g>
-
-            <!-- Counter-Rotating Orbital Calibration Arcs -->
-            <g class="reticle-ring-cw">
-              <circle cx="120" cy="120" r="78" fill="none" stroke="#00e5ff" stroke-width="1.6" stroke-dasharray="44 16 10 16 26 22" opacity="0.82"/>
-              <polygon points="120,38 117.5,43 122.5,43" fill="#00e5ff" opacity="0.95"/>
-              <polygon points="120,202 117.5,197 122.5,197" fill="#00e5ff" opacity="0.95"/>
-            </g>
-            <g class="reticle-ring-ccw">
-              <circle cx="120" cy="120" r="59" fill="none" stroke="url(#reticleCyanEmer)" stroke-width="1.35" stroke-dasharray="22 11 5 11" opacity="0.86"/>
-              <circle cx="179" cy="120" r="2.2" fill="#00e58b"/>
-              <circle cx="61" cy="120" r="2.2" fill="#00e5ff"/>
-            </g>
-            <g class="reticle-ring-fast">
-              <circle cx="120" cy="120" r="47" fill="none" stroke="#ff2e7e" stroke-width="1.35" stroke-dasharray="14 60" opacity="0.85"/>
-            </g>
-
-            <!-- Tilted Elliptical Electron Orbits + Orbiting Nodes -->
-            <g class="reticle-orbit-group-a">
-              <ellipse cx="120" cy="120" rx="54" ry="19" fill="none" stroke="url(#reticleCyanEmer)" stroke-width="1.25" opacity="0.72" transform="rotate(-32 120 120)"/>
-              <g transform="rotate(-32 120 120)">
-                <circle cx="174" cy="120" r="4.2" fill="#00e5ff" opacity="0.32"/>
-                <circle cx="174" cy="120" r="2.2" fill="#ffffff"/>
-                <circle cx="66" cy="120" r="3.4" fill="#00e58b" opacity="0.34"/>
-                <circle cx="66" cy="120" r="1.7" fill="#baffdf"/>
-              </g>
-            </g>
-            <g class="reticle-orbit-group-b">
-              <ellipse cx="120" cy="120" rx="54" ry="19" fill="none" stroke="url(#reticlePinkAmber)" stroke-width="1.25" opacity="0.76" transform="rotate(32 120 120)"/>
-              <g transform="rotate(32 120 120)">
-                <circle cx="174" cy="120" r="4.4" fill="#ff2e7e" opacity="0.36"/>
-                <circle cx="174" cy="120" r="2.2" fill="#ffd0e2"/>
-                <circle cx="66" cy="120" r="3.4" fill="#ffb020" opacity="0.34"/>
-                <circle cx="66" cy="120" r="1.7" fill="#fff0c2"/>
-              </g>
-            </g>
-            <g class="reticle-orbit-group-c">
-              <ellipse cx="120" cy="120" rx="48" ry="16" fill="none" stroke="rgba(0,229,255,0.52)" stroke-width="1" transform="rotate(90 120 120)"/>
-              <circle cx="120" cy="72" r="3.6" fill="#00e58b" opacity="0.36"/>
-              <circle cx="120" cy="72" r="1.8" fill="#ffffff"/>
-            </g>
-
-            <!-- Multi-Layer Quantum Reactor Nucleus -->
-            <g class="reticle-core-pulse">
-              <circle cx="120" cy="120" r="30" fill="url(#reticleNucleusOuter)"/>
-              <polygon points="120,99 138,109.5 138,130.5 120,141 102,130.5 102,109.5" fill="none" stroke="rgba(0,229,255,0.58)" stroke-width="0.9"/>
-              <circle cx="120" cy="120" r="13.5" fill="none" stroke="#ff2e7e" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.9"/>
-              <circle cx="120" cy="120" r="9.5" fill="url(#reticleCoreBright)"/>
-              <circle cx="120" cy="120" r="4.2" fill="#ffffff"/>
-            </g>
-          </svg>
+      <!-- Top-Right Utility Bar -->
+      <div class="title-util-bar">
+        <div class="title-util-right">
+          <div class="title-lang-inline" role="group" aria-label="Language">
+            <button type="button" class="util-lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">EN</button>
+            <span class="util-slash" aria-hidden="true">/</span>
+            <button type="button" class="util-lang-btn" id="btnTitleLangJa" onclick="setLanguage('ja')">JA</button>
+            <button type="button" class="util-lang-btn" id="btnTitleLangZh" onclick="setLanguage('zh-CN')" hidden>中文</button>
+          </div>
+          <span class="util-sep" aria-hidden="true"></span>
+          <button type="button" class="util-icon-btn" id="btnTitleHelp" onclick="openHelp()" data-i18n-title="title.helpBtn" data-i18n-aria="title.helpBtn" title="遊び方" aria-label="遊び方">
+            <svg class="ui-icon" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M6.1 6.1a2 2 0 1 1 2.9 1.7c-.6.3-1 .7-1 1.4"/><circle cx="8" cy="11.6" r=".55" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <span class="util-sep" aria-hidden="true"></span>
+          <button type="button" class="util-icon-btn" id="btnTitleSettings" onclick="openTuning()" data-i18n-title="title.settingsBtn" data-i18n-aria="title.settingsBtn" title="設定" aria-label="設定">
+            <svg class="ui-icon" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M12.4 3.6l-1.3 1.3M4.9 11.1l-1.3 1.3"/></svg>
+          </button>
+          <button type="button" class="util-icon-btn desktop-only" id="btnTitleQuit" onclick="quitDesktopApp()" data-i18n-title="title.quitBtn" data-i18n-aria="title.quitBtn" title="ゲームを終了" aria-label="ゲームを終了">
+            <svg class="ui-icon" width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M8 2v5M4.5 4.2a5.5 5.5 0 1 0 7 0"/></svg>
+          </button>
         </div>
       </div>
 
-      <!-- Precision Launch Console -->
+      <!-- Hero: 3-Orbit Electron SVG Emblem + LECTRON Wordmark + Tagline -->
+      <div class="title-hero">
+        <div class="title-atom-stage" aria-hidden="true">
+          <svg class="title-atom-svg" viewBox="0 0 180 180" width="144" height="144">
+            <defs>
+              <radialGradient id="atomHalo" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.34"/>
+                <stop offset="52%" stop-color="#00e5ff" stop-opacity="0.09"/>
+                <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="atomCoreGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#e8feff"/>
+                <stop offset="48%" stop-color="#22f2ff"/>
+                <stop offset="100%" stop-color="#00bcd4"/>
+              </radialGradient>
+            </defs>
+            <circle cx="90" cy="90" r="76" fill="url(#atomHalo)"/>
+            <g class="atom-orbit-spin">
+              <g transform="rotate(0 90 90)">
+                <ellipse cx="90" cy="90" rx="28" ry="66" fill="none" stroke="#00e5ff" stroke-width="2.6" opacity="0.9"/>
+                <circle cx="90" cy="24" r="5" fill="#70f8ff"/>
+              </g>
+              <g transform="rotate(60 90 90)">
+                <ellipse cx="90" cy="90" rx="28" ry="66" fill="none" stroke="#00e5ff" stroke-width="2.6" opacity="0.86"/>
+                <circle cx="90" cy="24" r="5" fill="#70f8ff"/>
+              </g>
+              <g transform="rotate(-60 90 90)">
+                <ellipse cx="90" cy="90" rx="28" ry="66" fill="none" stroke="#00e5ff" stroke-width="2.6" opacity="0.86"/>
+                <circle cx="90" cy="156" r="5" fill="#70f8ff"/>
+              </g>
+            </g>
+            <g class="atom-core-pulse">
+              <circle cx="90" cy="90" r="19" fill="#00e5ff" opacity="0.22"/>
+              <circle cx="90" cy="90" r="12.5" fill="url(#atomCoreGrad)"/>
+            </g>
+          </svg>
+        </div>
+        <div class="title-brand">
+          <h1 class="title-logo" id="titleLogoText">LECTRON</h1>
+          <div class="title-tagline-row">
+            <span class="title-tagline-rule" aria-hidden="true"></span>
+            <span class="title-tagline" data-i18n="title.heroTagline">QUANTUM CHAIN PUZZLE</span>
+            <span class="title-tagline-rule" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Launch Stack: Optional CONTINUE + OVERDRIVE / TACTICAL Cards -->
       <div class="title-primary-stack">
         <div class="title-continue-wrap" id="titleContinueWrap" hidden>
           <button type="button" class="title-continue-btn" id="btnTitleContinue" onclick="continueFromTitle()">
@@ -335,15 +292,33 @@
           </button>
         </div>
 
-        <button type="button" class="title-play-btn" id="btnTitlePlay" onclick="openTitleSetup()">
-          <span class="cta-corner tl" aria-hidden="true"></span>
-          <span class="cta-corner tr" aria-hidden="true"></span>
-          <span class="cta-corner bl" aria-hidden="true"></span>
-          <span class="cta-corner br" aria-hidden="true"></span>
-          <span class="title-play-main"><svg class="ui-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg> <span data-i18n="title.playBtn">新しく始める</span></span>
+        <button type="button" class="title-action-card is-overdrive" id="btnTitleOvd" onclick="selectModeFromTitle('overdrive', this)">
+          <span class="action-card-sheen" aria-hidden="true"></span>
+          <span class="action-card-copy">
+            <span class="action-card-title">OVERDRIVE</span>
+            <span class="action-card-sub" data-i18n="title.ovdCardSub">エンドレス連鎖・ハイスコア</span>
+            <span class="action-card-best" id="titleBestOvd"></span>
+          </span>
+          <span class="action-play-pill">
+            <span data-i18n="title.playPill">PLAY</span>
+            <svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
+          </span>
         </button>
 
-        <button type="button" class="title-daily-btn" id="btnTitleDaily" onclick="startDailyRun()">
+        <button type="button" class="title-action-card is-tactical" id="btnTitleTac" onclick="selectModeFromTitle('tactical', this)">
+          <span class="action-card-copy">
+            <span class="action-card-title">TACTICAL</span>
+            <span class="action-card-sub" data-i18n="title.tacCardSub">1手を読む・戦略パズル</span>
+            <span class="action-card-best" id="titleBestTac"></span>
+          </span>
+          <span class="action-play-pill">
+            <span data-i18n="title.playPill">PLAY</span>
+            <svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
+          </span>
+        </button>
+
+        <!-- Feature-flagged Daily Run button (hidden when ENABLE_DAILY_RUN = false) -->
+        <button type="button" class="title-daily-btn" id="btnTitleDaily" onclick="startDailyRun()" hidden>
           <span class="title-daily-top">
             <span class="title-daily-head-wrap">
               <svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="2.2" y="3.2" width="11.6" height="10.6"/><path d="M2.2 6.5h11.6M5.2 1.8v2.4M10.8 1.8v2.4"/></svg>
@@ -354,86 +329,78 @@
         </button>
       </div>
 
-      <!-- Structured Instrument Dock -->
-      <div class="title-footer">
-        <div class="title-sub-actions">
-          <button type="button" class="btn-ghost title-dock-btn" id="btnTitleCodex" onclick="openCodex()">
-            <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5z"/><path d="M5.5 6h5M5.5 8.8h3.5"/></svg>
-            <span data-i18n="title.codexBtn">図鑑</span>
-          </button>
-          <button type="button" class="btn-ghost title-dock-btn" id="btnTitleHelp" onclick="openHelp()">
-            <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M5.5 5.5a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2.9-1.2 1.8"/><path d="M8 12.2v.6"/></svg>
-            <span data-i18n="title.helpBtn">遊び方</span>
-          </button>
-          <button type="button" class="btn-ghost title-dock-btn" id="btnTitleSettings" onclick="openTuning()">
-            <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M12.4 3.6l-1.3 1.3M4.9 11.1l-1.3 1.3"/></svg>
-            <span data-i18n="title.settingsBtn">設定</span>
-          </button>
-          <button type="button" class="btn-ghost title-dock-btn desktop-only" id="btnTitleQuit" onclick="quitDesktopApp()">
-            <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M8 2v5M4.5 4.2a5.5 5.5 0 1 0 7 0"/></svg>
-            <span data-i18n="title.quitBtn">ゲームを終了</span>
-          </button>
-        </div>
-        <div class="lang-switch title-lang-switch" role="group" aria-label="Language">
-          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangJa" onclick="setLanguage('ja')">日本語</button>
-          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangEn" onclick="setLanguage('en')">English</button>
-          <button type="button" class="btn-ghost lang-btn" id="btnTitleLangZh" onclick="setLanguage('zh-CN')" hidden>中文</button>
-        </div>
+      <!-- Bottom Sub-Actions: RANKING + CODEX -->
+      <div class="title-sub-dock">
+        <button type="button" class="title-sub-btn" id="btnTitleRanking" onclick="openRanking()">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5h7v4a3.5 3.5 0 0 1-7 0v-4zM4.5 4H2.2v1.8A2.2 2.2 0 0 0 4.5 8M11.5 4h2.3v1.8A2.2 2.2 0 0 1 11.5 8M8 10v3.5M5.2 13.5h5.6"/></svg>
+          <span data-i18n="title.rankingBtn">RANKING</span>
+        </button>
+        <button type="button" class="title-sub-btn" id="btnTitleCodex" onclick="openCodex()">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 3.5h4.3c.8 0 1.5.5 1.5 1.2v8.2c0-.6-.7-1.1-1.5-1.1H2.2V3.5zM13.8 3.5H9.5c-.8 0-1.5.5-1.5 1.2v8.2c0-.6.7-1.1 1.5-1.1h4.3V3.5z"/></svg>
+          <span data-i18n="title.codexShort">CODEX</span>
+        </button>
       </div>
     </div>
 
-    <!-- Step 2: Launch Setup (Mode Selection + Unlocked Core/Ascension + Collapsible Seed) -->
+    <!-- Step 2: Post-Clear RUN SETUP View -->
     <div class="title-setup-view" id="titleSetupView" hidden>
-      <div class="title-setup-head">
-        <button type="button" class="btn-ghost title-back-btn" id="btnTitleSetupBack" onclick="closeTitleSetup()"><svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M13 8H3.8M7 4.5L3.5 8 7 11.5"/></svg> <span data-i18n="title.backBtn">戻る</span></button>
-        <div class="title-setup-title-wrap">
-          <div class="title-sec-lbl" data-i18n="title.setupTitle">出撃セットアップ</div>
-        </div>
+      <div class="setup-micro-brand" aria-hidden="true">
+        <span class="setup-micro-rule"></span>
+        <span>LECTRON</span>
+        <span class="setup-micro-rule"></span>
       </div>
+
+      <div class="title-setup-head">
+        <button type="button" class="setup-back-btn" id="btnTitleSetupBack" onclick="closeTitleSetup()" data-i18n-aria="title.backBtn" aria-label="戻る">
+          <svg class="ui-icon" width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3L5.5 8l5 5"/></svg>
+        </button>
+        <div class="setup-title" data-i18n="title.runSetupTitle">RUN SETUP</div>
+        <span class="setup-head-spacer" aria-hidden="true"></span>
+      </div>
+
       <div class="title-challenge-badge" id="titleChallengeBadge" hidden></div>
 
-      <div class="title-core-box" id="titleCoreBox" hidden>
-        <div class="title-sec-lbl" data-i18n="title.coreSection">初期コア選択（QUANTUM CORE）</div>
+      <!-- Mode Segmented Control -->
+      <div class="setup-mode-seg" role="tablist" aria-label="Game Mode">
+        <button type="button" class="setup-seg-btn is-active" id="btnSetupModeOvd" role="tab" aria-selected="true" onclick="selectSetupMode('overdrive')">OVERDRIVE</button>
+        <button type="button" class="setup-seg-btn" id="btnSetupModeTac" role="tab" aria-selected="false" onclick="selectSetupMode('tactical')">TACTICAL</button>
+      </div>
+
+      <!-- SELECT CORE Panel -->
+      <div class="title-core-box setup-panel" id="titleCoreBox" hidden>
+        <div class="setup-panel-lbl" data-i18n="title.selectCoreTitle">SELECT CORE</div>
         <div class="title-core-list" id="titleCoreList" role="radiogroup"></div>
         <div class="title-core-desc" id="titleCoreDesc"></div>
       </div>
 
-      <div class="title-asc-row" id="titleAscRow" hidden>
-        <span class="title-sec-lbl" data-i18n="title.ascLabel">アセンション難易度</span>
+      <!-- DIFFICULTY Stepper Panel -->
+      <div class="title-asc-row setup-panel" id="titleAscRow" hidden>
+        <span class="setup-panel-lbl" data-i18n="title.difficultyLabel">DIFFICULTY</span>
         <div class="asc-stepper">
-          <button type="button" class="btn-ghost asc-btn" id="btnAscDec" onclick="stepAscension(-1)">−</button>
-          <span class="asc-val" id="valTitleAsc">ASC 0 / 解放上限 0</span>
-          <button type="button" class="btn-ghost asc-btn" id="btnAscInc" onclick="stepAscension(1)">+</button>
-        </div>
-      </div>
-
-      <div class="title-mode-launch-box">
-        <div class="title-modes">
-          <button type="button" class="title-mode-card tac" id="btnTitleTac" onclick="startModeFromTitle('tactical')">
-            <div class="title-mode-head">
-              <span class="title-mode-name"><span class="mode-led" aria-hidden="true"></span>TACTICAL</span>
-              <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
-            </div>
-            <div class="title-mode-desc" data-i18n="title.tacSummary">カード選択と異常盤面で挑む戦術パズル</div>
-            <div class="title-mode-best" id="titleBestTac"></div>
+          <button type="button" class="asc-btn" id="btnAscDec" onclick="stepAscension(-1)" aria-label="Decrease Ascension">
+            <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
           </button>
-          <button type="button" class="title-mode-card ovd" id="btnTitleOvd" onclick="startModeFromTitle('overdrive')">
-            <div class="title-mode-head">
-              <span class="title-mode-name"><span class="mode-led" aria-hidden="true"></span>OVERDRIVE</span>
-              <span class="title-mode-arrow"><svg class="ui-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4.5 3l8 5-8 5V3z" fill="currentColor" stroke="none"/></svg></span>
-            </div>
-            <div class="title-mode-desc" data-i18n="title.ovdSummary">経済×電離連鎖でスコアを伸ばす高速モード</div>
-            <div class="title-mode-best" id="titleBestOvd"></div>
+          <span class="asc-val" id="valTitleAsc">ASCENSION 0</span>
+          <button type="button" class="asc-btn" id="btnAscInc" onclick="stepAscension(1)" aria-label="Increase Ascension">
+            <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
           </button>
         </div>
       </div>
 
+      <!-- Optional Seed Input (Collapsible) -->
       <details class="title-seed-details" id="titleSeedRow">
         <summary class="title-seed-summary" data-i18n="title.seedLabel">シード指定（任意）</summary>
         <div class="title-seed-body">
           <input type="text" id="inputSeedRun" class="seed-input" maxlength="32" autocomplete="off" data-i18n-placeholder="title.seedPlaceholder" placeholder="空欄で通常公式ラン">
         </div>
       </details>
+
+      <!-- Bottom Fixed Primary Launch Button -->
+      <div class="setup-launch-dock">
+        <button type="button" class="setup-start-btn" id="btnSetupStart" onclick="launchFromRunSetup(this)">
+          <span data-i18n="title.startRunBtn">START RUN</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -661,6 +628,24 @@
   </div>
 </div>
 
+<!-- 2-Division Official / Local Ranking Modal (PR #37) -->
+<div class="overlay" id="rankingOverlay" role="dialog" aria-labelledby="rankingTitle">
+  <div class="modal ranking-modal">
+    <div class="modal-head">
+      <div class="ranking-head-left">
+        <div class="modal-title" id="rankingTitle" data-i18n="ranking.title">RANKING · 歴代スコア</div>
+        <span class="ranking-source-badge" id="rankingSourceBadge" data-i18n="ranking.sourceLocal">LOCAL RECORDS</span>
+      </div>
+      <button type="button" class="btn-ghost" id="btnRankingClose" onclick="closeModal('rankingOverlay')" data-i18n="ranking.close">閉じる</button>
+    </div>
+    <div class="ranking-tabs" role="tablist">
+      <button type="button" class="btn-ghost ranking-tab active-lang" id="rankingTabOverdrive" role="tab" aria-selected="true" onclick="setRankingTab('overdrive')" data-i18n="ranking.tabOverdrive">OVERDRIVE</button>
+      <button type="button" class="btn-ghost ranking-tab" id="rankingTabTactical" role="tab" aria-selected="false" onclick="setRankingTab('tactical')" data-i18n="ranking.tabTactical">TACTICAL</button>
+    </div>
+    <div class="ranking-body" id="rankingList"></div>
+  </div>
+</div>
+
 <!-- Run Victory Modal (Phase 4B) -->
 <div class="overlay" id="victoryOverlay" role="dialog" aria-labelledby="victoryTitle">
   <div class="modal" style="text-align:center;">
@@ -720,7 +705,19 @@
 <div class="overlay" id="resultOverlay" role="dialog" aria-labelledby="resTitle">
   <div class="modal" style="text-align:center;">
     <div class="modal-title" id="resTitle" style="color:var(--pink);">RUN ENDED</div>
+    <div class="res-rank-badge" id="resultRankBadge" hidden></div>
     <div id="resBody" style="font-size:13px;color:var(--ink2);line-height:1.6;"></div>
+    <div class="res-rank-section" id="resultRankSection">
+      <div class="res-rank-submit-box" id="resultRankSubmitBox">
+        <div class="res-rank-submit-head" data-i18n="result.rankSubmitTitle">公式ランキング登録</div>
+        <div class="res-rank-form">
+          <input type="text" id="inputRankNickname" class="rank-nick-input" maxlength="12" autocomplete="nickname" data-i18n-placeholder="result.nicknamePlaceholder" placeholder="ニックネーム（最大12文字）">
+          <button type="button" class="btn-submit-score" id="btnSubmitScore" onclick="submitOfficialScore()" data-i18n="result.submitScoreBtn">SUBMIT SCORE</button>
+        </div>
+        <div class="res-rank-status" id="rankSubmitStatus" role="status" aria-live="polite"></div>
+      </div>
+      <div class="res-rank-unofficial" id="resultRankUnofficialNote" hidden data-i18n="result.unofficialRankNote">非公式ランのためランキング登録はできません</div>
+    </div>
     <div class="res-share-actions">
       <button type="button" class="btn-share-x" id="btnResultShareX" onclick="shareRunToX()">
         <svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" stroke="none" aria-hidden="true"><path d="M9.4 6.8L14.5 1h-1.3L8.8 6 5.2 1H1l5.4 7.7L1 15h1.3l4.7-5.3L10.8 15H15L9.4 6.8zm-1.8 2l-.6-.8L2.8 2h2l3.7 5.2.6.8 4.8 6.8h-2L7.6 8.8z"/></svg>

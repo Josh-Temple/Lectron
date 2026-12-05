@@ -1,0 +1,21 @@
+-- Lectron Official 2-Division Ranking Schema (Cloudflare D1)
+-- Modes: 'overdrive', 'tactical'
+
+CREATE TABLE IF NOT EXISTS official_records (
+    id TEXT PRIMARY KEY,
+    client_uuid TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK (mode IN ('overdrive', 'tactical')),
+    nickname TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    stage INTEGER NOT NULL,
+    max_chain INTEGER NOT NULL,
+    core_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    verified INTEGER DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_records_mode_score
+ON official_records (mode, score DESC, created_at ASC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_client_best_record
+ON official_records (client_uuid, mode);
