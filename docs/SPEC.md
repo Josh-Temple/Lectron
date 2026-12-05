@@ -441,6 +441,20 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `#titleSetupView` は戻るボタン（`#btnTitleSetupBack`）＋見出しの簡潔なヘッダー下に、解放済みの場合のみ `#titleCoreBox`・`#titleAscRow` を表示し、主役となる `TACTICAL` / `OVERDRIVE` カード（モード名・LEDドット・1行要約・自己ベスト）を配置。任意シード入力（`#titleSeedRow` / `#inputSeedRun`）はモードカード下の折り畳み `<details>` へ収納する。
   - `#helpOverlay` / `#tuneOverlay` / `#codexOverlay` / `#customOverlay` / `#resultOverlay` / `#shopOverlay` / `#victoryOverlay` 等の全モーダル（`.modal`）を統一されたオブシディアンサーフェス・1pxシアン/スレート枠・四隅シアンブラケット装飾へ刷新する。
 
+## 5.13 SNS / X バイラル共有・Concept C 1200×675 戦績カードPNG・挑戦状シードURL
+
+- **X ポスト共有 ＆ 挑戦状URLビルダー（`src/ui/share.js`）**：
+  - `buildSharePayload(game, opts)` により、Unicode絵文字を一切使用せず幾何学文字（`■`, `□`, `//`, `|`）のみで構成された4行のタイムライン向けポスト文を生成する（1行目：`LECTRON // DAILY YYYY-MM-DD` または `LECTRON // OVERDRIVE` / `LECTRON // TACTICAL`＋任意タグ、2行目：到達ステージ＋勝利/ランタグ＋6ブロック進行ゲージ `[■■■■□□]`＋`formatScore` スコア＋最大連鎖、3行目：コア名＋装備レリック数、4行目：`#Lectron` または `#Lectron #LectronDaily`）。
+  - `shareUrl` は `http:`/`https:` ホスト時は `win.location.origin + win.location.pathname`（それ以外は `https://josh-temple.github.io/Lectron/`）を基点とし、デイリーラン時は `?daily=YYYY-MM-DD`、シードラン時は `?mode=<mode>&seed=<sanitizedSeed>` を自動付与する。`xIntentUrl` は `https://twitter.com/intent/tweet?text=...&url=...` を `encodeURIComponent` で厳密エンコードする。
+  - `parseChallengeParams(searchStr)` は `?mode=tactical|overdrive`、`?seed=<英数字/_/- 最大32文字>`、`?daily=YYYY-MM-DD`（暦日妥当性検証付き）を厳格サニタイズし、HTML/スクリプト断片や不正文字を排除する。
+- **Concept C 1200×675（16:9）戦績カードPNG生成（`src/render/shareCard.js`）**：
+  - 外部ライブラリおよび `ctx.shadowBlur` を一切使用せず、`createRadialGradient`・二重スケールヘアラインシアン格子・L字シアンコーナーブラケット・レイヤー透過ストロークのみで **1200×675** 戦績カードを描画する（`renderResultCardCanvas`）。
+  - ヘッダー（`LECTRON` ワードマーク・モードバッジ・`VICTORY`/`RUN LOG` ピル・日付/シード表示）、左側テレメトリ（`TOTAL SCORE` / `STAGE` / `MAX CHAIN` / `CORE` / `RELICS` / 6セグメント進行バー）、右側センターピース（`000/090/180/270` 目盛り付きベクターキャリブレーションレティクル・3軸傾斜楕円軌道・多層放射グラデーション電子雲炉心）、フッター（URL＋ハッシュタグ）を備える。
+  - `shareOrDownloadResultCard` はモバイル対応環境で `navigator.canShare({ files: [file] })` ＋ `navigator.share({ files: [file], title: 'Lectron', text, url })` によるネイティブ画像共有を優先し、非対応環境（PCブラウザ等）では `lectron-<mode>-s<stage>.png` のPNGダウンロード＋トースト通知へ安全にフォールバックする。
+- **リザルト画面共有コントロール ＆ 挑戦状URL自動セットアップ（`#resultOverlay`, `src/main.js`, `src/ui/modals.js`）**：
+  - `#resultOverlay` に Concept C 統一デザインの共有アクション行（`#btnResultShareX`：`Xでポスト` / `Post on X`、`#btnResultShareCard`：`戦績カード保存/共有` / `Share Card PNG`）を既存の `#btnCopyShare`・タイトル帰還・リトライ導線と並設する。
+  - 起動時に `parseChallengeParams(win.location.search)` を評価し、`?seed=...`（および任意 `?mode=...`）検出時は `#inputSeedRun` への自動入力・`#titleSetupView` 展開・`<details id="titleSeedRow">` 自動開放・`#titleChallengeBadge` 表示・対象モードカード強調・トースト通知を行い、出撃時に決定論的シードラン（`isSeededRun: true`, `SEEDED` バッジ、公式ベスト・メタ非更新）を開始する。`?daily=YYYY-MM-DD` 検出時は `#btnTitleDaily` を強調・日付バッジ反映・トースト通知し、1タップで該当日のデイリーランを開始できる。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

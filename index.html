@@ -390,6 +390,7 @@
           <div class="title-sec-lbl" data-i18n="title.setupTitle">出撃セットアップ</div>
         </div>
       </div>
+      <div class="title-challenge-badge" id="titleChallengeBadge" hidden></div>
 
       <div class="title-core-box" id="titleCoreBox" hidden>
         <div class="title-sec-lbl" data-i18n="title.coreSection">初期コア選択（QUANTUM CORE）</div>
@@ -430,7 +431,7 @@
       <details class="title-seed-details" id="titleSeedRow">
         <summary class="title-seed-summary" data-i18n="title.seedLabel">シード指定（任意）</summary>
         <div class="title-seed-body">
-          <input type="text" id="inputSeedRun" class="seed-input" maxlength="24" autocomplete="off" data-i18n-placeholder="title.seedPlaceholder" placeholder="空欄で通常公式ラン">
+          <input type="text" id="inputSeedRun" class="seed-input" maxlength="32" autocomplete="off" data-i18n-placeholder="title.seedPlaceholder" placeholder="空欄で通常公式ラン">
         </div>
       </details>
     </div>
@@ -720,9 +721,18 @@
   <div class="modal" style="text-align:center;">
     <div class="modal-title" id="resTitle" style="color:var(--pink);">RUN ENDED</div>
     <div id="resBody" style="font-size:13px;color:var(--ink2);line-height:1.6;"></div>
+    <div class="res-share-actions">
+      <button type="button" class="btn-share-x" id="btnResultShareX" onclick="shareRunToX()">
+        <svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" stroke="none" aria-hidden="true"><path d="M9.4 6.8L14.5 1h-1.3L8.8 6 5.2 1H1l5.4 7.7L1 15h1.3l4.7-5.3L10.8 15H15L9.4 6.8zm-1.8 2l-.6-.8L2.8 2h2l3.7 5.2.6.8 4.8 6.8h-2L7.6 8.8z"/></svg>
+        <span data-i18n="result.shareXBtn">Xでポスト</span>
+      </button>
+      <button type="button" class="btn-share-card" id="btnResultShareCard" onclick="shareResultCard()">
+        <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="12" height="10"/><path d="M8 5.5v4.5M6 8l2 2 2-2"/></svg>
+        <span data-i18n="result.shareCardBtn">戦績カード保存/共有</span>
+      </button>
+    </div>
     <div class="res-actions">
       <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()" data-i18n="result.copyBtn">戦績をコピー</button>
-      <button class="btn-ghost" id="btnExportCard" onclick="exportBuildCard()" data-i18n="result.cardBtn">ビルドカード保存</button>
       <button class="btn-ghost" id="btnResultTitle" onclick="returnToTitleFromResult()" data-i18n="result.titleBtn">タイトルへ戻る</button>
       <button class="btn-primary" onclick="restartRun()" data-i18n="result.retryBtn">もう一度挑戦する</button>
     </div>

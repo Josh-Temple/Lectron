@@ -402,7 +402,7 @@ export function saveRecords(game) {
 }
 
 export function commitBestRecords(game) {
-  if (game.state.isCustomRun || game.state.isDebugUsed) return;
+  if (game.state.isCustomRun || game.state.isDebugUsed || game.state.isSeededRun) return;
   const rec = game.records[game.mode];
   let changed = false;
   if (game.state.stage > rec.stage) { rec.stage = game.state.stage; changed = true; }
@@ -425,7 +425,7 @@ export function shouldAutosaveStage(game) {
   const mut = inv.mutations;
   const hasUpg = game.mode === 'overdrive' && Object.values(inv.upgrades || {}).some(v => v > 0);
   return game.state.stage > 1 || inv.owned.length > 0 || game.state.coins !== 4 ||
-    mut.cross > 0 || mut.golden > 0 || mut.prism > 0 || hasUpg || game.state.isCustomRun || game.state.isDebugUsed;
+    mut.cross > 0 || mut.golden > 0 || mut.prism > 0 || hasUpg || game.state.isCustomRun || game.state.isDebugUsed || game.state.isSeededRun;
 }
 
 export function serializeGrid(game) {
@@ -449,6 +449,10 @@ export function saveRunState(game, phase = 'stage') {
       phase,
       isCustomRun: !!state.isCustomRun,
       isDebugUsed: !!state.isDebugUsed,
+      isSeededRun: !!state.isSeededRun,
+      customSeed: state.customSeed || '',
+      isDailyRun: !!state.isDailyRun,
+      dailyDate: state.dailyDate || null,
       runTuning: state.isCustomRun ? { ...game.tuning } : null,
       tacticalRoute: mode === 'tactical' ? game.tacticalRoute : null,
       stage: state.stage,
@@ -568,6 +572,10 @@ export function restoreRunState(game, deps) {
     Object.assign(game.tuning, defaultTuning());
     state.isCustomRun = saved.isCustomRun === true;
     state.isDebugUsed = saved.isDebugUsed === true;
+    state.isSeededRun = saved.isSeededRun === true;
+    state.customSeed = typeof saved.customSeed === 'string' ? saved.customSeed : '';
+    state.isDailyRun = saved.isDailyRun === true;
+    state.dailyDate = typeof saved.dailyDate === 'string' ? saved.dailyDate : null;
     if (state.isCustomRun && saved.runTuning) {
       Object.assign(game.tuning, validateTuning(saved.runTuning).values);
     } else if (isTuningCustom(game.tuning)) {

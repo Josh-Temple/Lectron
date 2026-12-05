@@ -2170,3 +2170,230 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: Post-Clear Endless Wall (OVERDRIVE Stage 19+ super-exponential target/refill/openingLv & TACTICAL Area 4+ bLv/hazards/double-anomaly/pulse-economy)');
 }
+
+// SNS / X Virality Step 1: X Post Share, Concept C 1200x675 Result Card PNG, and Challenge Seed URL Auto-Launch
+{
+  const { buildSharePayload, parseChallengeParams, DEFAULT_SHARE_BASE_URL } = await import('../src/ui/share.js');
+  const { renderResultCardCanvas, CARD_WIDTH, CARD_HEIGHT } = await import('../src/render/shareCard.js');
+  const { createI18n } = await import('../src/i18n/index.js');
+  const emojiRe = /\p{Extended_Pictographic}/u;
+
+  // 1) parseChallengeParams validation & strict XSS sanitization
+  assert.deepEqual(
+    parseChallengeParams('?mode=overdrive&seed=QUANTUM_42-x'),
+    { mode: 'overdrive', seed: 'QUANTUM_42-x', daily: null, hasChallenge: true }
+  );
+  assert.deepEqual(
+    parseChallengeParams('?mode=TACTICAL&seed=Lab_01'),
+    { mode: 'tactical', seed: 'Lab_01', daily: null, hasChallenge: true }
+  );
+  assert.deepEqual(
+    parseChallengeParams('?mode=godmode&seed=SafeSeed'),
+    { mode: null, seed: 'SafeSeed', daily: null, hasChallenge: true }
+  );
+  const xssScript = parseChallengeParams('?seed=<script>alert(1)</script>');
+  assert.ok(!/[<>'"`()/\\]/.test(xssScript.seed || ''), 'Script tags and punctuation stripped from seed');
+  const xssImg = parseChallengeParams('?seed=<img src=x onerror=alert(1)>');
+  assert.equal(xssImg.seed, null, 'Pure HTML tag payload sanitizes to null');
+  const longSeed = parseChallengeParams(`?seed=${'Z'.repeat(64)}`);
+  assert.equal(longSeed.seed.length, 32, 'Seed clamped strictly to 32 chars');
+  assert.deepEqual(
+    parseChallengeParams('?daily=2026-12-05'),
+    { mode: null, seed: null, daily: '2026-12-05', hasChallenge: true }
+  );
+  assert.equal(parseChallengeParams('?daily=2026-02-30').daily, null, 'Invalid calendar date rejected');
+  assert.equal(parseChallengeParams('?daily=2026-99-99').daily, null, 'Out-of-range month/day rejected');
+  assert.equal(parseChallengeParams('?daily=not-a-date').hasChallenge, false);
+
+  // 2) buildSharePayload: zero emojis, 4 lines, 6-block gauge, X intent URL, challenge & daily URLs
+  const enI18n = createI18n('en');
+  const jaI18n = createI18n('ja');
+  const ovdShareRun = launch({ navLang: 'en-US' });
+  ovdShareRun.w.switchMode('overdrive');
+  ovdShareRun.t.state.stage = 18;
+  ovdShareRun.t.state.victoryAchieved = true;
+  ovdShareRun.t.state.runScore = 2.96e28;
+  ovdShareRun.t.state.maxChainRun = 42;
+  ovdShareRun.t.state.coreId = 'standard';
+  ovdShareRun.t.state.inv.overdrive.equipped = ['wall_reflect', 'cross_burst'];
+
+  const enPayload = buildSharePayload(ovdShareRun.t.game, { t: enI18n.t, lang: 'en' });
+  assert.ok(!emojiRe.test(enPayload.text), 'English share text has zero Unicode emojis');
+  const enLines = enPayload.text.split('\n');
+  assert.equal(enLines.length, 4, 'Share text has 4 crisp lines');
+  assert.equal(enLines[0], 'LECTRON // OVERDRIVE');
+  assert.ok(enLines[1].includes('A6-3 (S18)') && enLines[1].includes('VICTORY') && enLines[1].includes('[■■■■■■]') && enLines[1].includes('2.96e28') && enLines[1].includes('42'));
+  assert.ok(enLines[2].includes('Core:') && enLines[2].includes('Relics: 2/6'));
+  assert.equal(enLines[3], '#Lectron');
+  assert.equal(enPayload.shareUrl, DEFAULT_SHARE_BASE_URL);
+  assert.ok(enPayload.xIntentUrl.startsWith('https://twitter.com/intent/tweet?text='));
+  const intentParsed = new URL(enPayload.xIntentUrl);
+  assert.equal(intentParsed.searchParams.get('text'), enPayload.text);
+  assert.equal(intentParsed.searchParams.get('url'), enPayload.shareUrl);
+
+  const jaPayload = buildSharePayload(ovdShareRun.t.game, {
+    t: jaI18n.t,
+    lang: 'ja',
+    win: { location: { protocol: 'https:', origin: 'https://example.com', pathname: '/Lectron/' } }
+  });
+  assert.ok(!emojiRe.test(jaPayload.text), 'Japanese share text has zero Unicode emojis');
+  assert.ok(jaPayload.text.includes('スコア 2.96e28') && jaPayload.text.includes('最大連鎖 42'));
+  assert.equal(jaPayload.shareUrl, 'https://example.com/Lectron/');
+
+  // Seeded TACTICAL run progress gauge (Stage 11 -> 4/6 blocks) & challenge URL
+  const seededPayload = buildSharePayload({
+    mode: 'tactical',
+    tuning: ovdShareRun.t.tuning,
+    state: {
+      stage: 11,
+      victoryAchieved: false,
+      runScore: 4820,
+      maxChainRun: 17,
+      coreId: 'mirror',
+      isSeededRun: true,
+      customSeed: 'LAB_09',
+      inv: { tactical: { equipped: ['first_pierce', 'thaw_wave'] } }
+    }
+  }, { t: enI18n.t, lang: 'en' });
+  assert.ok(seededPayload.text.startsWith('LECTRON // TACTICAL [SEED:LAB_09]\n'));
+  assert.ok(seededPayload.text.includes('[■■■■□□]'), 'Stage 11 renders 4/6 progress gauge');
+  assert.equal(seededPayload.shareUrl, `${DEFAULT_SHARE_BASE_URL}?mode=tactical&seed=LAB_09`);
+
+  // Daily run share payload
+  const dailyPayload = buildSharePayload({
+    mode: 'overdrive',
+    tuning: ovdShareRun.t.tuning,
+    state: {
+      stage: 9,
+      victoryAchieved: false,
+      runScore: 95000,
+      maxChainRun: 26,
+      coreId: 'standard',
+      isDailyRun: true,
+      dailyDate: '2026-12-05',
+      inv: { overdrive: { equipped: ['wall_reflect'] } }
+    }
+  }, { t: enI18n.t, lang: 'en' });
+  assert.ok(dailyPayload.text.startsWith('LECTRON // DAILY 2026-12-05\n'));
+  assert.ok(dailyPayload.text.endsWith('#Lectron #LectronDaily'));
+  assert.equal(dailyPayload.shareUrl, `${DEFAULT_SHARE_BASE_URL}?daily=2026-12-05`);
+
+  // 3) #btnResultShareX & #btnResultShareCard wiring (native Web Share + desktop PNG download fallback)
+  let openedUrl = '';
+  let openedTarget = '';
+  let openedFeatures = '';
+  ovdShareRun.w.open = (u, target, features) => { openedUrl = u; openedTarget = target; openedFeatures = features; };
+  assert.ok(ovdShareRun.el('btnResultShareX'), '#btnResultShareX exists');
+  assert.ok(ovdShareRun.el('btnResultShareCard'), '#btnResultShareCard exists');
+  ovdShareRun.t.onGameOver();
+  const xRes = ovdShareRun.w.shareRunToX();
+  assert.equal(openedUrl, xRes.xIntentUrl);
+  assert.equal(openedTarget, '_blank');
+  assert.equal(openedFeatures, 'noopener,noreferrer');
+
+  // Native Web Share branch
+  let sharedBundle = null;
+  class MockFile {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  }
+  ovdShareRun.w.File = MockFile;
+  const origCreateEl = ovdShareRun.w.document.createElement;
+  let lastAnchor = null;
+  ovdShareRun.w.document.createElement = tag => {
+    const node = origCreateEl(tag);
+    if (tag === 'canvas') {
+      node.toBlob = cb => cb(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }));
+      node.toDataURL = () => 'data:image/png;base64,iVBORw0KGgo=';
+    }
+    if (tag === 'a') {
+      node.clicked = false;
+      node.click = () => { node.clicked = true; };
+      lastAnchor = node;
+    }
+    return node;
+  };
+  ovdShareRun.w.navigator.canShare = d => Array.isArray(d?.files) && d.files.length === 1;
+  ovdShareRun.w.navigator.share = async d => { sharedBundle = d; };
+  const shareOutcome = await ovdShareRun.w.shareResultCard();
+  assert.equal(shareOutcome.ok, true);
+  assert.equal(shareOutcome.method, 'share');
+  assert.equal(sharedBundle.files[0].name, 'lectron-overdrive-s18.png');
+  assert.equal(sharedBundle.files[0].type, 'image/png');
+  assert.equal(sharedBundle.title, 'Lectron');
+
+  // Desktop PNG download fallback branch (when canShare unavailable)
+  ovdShareRun.w.navigator.canShare = undefined;
+  ovdShareRun.w.navigator.share = undefined;
+  const dlOutcome = await ovdShareRun.w.shareResultCard();
+  assert.equal(dlOutcome.ok, true);
+  assert.equal(dlOutcome.method, 'download');
+  assert.equal(lastAnchor.clicked, true);
+  assert.equal(lastAnchor.download, 'lectron-overdrive-s18.png');
+
+  // 4) renderResultCardCanvas on a recording mock 2D context (1200x675, radial gradients, reticle, zero shadowBlur)
+  const recordedTexts = [];
+  let radialCount = 0;
+  let usedShadowBlur = false;
+  const mockCanvas = {
+    width: 0,
+    height: 0,
+    getContext() {
+      return new Proxy({}, {
+        get(target, prop) {
+          if (prop === 'shadowBlur') usedShadowBlur = true;
+          if (prop === 'createRadialGradient') return () => { radialCount++; return { addColorStop() {} }; };
+          if (prop === 'fillText') return (txt) => { recordedTexts.push(String(txt)); };
+          if (prop === 'measureText') return (txt) => ({ width: String(txt).length * 9 });
+          return target[prop] ?? (() => {});
+        },
+        set(target, prop, val) {
+          if (prop === 'shadowBlur') usedShadowBlur = true;
+          target[prop] = val;
+          return true;
+        }
+      });
+    }
+  };
+  const rendered = renderResultCardCanvas(ovdShareRun.t.game, { canvas: mockCanvas, t: enI18n.t, lang: 'en' });
+  assert.equal(rendered.width, CARD_WIDTH);
+  assert.equal(rendered.height, CARD_HEIGHT);
+  assert.equal(CARD_WIDTH, 1200);
+  assert.equal(CARD_HEIGHT, 675);
+  assert.equal(usedShadowBlur, false, 'Result card renderer must NEVER touch shadowBlur');
+  assert.ok(radialCount >= 4, 'Result card uses layered radial gradients for glows and nucleus');
+  const joinedTexts = recordedTexts.join(' | ');
+  for (const token of ['LECTRON', 'OVERDRIVE', 'VICTORY', '2.96e28', 'A6-3 / S18', '42x', '[■■■■■■]', '000', '090', '180', '270', 'josh-temple.github.io/Lectron', '#Lectron']) {
+    assert.ok(joinedTexts.includes(token), `Result card missing expected telemetry token: ${token}`);
+  }
+  assert.ok(!emojiRe.test(joinedTexts), 'Result card contains zero Unicode emojis');
+
+  // 5) Challenge URL auto-setup on boot (?mode & ?seed, and ?daily)
+  const chalSeedA = launch({ search: '?mode=overdrive&seed=QUANTUM_42', navLang: 'ja-JP' });
+  assert.equal(chalSeedA.el('titleSetupView').hidden, false, 'Challenge seed opens #titleSetupView');
+  assert.equal(chalSeedA.el('titleMainView').hidden, true);
+  assert.equal(chalSeedA.el('inputSeedRun').value, 'QUANTUM_42', 'Challenge seed pre-fills #inputSeedRun');
+  assert.equal(chalSeedA.el('titleSeedRow').open, true, 'Challenge seed expands seed <details>');
+  assert.equal(chalSeedA.el('titleChallengeBadge').hidden, false, 'Challenge badge visible');
+  assert.ok(chalSeedA.el('btnTitleOvd').classList.contains('is-challenge-target'), 'Target mode highlighted');
+  assert.ok(chalSeedA.el('toast').textContent.includes('QUANTUM_42'), 'Challenge toast shown');
+  chalSeedA.w.startModeFromTitle('overdrive');
+  assert.equal(chalSeedA.t.state.isSeededRun, true);
+  assert.equal(chalSeedA.t.state.customSeed, 'QUANTUM_42');
+  assert.equal(chalSeedA.el('runModeBadge').textContent, 'SEEDED');
+  const seededGridA = JSON.stringify(chalSeedA.t.getGrid());
+
+  const chalSeedB = launch({ search: '?mode=overdrive&seed=QUANTUM_42', navLang: 'ja-JP' });
+  chalSeedB.w.startModeFromTitle('overdrive');
+  assert.equal(JSON.stringify(chalSeedB.t.getGrid()), seededGridA, 'Same challenge seed reproduces identical board');
+
+  const chalDaily = launch({ search: '?daily=2026-12-05', navLang: 'en-US' });
+  assert.equal(chalDaily.el('titleMainView').hidden, false);
+  assert.ok(chalDaily.el('btnTitleDaily').classList.contains('is-challenge-target'), 'Daily button highlighted');
+  assert.equal(chalDaily.el('titleDailyBadge').textContent, '2026-12-05');
+  assert.ok(chalDaily.el('toast').textContent.includes('2026-12-05'));
+  chalDaily.w.startDailyRun();
+  assert.equal(chalDaily.t.state.isDailyRun, true);
+  assert.equal(chalDaily.t.state.dailyDate, '2026-12-05');
+
+  console.log('PASS: SNS / X Virality Step 1 (parseChallengeParams XSS-safe, buildSharePayload zero-emoji/URLs, #btnResultShareX & #btnResultShareCard Web Share + PNG fallback, Concept C 1200x675 shareCard zero-shadowBlur, Challenge URL boot auto-setup)');
+}

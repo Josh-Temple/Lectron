@@ -27,6 +27,8 @@ import {
 } from '../core/state.js';
 import { enterTacticalRoute } from '../core/tactical.js';
 import { startStage } from '../core/simulation.js';
+import { buildSharePayload } from './share.js';
+import { shareOrDownloadResultCard } from '../render/shareCard.js';
 
 export function createModals({
   game,
@@ -324,10 +326,11 @@ export function createModals({
   }
 
   function runTagLabel() {
-    const { isCustomRun, isDebugUsed } = game.state;
+    const { isCustomRun, isDebugUsed, isSeededRun } = game.state;
     if (isCustomRun && isDebugUsed) return 'CUSTOM · DEV';
     if (isDebugUsed) return 'DEV';
     if (isCustomRun) return 'CUSTOM';
+    if (isSeededRun) return 'SEEDED';
     return '';
   }
 
@@ -442,11 +445,67 @@ export function createModals({
     if (decBtn) decBtn.disabled = curAsc <= 0;
     if (incBtn) incBtn.disabled = curAsc >= maxAsc;
 
-    const daily = getDailyConfig();
+    const daily = getDailyConfig(game.challengeDailyDate || undefined);
     const dHead = doc.getElementById('titleDailyHead');
     const dBadge = doc.getElementById('titleDailyBadge');
+    const dBtn = doc.getElementById('btnTitleDaily');
     if (dHead) dHead.textContent = t('title.dailyBtn');
     if (dBadge) dBadge.textContent = daily.dateKey;
+    if (dBtn) dBtn.classList.toggle('is-challenge-target', Boolean(game.challengeDailyDate));
+
+    const badgeEl = doc.getElementById('titleChallengeBadge');
+    if (badgeEl) {
+      if (game.challengeSeed) {
+        badgeEl.hidden = false;
+        badgeEl.textContent = game.challengeMode
+          ? t('title.challengeBadgeMode', { mode: game.challengeMode.toUpperCase(), seed: game.challengeSeed })
+          : t('title.challengeBadge', { seed: game.challengeSeed });
+      } else {
+        badgeEl.hidden = true;
+        badgeEl.textContent = '';
+      }
+    }
+  }
+
+  function applyChallengeFromUrl(challenge) {
+    if (!challenge || !challenge.hasChallenge) return false;
+    const tacBtn = doc.getElementById('btnTitleTac');
+    const ovdBtn = doc.getElementById('btnTitleOvd');
+    const dailyBtn = doc.getElementById('btnTitleDaily');
+    tacBtn?.classList.remove('is-challenge-target');
+    ovdBtn?.classList.remove('is-challenge-target');
+    dailyBtn?.classList.remove('is-challenge-target');
+
+    if (challenge.seed) {
+      game.challengeDailyDate = null;
+      game.challengeSeed = challenge.seed;
+      game.challengeMode = challenge.mode || null;
+      const seedInput = doc.getElementById('inputSeedRun');
+      if (seedInput) seedInput.value = challenge.seed;
+      const seedDetails = doc.getElementById('titleSeedRow');
+      if (seedDetails) {
+        seedDetails.open = true;
+        seedDetails.setAttribute?.('open', '');
+      }
+      renderTitleScreen();
+      setTitleStep('setup');
+      if (challenge.mode === 'tactical') tacBtn?.classList.add('is-challenge-target');
+      else if (challenge.mode === 'overdrive') ovdBtn?.classList.add('is-challenge-target');
+      showToast(t('toast.challengeSeedLoaded', { seed: challenge.seed }), '#00e5ff');
+      return true;
+    }
+
+    if (challenge.daily) {
+      game.challengeSeed = null;
+      game.challengeMode = null;
+      game.challengeDailyDate = challenge.daily;
+      renderTitleScreen();
+      setTitleStep('main');
+      dailyBtn?.classList.add('is-challenge-target');
+      showToast(t('toast.challengeDailyLoaded', { date: challenge.daily }), '#00e58b');
+      return true;
+    }
+    return false;
   }
 
   function selectTitleCore(id) {
@@ -619,7 +678,7 @@ export function createModals({
 
   function renderResultModal() {
     const { state } = game;
-    const unranked = state.isCustomRun || state.isDebugUsed;
+    const unranked = state.isCustomRun || state.isDebugUsed || state.isSeededRun;
     const prev = state.startBest || { stage: 0, score: 0, chain: 0 };
     const isNewStage = !unranked && state.stage > prev.stage;
     const isNewScore = !unranked && state.runScore > prev.score && state.runScore > 0;
@@ -643,6 +702,7 @@ export function createModals({
       eq: inv.equipped.length,
       max: maxS
     }) + (state.isDailyRun ? ' #LectronDaily' : '');
+    state.lastSharePayload = buildSharePayload(game, { t, lang: i18n.getLang(), win });
 
     const badge = `<span class="new-best-badge">${t('result.newBest')}</span>`;
     const best = game.records[game.mode];
@@ -868,51 +928,36 @@ export function createModals({
     renderTutorialStep();
   }
 
-  function exportBuildCard() {
-    const c = doc.createElement('canvas');
-    c.width = 640;
-    c.height = 360;
-    const g = c.getContext?.('2d');
-    if (!g) {
-      showToast(t('result.cardFail'), '#ff70ab');
-      return;
-    }
-    g.fillStyle = '#070b14';
-    g.fillRect(0, 0, 640, 360);
-    g.strokeStyle = '#00e5ff';
-    g.lineWidth = 3;
-    g.strokeRect(10, 10, 620, 340);
-    g.fillStyle = '#00e5ff';
-    g.font = 'bold 26px sans-serif';
-    g.fillText('LECTRON // BUILD CARD', 28, 52);
-    g.fillStyle = '#e2e8f0';
-    g.font = '16px monospace';
-    const modeLabel = game.mode === 'tactical' ? 'TACTICAL' : 'OVERDRIVE';
-    const scoreTxt = formatScore(game.state.runScore || 0);
-    const seedTxt = game.state.isSeededRun ? ` | SEED: ${game.state.customSeed}` : '';
-    g.fillText(`MODE: ${modeLabel} | STAGE: ${game.state.stage} | CORE: ${game.state.coreId}${seedTxt}`, 28, 88);
-    g.fillText(`SCORE: ${scoreTxt} | MAX CHAIN: ${game.state.maxChainRun || 0}`, 28, 118);
-    const inv = game.state.inv?.[game.mode];
-    const eq = inv?.equipped || [];
-    g.fillStyle = '#94a3b8';
-    g.font = '14px monospace';
-    g.fillText(`RELICS (${eq.length}):`, 28, 158);
-    g.fillStyle = '#f8fafc';
-    eq.slice(0, 12).forEach((rid, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      g.fillText(`- ${t(`relic.${rid}.name`)}`, 28 + col * 295, 186 + row * 24);
-    });
+  function shareRunToX() {
+    const payload = buildSharePayload(game, { t, lang: i18n.getLang(), win });
+    game.state.lastSharePayload = payload;
+    audio.mechClick('equip');
     try {
-      const url = c.toDataURL('image/png');
-      const a = doc.createElement('a');
-      a.href = url;
-      a.download = `lectron-${game.mode}-s${game.state.stage}.png`;
-      a.click?.();
-      showToast(t('result.cardSaved'), '#00e58b');
+      win.open?.(payload.xIntentUrl, '_blank', 'noopener,noreferrer');
+      showToast(t('toast.shareXOpened'), '#00e5ff');
     } catch (_) {
+      showToast(t('toast.shareFailed'), '#ffb020');
+    }
+    return payload;
+  }
+
+  async function shareResultCard() {
+    const payload = buildSharePayload(game, { t, lang: i18n.getLang(), win });
+    game.state.lastSharePayload = payload;
+    audio.mechClick('equip');
+    const res = await shareOrDownloadResultCard(game, payload, win, doc, { t, lang: i18n.getLang() });
+    if (res.ok && res.method === 'share') {
+      showToast(t('toast.cardShared'), '#00e58b');
+    } else if (res.ok && res.method === 'download') {
+      showToast(t('toast.cardDownloaded'), '#00e58b');
+    } else if (!res.aborted) {
       showToast(t('result.cardFail'), '#ff70ab');
     }
+    return res;
+  }
+
+  function exportBuildCard() {
+    return shareResultCard();
   }
 
   return {
@@ -923,7 +968,10 @@ export function createModals({
     openTutorial,
     closeTutorial,
     stepTutorial,
+    shareRunToX,
+    shareResultCard,
     exportBuildCard,
+    applyChallengeFromUrl,
     syncPreferencesUI,
     saveOrWarn,
     syncTuningUI,
