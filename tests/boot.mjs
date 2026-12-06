@@ -2740,3 +2740,56 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: PR #39 (In-Run Active Core Card in #loadoutSheet, #helpOverlay & #desktopCockpitPanel + live ja<->en sync)');
 }
+
+// PR #40: Bubble Pluck Chain SE, Custom Overwrite Confirm Modal (#confirmOverlay) & Classic CRT (420ms) Transition
+{
+  const run = launch({ navLang: 'ja-JP' });
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.stage = 4;
+  run.w.openTitleScreen();
+
+  // 1) Custom overwrite confirmation modal (#confirmOverlay) blocks overwrite on Cancel and launches on Accept
+  run.w.startModeFromTitle('tactical', { useConfirmModal: true });
+  assert.equal(run.el('confirmOverlay').classList.contains('open'), true, 'Overwrite opens #confirmOverlay');
+  assert.equal(run.t.getMode(), 'overdrive', 'Mode must stay overdrive until confirmed');
+  assert.equal(run.t.state.stage, 4, 'Stage must remain intact while awaiting confirm');
+
+  run.w.confirmModalCancel();
+  assert.equal(run.el('confirmOverlay').classList.contains('open'), false, 'Cancel closes #confirmOverlay');
+  assert.equal(run.t.getMode(), 'overdrive', 'Cancel preserves active run');
+
+  run.w.startModeFromTitle('tactical', { useConfirmModal: true });
+  assert.equal(run.el('confirmOverlay').classList.contains('open'), true);
+  run.w.confirmModalAccept();
+  assert.equal(run.el('confirmOverlay').classList.contains('open'), false, 'Accept closes #confirmOverlay');
+  assert.equal(run.t.getMode(), 'tactical', 'Accept starts the new tactical run');
+  assert.equal(run.t.state.stage, 1, 'New run resets to stage 1');
+
+  // 2) Classic CRT Tube transition (215ms off + 240ms on) on Top <-> RUN SETUP
+  run.w.openTitleScreen();
+  const crtTimers = [];
+  const origSetTimeout = run.w.setTimeout;
+  run.w.setTimeout = (fn, ms) => { crtTimers.push({ fn, ms }); return crtTimers.length; };
+  run.w.openTitleSetup('overdrive', { animate: true });
+  assert.equal(crtTimers.length, 1);
+  assert.equal(crtTimers[0].ms, 215, 'Classic CRT power-off takes 215ms');
+  assert.equal(run.el('titleShell').classList.contains('crt-busy'), true);
+  assert.equal(run.el('titleMainView').classList.contains('crt-off-classic'), true);
+  assert.equal(run.el('crtBeam').classList.contains('fire-classic'), true);
+  assert.equal(run.el('crtDot').classList.contains('fire-classic'), true);
+  crtTimers[0].fn();
+  assert.equal(run.el('titleSetupView').hidden, false, 'RUN SETUP appears after CRT off phase');
+  assert.equal(run.el('titleSetupView').classList.contains('crt-on-classic'), true);
+  assert.equal(crtTimers[1].ms, 250, 'Classic CRT power-on cleanup scheduled after 240ms');
+  crtTimers[1].fn();
+  assert.equal(run.el('titleShell').classList.contains('crt-busy'), false);
+  run.w.setTimeout = origSetTimeout;
+
+  // 3) Bubble Pluck pop() & crtSwitch() audio methods run cleanly
+  run.t.AudioSys.pop(1, false, false);
+  run.t.AudioSys.pop(8, false, true);
+  run.t.AudioSys.crtSwitch('off');
+  run.t.AudioSys.crtSwitch('on');
+
+  console.log('PASS: PR #40 (Bubble Pluck chain SE, custom #confirmOverlay overwrite modal & Classic CRT 420ms transition)');
+}

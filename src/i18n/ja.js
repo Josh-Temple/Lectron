@@ -891,5 +891,9 @@ export default {
   'result.nickErrInvalid': '使用できない文字が含まれています（英数・ひらがな・カタカナ・_-. のみ）',
   // PR #39 Active Core UI
   'core.activeLabel': 'ACTIVE CORE',
-  'core.activeAria': '現在のアクティブコア'
+  'core.activeAria': '現在のアクティブコア',
+  // PR #40 Custom Overwrite Confirm Modal
+  'confirm.overwriteTitle': '進行中のデータがあります',
+  'confirm.cancelBtn': 'キャンセル',
+  'confirm.startNewBtn': '新しく始める'
 };

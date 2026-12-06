@@ -510,6 +510,16 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **PWA ロゴ＆ブランド資産刷新（`public/icon.svg`, `public/icon-192.png`, `public/icon-512.png`, `public/manifest.webmanifest`, `index.html`）**：
   - 新トップ画面の3重シアン電子軌道エンブレムに合わせた 512×512 フルブリード `#050c18` 背景＋安全余白（約14.8%）付き `public/icon.svg`、およびラスタライズ済み `public/icon-192.png`・`public/icon-512.png` を同梱し、`manifest.webmanifest`（`any` / `maskable` 分離定義、`theme_color: "#050c18"`）と `index.html` のファビコン・`apple-touch-icon` を統一する。
 
+## 5.17 Bubble Pluck 連鎖音・専用上書き確認モーダル・Classic CRT 画面遷移演出（PR #40）
+
+- **連鎖音（`pop`）を Bubble Pluck へ刷新（`src/audio/synth.js`）**：
+  - 連続連鎖時の金属的な響きを抑え、BGM上で心地よく弾ける **Bubble Pluck**（ピッチ上昇サイン水滴プラック `base × 0.72 → 1.48` / 46ms ＋ 連鎖進度で開くローパスフィルタ `2200〜5800Hz` ＋ タイトなサブポップ `145 → 62Hz` ＋ 4連鎖以上の控えめな高域エア粒子）を採用する。あわせて CRT 画面遷移用の極小スイッチ音 `crtSwitch('off' | 'on')` を追加する。
+- **進行中データの上書き確認モーダル化（`#confirmOverlay`, `src/main.js`, `src/ui/modals.js`）**：
+  - 進行中オートセーブがある状態で新規ランを開始する際のブラウザ標準 `window.confirm()` を廃止し、Lectron 統一デザインの専用確認モーダル（`#confirmOverlay`：アンバー警告枠・進行中モード＆ステージ表示・`キャンセル` / `新しく始める` ボタン・Escape閉じ対応）へ差し替える。
+- **Classic CRT Tube（案B / 420ms）画面遷移演出（`index.html`, `src/styles/main.css`, `src/ui/modals.js`）**：
+  - トップ画面 ↔ RUN SETUP 画面の切替、およびメニュー系モーダル（ヘルプ・設定・カスタム・図鑑・ランキング・確認）の開閉に、ブラウン管テレビの消灯（縦収束 → 横一点シアン輝点・215ms）→ 再点灯（輝点 → 水平スキャンビーム → 縦展開・240ms）アニメーションと微細な走査線オーバーレイを適用する。
+  - `reducedMotion()` / `prefers-reduced-motion: reduce` 有効時はすべての CRT アニメーション・ビーム・輝点を停止して即時切替とする。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

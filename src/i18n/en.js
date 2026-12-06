@@ -891,5 +891,9 @@ export default {
   'result.nickErrInvalid': 'Invalid characters (alphanumeric, kana, and _-. only)',
   // PR #39 Active Core UI
   'core.activeLabel': 'ACTIVE CORE',
-  'core.activeAria': 'Active Quantum Core'
+  'core.activeAria': 'Active Quantum Core',
+  // PR #40 Custom Overwrite Confirm Modal
+  'confirm.overwriteTitle': 'Active Run in Progress',
+  'confirm.cancelBtn': 'Cancel',
+  'confirm.startNewBtn': 'Start New Run'
 };
