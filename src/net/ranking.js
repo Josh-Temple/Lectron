@@ -171,7 +171,7 @@ export function buildLocalRankingEntries(game, mode, storage, clientUuid = '') {
   const savedNick = loadSavedNickname(storage) || 'YOU';
   const list = store[m].map(e => ({ ...e, isSelf: true }));
 
-  const seenKeys = new Set(list.map(e => `${e.score}:${e.stage}:${e.coreId}:${e.createdAt}`));
+  const seenKeys = new Set(list.map(e => `${e.score}:${e.stage}:${e.coreId}`));
 
   const recentRuns = Array.isArray(game?.meta?.recentRuns) ? game.meta.recentRuns : [];
   recentRuns.forEach((run, i) => {
@@ -180,7 +180,7 @@ export function buildLocalRankingEntries(game, mode, storage, clientUuid = '') {
     const stage = Math.max(1, Math.floor(Number(run.stage) || 1));
     const coreId = normalizeCoreId(run.coreId);
     const createdAt = Number(run.ts) || 0;
-    const key = `${score}:${stage}:${coreId}:${createdAt}`;
+    const key = `${score}:${stage}:${coreId}`;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
     list.push({
@@ -363,37 +363,49 @@ export async function submitScore(
   };
 }
 
+function applyCoreFilterAndRank(entries, coreFilter, lim) {
+  const filtered = coreFilter
+    ? entries.filter(e => normalizeCoreId(e.coreId) === coreFilter)
+    : entries;
+  let bestSelfMarked = false;
+  return filtered.slice(0, lim).map((entry, idx) => {
+    const isPersonalBest = entry.isSelf && !bestSelfMarked;
+    if (isPersonalBest) bestSelfMarked = true;
+    return { ...entry, rank: idx + 1, isPersonalBest };
+  });
+}
+
 export async function fetchRanking(mode, limit = 50, opts = {}) {
   const m = normalizeMode(mode);
   const lim = Math.max(1, Math.min(100, Math.floor(Number(limit) || 50)));
+  const rawCore = typeof opts.coreId === 'string' ? opts.coreId.trim() : '';
+  const coreFilter = rawCore && rawCore !== 'all' ? normalizeCoreId(rawCore) : null;
   const fetchFn = opts.fetch ?? globalThis.fetch;
   const apiBase = typeof opts.apiBase === 'string' ? opts.apiBase.replace(/\/$/, '') : '';
   const clientUuid = opts.clientUuid || (opts.storage ? getOrCreateClientUuid(opts.storage) : '');
 
+  const query = `mode=${encodeURIComponent(m)}&limit=${encodeURIComponent(lim)}` +
+    (coreFilter ? `&coreId=${encodeURIComponent(coreFilter)}` : '');
+
   try {
     const data = await fetchJsonWithTimeout(
       fetchFn,
-      `${apiBase}/api/ranking?mode=${encodeURIComponent(m)}&limit=${encodeURIComponent(lim)}`,
+      `${apiBase}/api/ranking?${query}`,
       { method: 'GET', headers: { Accept: 'application/json' } },
       opts.timeoutMs ?? 4000
     );
     if (Array.isArray(data?.entries)) {
-      let bestSelfMarked = false;
-      const entries = data.entries
+      const normalized = data.entries
         .map(raw => normalizeEntry(raw, m, clientUuid))
-        .filter(Boolean)
-        .slice(0, lim)
-        .map((entry, idx) => {
-          const isPersonalBest = entry.isSelf && !bestSelfMarked;
-          if (isPersonalBest) bestSelfMarked = true;
-          return { ...entry, rank: idx + 1, isPersonalBest };
-        });
-      return { entries, source: 'online', offline: false };
+        .filter(Boolean);
+      const entries = applyCoreFilterAndRank(normalized, coreFilter, lim);
+      return { entries, source: 'online', offline: false, coreId: coreFilter || 'all' };
     }
   } catch (_) {
     // Seamless offline / API-unavailable fallback
   }
 
-  const localEntries = buildLocalRankingEntries(opts.game, m, opts.storage, clientUuid).slice(0, lim);
-  return { entries: localEntries, source: 'local', offline: true };
+  const localAll = buildLocalRankingEntries(opts.game, m, opts.storage, clientUuid);
+  const localEntries = applyCoreFilterAndRank(localAll, coreFilter, lim);
+  return { entries: localEntries, source: 'local', offline: true, coreId: coreFilter || 'all' };
 }

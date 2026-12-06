@@ -520,6 +520,14 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - トップ画面 ↔ RUN SETUP 画面の切替、およびメニュー系モーダル（ヘルプ・設定・カスタム・図鑑・ランキング・確認）の開閉に、ブラウン管テレビの消灯（縦収束 → 横一点シアン輝点・215ms）→ 再点灯（輝点 → 水平スキャンビーム → 縦展開・240ms）アニメーションと微細な走査線オーバーレイを適用する。
   - `reducedMotion()` / `prefers-reduced-motion: reduce` 有効時はすべての CRT アニメーション・ビーム・輝点を停止して即時切替とする。
 
+## 5.18 ランキング画面・任意展開コア別フィルタ ＆ コア別ベスト対応（PR #42）
+
+- **初期2部門シンプル表示 ＋ 任意展開コア別絞り込み（`#rankingOverlay`, `src/ui/modals.js`, `src/net/ranking.js`）**：
+  - ランキング画面を開いた初期状態では **OVERDRIVE / TACTICAL の2部門総合（全コア合算）** のみを表示し、コア別フィルタバー（`#rankingCoreFilterBar`）は折り畳み（`hidden`）とする。
+  - タブ下のトグルボタン（`#btnRankingCoreToggle`：`コア別で絞る` / `Filter by Core`）を押したときだけ `ALL`＋8コアの SVG チップを展開し、任意コアでの絞り込み順位（`#1`〜再採番）を閲覧できる。
+  - `fetchRanking(mode, limit, { coreId })` は特定コア指定時に `/api/ranking?mode=...&limit=...&coreId=...` を要求し、オフライン時の `LOCAL RECORDS` でも同一のコア別絞り込み・再採番を行う。
+  - `docs/ranking_d1_schema.sql` にコア別検索インデックス `idx_records_mode_core_score (mode, core_id, score DESC, created_at ASC)` を追加し、`idx_client_best_record` を `(client_uuid, mode, core_id)` へ拡張してコア別自己ベスト保持に対応する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

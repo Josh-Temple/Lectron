@@ -2793,3 +2793,50 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: PR #40 (Bubble Pluck chain SE, custom #confirmOverlay overwrite modal & Classic CRT 420ms transition)');
 }
+
+// PR #42: Ranking Default 2-Division View + Collapsible Optional Core Filter
+{
+  const run = launch({ navLang: 'ja-JP' });
+  run.w.fetch = async () => { throw new Error('offline'); };
+
+  // Record 2 local scores on different cores in overdrive
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.coreId = 'standard';
+  run.t.state.runScore = 50000;
+  run.t.state.stage = 5;
+  run.t.onGameOver();
+  run.el('inputRankNickname').value = 'StdPlayer';
+  await run.w.submitOfficialScore();
+
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.coreId = 'mirror';
+  run.t.state.runScore = 30000;
+  run.t.state.stage = 4;
+  run.t.onGameOver();
+  run.el('inputRankNickname').value = 'MirPlayer';
+  await run.w.submitOfficialScore();
+
+  // Initial openRanking shows 2-division overall (all cores) with core filter collapsed (hidden)
+  const overall = await run.t.openRanking('overdrive');
+  assert.equal(run.el('rankingCoreFilterBar').hidden, true, 'Core filter bar must start collapsed');
+  assert.equal(overall.coreId, 'all');
+  assert.ok(overall.entries.length >= 2, 'Overall view includes entries from both cores');
+
+  // Expanding core filter reveals ALL + 8 core chips, and filtering by mirror re-ranks mirror entry as #1
+  run.w.toggleRankingCoreFilter();
+  assert.equal(run.el('rankingCoreFilterBar').hidden, false, 'Core filter bar expands on toggle');
+  assert.equal(run.el('rankingCoreFilterBar').children.length, 9, 'ALL + 8 Quantum Core filter chips rendered');
+
+  const mirrorOnly = await run.w.setRankingCoreFilter('mirror');
+  assert.equal(mirrorOnly.coreId, 'mirror');
+  assert.equal(mirrorOnly.entries.length, 1);
+  assert.equal(mirrorOnly.entries[0].coreId, 'mirror');
+  assert.equal(mirrorOnly.entries[0].rank, 1, 'Filtered core entry re-ranked as #1');
+
+  // Re-opening ranking resets to clean 2-division overall with core filter collapsed
+  const reopened = await run.t.openRanking('overdrive');
+  assert.equal(run.el('rankingCoreFilterBar').hidden, true, 'Re-opening ranking resets filter bar to collapsed');
+  assert.equal(reopened.coreId, 'all');
+
+  console.log('PASS: PR #42 (Ranking default 2-division view + collapsible optional core filter & per-core re-ranking)');
+}

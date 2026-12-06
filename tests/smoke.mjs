@@ -414,6 +414,11 @@ assert.ok(html.includes('id="confirmOverlay"'), 'Missing #confirmOverlay in inde
 assert.ok(html.includes('id="crtBeam"') && html.includes('id="crtDot"'), 'Missing CRT beam/dot elements in index.html');
 assert.ok(!allSources['src/main.js'].includes('win.confirm('), 'Browser default win.confirm must be replaced by #confirmOverlay');
 
+// 9j. PR #42 Ranking Optional Core Filter & D1 Per-Core Index
+assert.ok(html.includes('id="btnRankingCoreToggle"') && html.includes('id="rankingCoreFilterBar"'), 'Missing ranking core filter elements');
+assert.ok(d1Sql.includes('idx_records_mode_core_score'), 'D1 schema missing idx_records_mode_core_score');
+assert.ok(d1Sql.includes('(client_uuid, mode, core_id)'), 'D1 schema unique index must include core_id');
+
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 assert.ok(buildOut.includes('built in'), 'Vite build did not complete');

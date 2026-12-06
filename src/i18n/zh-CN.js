@@ -851,5 +851,9 @@ export default {
   // PR #40 Custom Overwrite Confirm Modal
   'confirm.overwriteTitle': '存在进行中的存档',
   'confirm.cancelBtn': '取消',
-  'confirm.startNewBtn': '开始新局'
+  'confirm.startNewBtn': '开始新局',
+  // PR #42 Ranking Optional Core Filter
+  'ranking.coreFilterBtn': '按核心筛选',
+  'ranking.coreFilterActive': '核心筛选：{core}',
+  'ranking.coreAll': '全部'
 };
