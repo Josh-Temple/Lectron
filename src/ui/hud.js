@@ -106,42 +106,113 @@ export function createHud({
     }
   }
 
+  const TUTORIAL_SEEN_KEY = 'lectron.tutorialSeen.v1';
+  const TUTORIAL_STEP_KEY = 'lectron.tutorialStep.v1';
+
+  function getOnboardingStep() {
+    try {
+      if (win.localStorage?.getItem(TUTORIAL_SEEN_KEY) === '1') return 3;
+      const raw = win.localStorage?.getItem(TUTORIAL_STEP_KEY);
+      if (raw !== null && raw !== '') {
+        const n = Number(raw);
+        if (Number.isInteger(n) && n >= 0 && n <= 3) return n;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  function setOnboardingStep(step) {
+    const clamped = Math.max(0, Math.min(3, Math.floor(Number(step) || 0)));
+    try {
+      win.localStorage?.setItem(TUTORIAL_STEP_KEY, String(clamped));
+      if (clamped >= 3) win.localStorage?.setItem(TUTORIAL_SEEN_KEY, '1');
+    } catch (_) {}
+  }
+
   function isTutorialSeen() {
-    try { return win.localStorage?.getItem('lectron.tutorialSeen.v1') === '1'; } catch (_) { return false; }
+    return getOnboardingStep() >= 3;
   }
 
   function markTutorialSeen() {
-    try { win.localStorage?.setItem('lectron.tutorialSeen.v1', '1'); } catch (_) {}
+    setOnboardingStep(3);
+  }
+
+  function advanceOnboardingFromShop() {
+    if (getOnboardingStep() === 1) {
+      setOnboardingStep(2);
+    }
+    syncOnboardingBanner();
   }
 
   function dismissOnboardingBanner() {
     markTutorialSeen();
     const banner = doc.getElementById('onboardingBanner');
+    const shopBanner = doc.getElementById('shopOnboardingBanner');
+    const deck = doc.getElementById('relicDeck');
+    if (deck) deck.classList.remove('onboard-highlight');
+    if (shopBanner) shopBanner.hidden = true;
     if (banner && !banner.hidden) {
       banner.hidden = true;
+      banner.removeAttribute?.('data-step');
       resizeCanvas();
     }
   }
 
   function syncOnboardingBanner() {
     const banner = doc.getElementById('onboardingBanner');
-    if (!banner) return;
-    const inTitle = doc.getElementById('titleOverlay')?.classList.contains('open');
+    const shopBanner = doc.getElementById('shopOnboardingBanner');
+    const deck = doc.getElementById('relicDeck');
+    if (!banner && !shopBanner) return;
+    const inTitle = Boolean(doc.getElementById('titleOverlay')?.classList?.contains('open'));
+    const inShop = Boolean(doc.getElementById('shopOverlay')?.classList?.contains('open'));
     const onRoute = game.mode === 'tactical' && game.tacticalRoute && game.tacticalRoute.phase !== 'stage';
-    if (game.state.tappedThisStage && !isTutorialSeen()) {
-      markTutorialSeen();
+    let step = getOnboardingStep();
+
+    if (step === 0 && game.state.tappedThisStage) {
+      setOnboardingStep(1);
+      step = 1;
+    } else if (step === 2 && game.state.stage >= 2 && game.state.tappedThisStage) {
+      setOnboardingStep(3);
+      step = 3;
     }
-    const shouldShow = !isTutorialSeen() && !inTitle && !onRoute && !game.state.runOver &&
+
+    const showStep1 = step === 0 && !inTitle && !inShop && !onRoute && !game.state.runOver &&
       game.state.stage === 1 && !game.state.tappedThisStage;
-    const wasHidden = Boolean(banner.hidden);
-    banner.hidden = !shouldShow;
-    if (shouldShow) {
-      const badge = doc.getElementById('onboardBadge');
-      const txt = doc.getElementById('onboardText');
-      if (badge) badge.textContent = t('onboard.step1Badge');
-      if (txt) txt.textContent = t('onboard.step1Hint');
+    const showStep2 = step === 1 && !inTitle && inShop && !game.state.runOver;
+    const showStep3 = step === 2 && !inTitle && !inShop && !onRoute && !game.state.runOver &&
+      game.state.stage >= 2 && !game.state.tappedThisStage;
+
+    if (shopBanner) {
+      shopBanner.hidden = !showStep2;
+      if (showStep2) {
+        const sBadge = doc.getElementById('shopOnboardBadge');
+        const sTxt = doc.getElementById('shopOnboardText');
+        if (sBadge) sBadge.textContent = t('onboard.step2Badge');
+        if (sTxt) sTxt.textContent = t('onboard.step2Hint');
+      }
     }
-    if (wasHidden !== banner.hidden) resizeCanvas();
+
+    if (deck) {
+      deck.classList.toggle('onboard-highlight', showStep3);
+    }
+
+    if (banner) {
+      const shouldShow = showStep1 || showStep3;
+      const wasHidden = Boolean(banner.hidden);
+      banner.hidden = !shouldShow;
+      if (shouldShow) {
+        const activeStep = showStep1 ? '1' : '3';
+        banner.setAttribute?.('data-step', activeStep);
+        if (banner.dataset) banner.dataset.step = activeStep;
+        const badge = doc.getElementById('onboardBadge');
+        const txt = doc.getElementById('onboardText');
+        if (badge) badge.textContent = t(showStep1 ? 'onboard.step1Badge' : 'onboard.step3Badge');
+        if (txt) txt.textContent = t(showStep1 ? 'onboard.step1Hint' : 'onboard.step3Hint');
+      } else {
+        banner.removeAttribute?.('data-step');
+      }
+      if (wasHidden !== banner.hidden) resizeCanvas();
+    }
   }
 
   function renderDesktopCockpit() {
@@ -663,6 +734,8 @@ export function createHud({
     updateUI,
     renderTacticalRoute,
     syncTacticalScreen,
+    getOnboardingStep,
+    advanceOnboardingFromShop,
     syncOnboardingBanner,
     dismissOnboardingBanner
   };

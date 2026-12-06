@@ -17,6 +17,7 @@ export function createDefaultMeta() {
       maxGold: 0,
       maxRelicsInRun: 0,
       freezeBossDefeated: false,
+      area1BossDefeated: false,
       area3BossDefeated: false,
       totalRuns: 0,
       tacticalVictories: 0,
@@ -42,11 +43,13 @@ export function isCoreUnlocked(game, coreId) {
 export function hasCoreSelectionUnlocked(game) {
   const meta = game?.meta;
   if (!meta) return false;
+  const totalRuns = meta.stats?.totalRuns || 0;
+  const area1BossDefeated = Boolean(meta.stats?.area1BossDefeated || meta.stats?.area3BossDefeated);
   const victories = (meta.stats?.tacticalVictories || 0) + (meta.stats?.overdriveVictories || 0);
   const maxAsc = typeof meta.maxAscension === 'number'
     ? meta.maxAscension
     : Math.max(meta.maxAscension?.tactical || 0, meta.maxAscension?.overdrive || 0);
-  return victories >= 1 || maxAsc >= 1;
+  return totalRuns >= 1 || area1BossDefeated || victories >= 1 || maxAsc >= 1;
 }
 
 export function sanitizeMeta(raw) {
@@ -85,6 +88,7 @@ export function sanitizeMeta(raw) {
       if (Number.isFinite(v) && v >= 0) base.stats[k] = Math.floor(v);
     }
     base.stats.freezeBossDefeated = Boolean(raw.stats.freezeBossDefeated);
+    base.stats.area1BossDefeated = Boolean(raw.stats.area1BossDefeated || raw.stats.area3BossDefeated);
     base.stats.area3BossDefeated = Boolean(raw.stats.area3BossDefeated);
   }
   if (Array.isArray(raw.recentRuns)) {
@@ -238,9 +242,10 @@ export function recordGoldSnapshot(game) {
   }
 }
 
-export function recordBossDefeated(game, { isFreezeBoss = false, isArea3Plus = false } = {}) {
+export function recordBossDefeated(game, { isFreezeBoss = false, isArea1Plus = false, isArea3Plus = false } = {}) {
   if (!isOfficialRun(game) || !game.meta) return;
   if (isFreezeBoss) game.meta.stats.freezeBossDefeated = true;
+  if (isArea1Plus || isArea3Plus) game.meta.stats.area1BossDefeated = true;
   if (isArea3Plus) game.meta.stats.area3BossDefeated = true;
   evaluateCoreUnlocks(game);
   saveMeta(game);

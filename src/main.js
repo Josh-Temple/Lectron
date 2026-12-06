@@ -30,6 +30,7 @@ import {
   generateShopOffers,
   initializeOverdrivePool,
   rollOverdriveRelics,
+  rollRelicDraftChoices,
   shopPrice,
   upgradePrice
 } from './core/economy.js';
@@ -58,6 +59,7 @@ import { createSeededRng, getDailyConfig } from './core/daily.js';
 import { createAudioSys } from './audio/synth.js';
 import { createAdaptiveBgm } from './audio/bgm.js';
 import { bakeCloudSprites } from './render/sprites.js';
+import { createTitleBg } from './render/titleBg.js';
 import { drawBoard } from './render/renderer.js';
 import { createHud } from './ui/hud.js';
 import { createLoadout } from './ui/loadout.js';
@@ -99,6 +101,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
 
   const reducedMotion = () => game.preferences.reduceMotion || motionQuery.matches;
   const sprites = bakeCloudSprites(doc);
+  const titleBg = createTitleBg({ win, doc, canvas: doc.getElementById('titleBgCanvas'), overlay: doc.getElementById('titleOverlay'), sprites, reducedMotion, rng: () => game.rng() });
 
   let shopTimer = null;
   let lastTs = 0;
@@ -209,6 +212,9 @@ export function bootApp(win = globalThis.window, opts = {}) {
     if (doc.getElementById('resultOverlay').classList.contains('open')) {
       modals.renderResultModal();
     }
+    if (doc.getElementById('relicDraftOverlay')?.classList.contains('open')) {
+      modals.renderRelicDraftChoices();
+    }
     modals.renderTitleScreen();
     if (doc.getElementById('codexOverlay')?.classList.contains('open')) modals.renderCodex();
     if (doc.getElementById('rankingOverlay')?.classList.contains('open')) modals.renderRankingFromCache();
@@ -250,7 +256,9 @@ export function bootApp(win = globalThis.window, opts = {}) {
     pulseCoin: () => hud.pulseCoin(),
     renderMutationStatus: () => hud.renderMutationStatus(),
     updateUI: () => hud.updateUI(),
-    closeModal: id => modals.closeModal(id)
+    closeModal: id => modals.closeModal(id),
+    syncOnboardingBanner: () => hud.syncOnboardingBanner(),
+    advanceOnboardingFromShop: () => hud.advanceOnboardingFromShop()
   });
 
   modals = createModals({
@@ -268,7 +276,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     updateUI: () => hud.updateUI(),
     renderShop: () => shop.renderShop(),
     closeLoadoutSheet: () => loadout.closeLoadoutSheet(),
-    onLanguageChanged
+    onLanguageChanged,
+    syncTitleBg: () => titleBg.sync()
   });
 
   input = createInput({
@@ -313,6 +322,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     openShopModal: () => doc.getElementById('shopOverlay').classList.add('open'),
     openShop: (base, tap, interest) => shop.openShop(base, tap, interest),
     openBreakthrough: cb => modals.openBreakthrough(cb),
+    openRelicDraft: (choices, cb) => modals.openRelicDraft(choices, cb),
     syncTacticalScreen: () => hud.syncTacticalScreen(),
     enterTacticalRoute: focus => { if (focus) doc.getElementById('routeMeta').focus(); },
     closeLoadoutSheet: () => loadout.closeLoadoutSheet(),
@@ -403,6 +413,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     modals.renderTitleScreen();
     modals.setTitleStep('main');
     doc.getElementById('titleOverlay')?.classList.add('open');
+    titleBg.sync();
     hud.syncOnboardingBanner();
   }
 
@@ -410,6 +421,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     bgm.start();
     game.hasActiveRun = true;
     modals.closeModal('titleOverlay');
+    titleBg.sync();
     audio.mechClick('equip');
     hud.syncOnboardingBanner();
     resizeCanvas();
@@ -441,7 +453,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
     modals.closeModal('shopOverlay');
     modals.closeModal('customOverlay');
     modals.closeModal('victoryOverlay');
+    modals.closeModal('breakthroughOverlay');
+    modals.closeModal('relicDraftOverlay');
     modals.closeModal('titleOverlay');
+    titleBg.sync();
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
     game.hasActiveRun = true;
@@ -534,7 +549,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
     modals.closeModal('resultOverlay');
     modals.closeModal('shopOverlay');
     modals.closeModal('customOverlay');
+    modals.closeModal('breakthroughOverlay');
+    modals.closeModal('relicDraftOverlay');
     modals.closeModal('titleOverlay');
+    titleBg.sync();
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
     game.hasActiveRun = true;
@@ -573,6 +591,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     game.hasActiveRun = false;
     modals.renderTitleScreen();
     doc.getElementById('titleOverlay')?.classList.add('open');
+    titleBg.sync();
   }
 
   function restartRun() {
@@ -685,6 +704,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
     exportBuildCard: modals.exportBuildCard,
     setGameSpeed: modals.setGameSpeed,
     chooseBreakthrough: modals.chooseBreakthrough,
+    chooseRelicDraft: modals.chooseRelicDraft,
     openTutorial: modals.openTutorial,
     closeTutorial: modals.closeTutorial,
     stepTutorial: modals.stepTutorial,
@@ -778,6 +798,7 @@ export function bootApp(win = globalThis.window, opts = {}) {
   modals.renderTitleScreen();
   modals.setTitleStep('main');
   doc.getElementById('titleOverlay')?.classList.add('open');
+  titleBg.sync();
   const bootChallenge = parseChallengeParams(win.location?.search || '');
   if (bootChallenge.hasChallenge) {
     modals.applyChallengeFromUrl(bootChallenge);
@@ -820,7 +841,13 @@ export function bootApp(win = globalThis.window, opts = {}) {
     spawnDroplet: (...args) => spawnDroplet(game, ...args),
     getDroplets: () => game.droplets,
     triggerEscalationRefill: () => triggerEscalationRefill(game),
-    generateShopOffers: () => generateShopOffers(game),
+    generateShopOffers: opts => generateShopOffers(game, opts),
+    rollRelicDraftChoices: (count, customRng) => rollRelicDraftChoices(game, count, customRng),
+    openRelicDraft: modals.openRelicDraft,
+    chooseRelicDraft: modals.chooseRelicDraft,
+    inspectTitleCore: modals.inspectTitleCore,
+    getOnboardingStep: hud.getOnboardingStep,
+    titleBg,
     getOffers: () => game.shopOffers,
     getMode: () => game.mode,
     getRoute: () => game.tacticalRoute,

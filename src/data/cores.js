@@ -52,6 +52,12 @@ export const QUANTUM_CORES = [
   }
 ];
 
+export const CORE_PASSIVES = Object.freeze({
+  broker: Object.freeze({ maxShopDiscount: 5, tacticalDividendMinTaps: 5, tacticalDividendGold: 1 }),
+  modular: Object.freeze({ benchBasePtsPerRelic: 4, tacticalBenchMinRelics: 2, tacticalFirstBeamRangeBonus: 1 }),
+  ionizer: Object.freeze({ cascadeMinChain: 12, cascadeTapBonus: 1 })
+});
+
 export const CORE_MAP = Object.fromEntries(QUANTUM_CORES.map(c => [c.id, c]));
 
 export function normalizeCoreId(id) {

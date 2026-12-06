@@ -1675,12 +1675,14 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   for (let i = 2; i <= 10; i++) fr.t.loop(i * 16);
   assert.equal(fr.t.getDroplets().length, 0, 'Underflow rangeLeft beam must expire cleanly without NaN freeze');
 
-  // Verify relic_hunt protocol clear does not throw ReferenceError for maxSlots
+  // Verify relic_hunt protocol clear queues 3-choice draft and choosing grants 1 unowned relic cleanly
   fr.t.state.activeProtocol = 'relic_hunt';
   const beforeOwned = fr.t.state.inv.overdrive.owned.length;
   fr.t.onStageClear();
-  assert.equal(fr.t.state.inv.overdrive.owned.length, beforeOwned + 1, 'relic_hunt must grant 1 unowned relic cleanly');
-  console.log('PASS: Regression (OVERDRIVE NaN freeze guard, beam age cap, and relic_hunt maxSlots import)');
+  assert.equal(fr.t.state.pendingRelicDraft.length, 3, 'relic_hunt must queue 3 unowned draft candidates');
+  fr.w.chooseRelicDraft(fr.t.state.pendingRelicDraft[0]);
+  assert.equal(fr.t.state.inv.overdrive.owned.length, beforeOwned + 1, 'relic_hunt draft pick must grant 1 unowned relic cleanly');
+  console.log('PASS: Regression (OVERDRIVE NaN freeze guard, beam age cap, and relic_hunt 3-choice draft)');
 }
 
 // Critical Review Polish: twin_tap Mythic relic (+2 direct tap excitation & +1 orthogonal 4-neighbor shockwave)
@@ -1717,7 +1719,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   const targetCell = pick(ob.t.getGrid());
   ob.t.activateCell(targetCell.r, targetCell.c);
   assert.equal(ob.el('onboardingBanner').hidden, true, 'Onboarding banner must dismiss cleanly after first tap');
-  assert.equal(ob.saved.get('lectron.tutorialSeen.v1'), '1', 'Onboarding completion must persist');
+  assert.equal(ob.saved.get('lectron.tutorialStep.v1'), '1', 'Onboarding step 1 progression must persist');
 
   // Verify returning player does not see onboarding banner again
   const obReturn = launch({ navLang: 'en-US', saved: ob.saved });
@@ -2959,4 +2961,159 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(blockedLow.error, 'not_new_best');
 
   console.log('PASS: PR #44 (High-score-only ranking recording, consolidated image+X share CTA, natural top card copy & first-tap TAP spotlight)');
+}
+
+// PR #45 Swarm Polish: Early Core Gate + Lock Preview, 3-Step Onboarding, Boss Epic+ Shop & 3-Choice Draft, 3 Core Passives, Title Live BG & Dynamic BGM
+{
+  // 1) Early Core Gate (unlocks on first run finished OR Area 1 boss defeated) & locked core inspection preview
+  const eg = launch({ saved: new Map(), navLang: 'ja-JP' });
+  assert.equal(eg.el('titleCoreBox').hidden, true, 'Core box hidden on brand-new profile before any run');
+  // Area 1 boss defeated (OVERDRIVE Stage 3) unlocks core selector immediately
+  eg.w.startModeFromTitle('overdrive');
+  eg.t.state.stage = 3;
+  eg.t.startStage(false);
+  assert.ok(eg.t.state.bossMod, 'Stage 3 is Area 1 boss');
+  eg.t.state.score = eg.t.state.targetScore + 100;
+  eg.t.onStageClear();
+  assert.equal(eg.t.meta().stats.area1BossDefeated, true, 'Area 1 boss defeat recorded');
+  eg.w.openTitleScreen();
+  assert.equal(eg.el('titleCoreBox').hidden, false, 'Core box unlocks after Area 1 boss defeat');
+  assert.equal(eg.el('titleCoreList').children.length, 8, 'All 8 cores shown after early unlock');
+  // Inspect locked core without changing selectedCoreId
+  eg.t.inspectTitleCore('glass');
+  assert.equal(eg.t.game.selectedCoreId, 'standard', 'Inspecting locked core must not change selectedCoreId');
+  assert.ok(eg.el('titleCoreDesc').classList.contains('is-locked-preview'), 'Locked core preview sets is-locked-preview');
+  assert.ok(eg.el('titleCoreDesc').innerHTML.includes('core-summary-prog-fill'), 'Locked core preview renders progress bar');
+
+  // First run finish (even defeat) also unlocks core selector
+  const egLose = launch({ saved: new Map(), navLang: 'ja-JP' });
+  egLose.w.startModeFromTitle('overdrive');
+  egLose.t.state.taps = 0;
+  egLose.t.onGameOver();
+  assert.ok(egLose.t.meta().stats.totalRuns >= 1, 'Defeat increments totalRuns');
+  egLose.w.openTitleScreen();
+  assert.equal(egLose.el('titleCoreBox').hidden, false, 'Core box unlocks after first finished run (even defeat)');
+
+  // 2) 3-Step Onboarding (STEP 1/3 -> STEP 2/3 in Shop -> STEP 3/3 on Stage 2 -> Done) + legacy tutorialSeen compat
+  const ob = launch({ saved: new Map(), navLang: 'ja-JP' });
+  ob.w.startModeFromTitle('overdrive');
+  assert.equal(ob.t.getOnboardingStep(), 0, 'Fresh run starts at onboarding step 0');
+  assert.equal(ob.el('onboardingBanner').hidden, false, 'STEP 1/3 banner visible on stage 1 before tap');
+  assert.equal(ob.el('onboardBadge').textContent, 'STEP 1/3', 'STEP 1/3 badge text');
+  ob.t.state.tappedThisStage = true;
+  ob.t.game.hooks.updateUI();
+  assert.equal(ob.t.getOnboardingStep(), 1, 'First tap advances onboarding to step 1');
+  assert.equal(ob.el('onboardingBanner').hidden, true, 'Stage banner hides after first tap');
+  ob.t.state.stageCleared = true;
+  ob.t.openShop(4, 0, 0);
+  assert.equal(ob.el('shopOnboardingBanner').hidden, false, 'STEP 2/3 shop banner visible in first shop');
+  assert.equal(ob.el('shopOnboardBadge').textContent, 'STEP 2/3', 'STEP 2/3 badge text');
+  ob.w.nextStageFromShop();
+  assert.equal(ob.t.getOnboardingStep(), 2, 'Leaving shop advances onboarding to step 2');
+  assert.equal(ob.el('onboardingBanner').hidden, false, 'STEP 3/3 banner visible on stage 2 before tap');
+  assert.equal(ob.el('onboardBadge').textContent, 'STEP 3/3', 'STEP 3/3 badge text');
+  assert.ok(ob.el('relicDeck').classList.contains('onboard-highlight'), 'STEP 3/3 highlights relicDeck');
+  ob.t.state.tappedThisStage = true;
+  ob.t.game.hooks.updateUI();
+  assert.equal(ob.t.getOnboardingStep(), 3, 'Stage 2 tap completes onboarding (step 3)');
+  assert.equal(ob.el('onboardingBanner').hidden, true, 'Onboarding banner hidden after completion');
+
+  // Legacy tutorialSeen === '1' skips all steps
+  const legacySaved = new Map([['lectron.tutorialSeen.v1', '1']]);
+  const obLeg = launch({ saved: legacySaved, navLang: 'ja-JP' });
+  obLeg.w.startModeFromTitle('overdrive');
+  assert.equal(obLeg.t.getOnboardingStep(), 3, 'Legacy tutorialSeen skips onboarding');
+  assert.equal(obLeg.el('onboardingBanner').hidden, true, 'Legacy user never sees STEP 1/3');
+
+  // 3) OVERDRIVE Boss-Clear Epic+ Guarantee Shop & reroll reset
+  const bs = overdrive([], () => 0.99);
+  bs.t.state.stage = 3;
+  bs.t.startStage(false);
+  assert.ok(bs.t.state.bossMod, 'Stage 3 has bossMod');
+  bs.t.state.coins = 50;
+  bs.t.openShop(5, 0, 2);
+  const initRelics = bs.t.getOffers().filter(o => o.kind === 'relic');
+  assert.equal(initRelics[0].item.rarity, 'common', 'Slot 0 preserves common guarantee');
+  assert.ok(['epic', 'mythic'].includes(initRelics.at(-1).item.rarity), 'Boss clear initial shop guarantees Epic+ in final slot');
+  assert.equal(bs.t.state.shopBossGuarantee, true, 'shopBossGuarantee flag active');
+  assert.equal(bs.el('shopBossChip').hidden, false, 'Boss bonus chip visible on initial stock');
+  bs.w.rerollShop();
+  assert.equal(bs.t.state.shopBossGuarantee, false, 'Reroll clears boss guarantee');
+  assert.equal(bs.el('shopBossChip').hidden, true, 'Boss bonus chip hides after reroll');
+
+  // 4) 3 Core Passives (broker golden discount + TAC dividend, modular bench base pts + first-beam range, ionizer cascadeCharge)
+  const brOvd = launch({ saved: new Map(), reduced: true });
+  brOvd.t.meta().unlockedCores.push('broker');
+  brOvd.t.meta().stats.totalRuns = 1;
+  brOvd.w.selectTitleCore('broker');
+  brOvd.w.startModeFromTitle('overdrive');
+  for (let i = 0; i < 7; i++) {
+    brOvd.t.getGrid()[0][0] = brOvd.t.makeDrop(3, 4, { type: 'golden' });
+    brOvd.t.burstCell(0, 0, false);
+  }
+  assert.equal(brOvd.t.state.brokerDiscount, 5, 'broker OVD golden discount caps at 5G');
+  assert.equal(brOvd.t.shopPrice({ kind: 'relic', item: { cost: 8 } }), 3, 'broker discount applies to relics');
+  assert.equal(brOvd.t.shopPrice({ kind: 'tool', item: { cost: 3 } }), 1, 'broker discount respects 1G floor');
+  brOvd.t.state.stageCleared = true;
+  brOvd.t.openShop(3, 0, 0);
+  brOvd.w.nextStageFromShop();
+  assert.equal(brOvd.t.state.brokerDiscount, 0, 'brokerDiscount resets on shop exit');
+
+  const brTac = launch({ saved: new Map(), reduced: true });
+  brTac.t.meta().unlockedCores.push('broker');
+  brTac.t.meta().stats.totalRuns = 1;
+  brTac.w.selectTitleCore('broker');
+  brTac.w.startModeFromTitle('tactical');
+  selectNormal(brTac);
+  brTac.t.state.coins = 10;
+  brTac.t.state.taps = 5;
+  brTac.t.onStageClear();
+  assert.equal(brTac.t.state.coins, 13, 'broker TAC normal clear with 5+ taps gives 3 - 1 + 1 = 3G');
+
+  const modOvd = launch({ saved: new Map(), reduced: true });
+  modOvd.t.meta().unlockedCores.push('modular');
+  modOvd.t.meta().stats.totalRuns = 1;
+  modOvd.w.selectTitleCore('modular');
+  modOvd.w.startModeFromTitle('overdrive');
+  modOvd.t.state.inv.overdrive.owned = ['wall_reflect', 'ion_mining', 'chain_echo'];
+  modOvd.t.state.inv.overdrive.equipped = ['wall_reflect']; // 2 benched -> +8 base pts
+  modOvd.t.state.score = 0;
+  modOvd.t.state.chainCount = 0;
+  modOvd.t.getGrid()[0][0] = modOvd.t.makeDrop(3, 4, { type: 'normal' });
+  modOvd.t.burstCell(0, 0, false);
+  // chainCount becomes 1 -> (10 + 8 + 1*2) * 1.0 = 20
+  assert.equal(modOvd.t.state.score, 20, 'modular OVD adds +4 base pts per benched relic');
+
+  const ionOvd = launch({ saved: new Map(), reduced: true });
+  ionOvd.t.meta().unlockedCores.push('ionizer');
+  ionOvd.t.meta().stats.totalRuns = 1;
+  ionOvd.w.selectTitleCore('ionizer');
+  ionOvd.w.startModeFromTitle('overdrive');
+  ionOvd.t.state.chainCount = 12;
+  ionOvd.t.state.taps = 3;
+  ionOvd.t.state.score = 0;
+  ionOvd.t.finishTurn();
+  assert.equal(ionOvd.t.state.cascadeCharge, true, 'ionizer sets cascadeCharge after 12+ chain turn');
+  ionOvd.t.createEmptyBoard(6);
+  ionOvd.t.getGrid()[2][2] = ionOvd.t.makeDrop(1, 4, { type: 'normal' });
+  ionOvd.t.activateCell(2, 2);
+  // Direct tap (+1) + cascadeCharge (+1) -> lv goes 1 -> 3
+  assert.equal(ionOvd.t.getGrid()[2][2].lv, 3, 'ionizer cascadeCharge grants +1 direct tap excitation');
+  assert.equal(ionOvd.t.state.cascadeCharge, false, 'cascadeCharge consumed after 1 pulse');
+
+  // 5) Title Live BG lifecycle & Dynamic BGM profiles
+  const bgRun = launch({ saved: new Map(), reduced: true });
+  assert.equal(bgRun.t.titleBg.getState().supported, true, 'titleBg attaches cleanly to #titleBgCanvas');
+  assert.equal(bgRun.t.titleBg.getState().running, false, 'titleBg does not run rAF when reducedMotion is true');
+  assert.equal(bgRun.t.titleBg.getState().staticRendered, true, 'titleBg renders static frame under reducedMotion');
+  bgRun.w.startModeFromTitle('overdrive');
+  assert.equal(bgRun.t.titleBg.getState().running, false, 'titleBg stops when title overlay closes');
+
+  bgRun.t.bgm.setIntensity({ inMenu: true, isBoss: false, chain: 0, wave: 1 });
+  assert.equal(bgRun.t.bgm.getState().tier, 'menu', 'BGM tier is menu');
+  assert.equal(bgRun.t.bgm.getState().dynamics.cutoff, 9000, 'Menu dynamics LPF is 9000Hz');
+  bgRun.t.bgm.setIntensity({ inMenu: false, isBoss: true });
+  assert.equal(bgRun.t.bgm.getState().tier, 'boss', 'BGM tier switches to boss');
+  assert.equal(bgRun.t.bgm.getState().dynamics.q, 2.2, 'Boss dynamics Q is 2.2');
+  console.log('PASS: PR #45 Swarm Polish (Early Core Gate & Lock Preview, 3-Step Onboarding, Boss Epic+ Shop & 3-Choice Draft, 3 Core Passives, Title Live BG & Dynamic BGM)');
 }

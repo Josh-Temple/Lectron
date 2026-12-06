@@ -192,6 +192,7 @@
 
 <!-- Product Title Screen Overlay (PR #37: Streamlined Top Screen & Post-Clear RUN SETUP) -->
 <div class="overlay title-overlay" id="titleOverlay" role="dialog" aria-labelledby="titleLogoText">
+  <canvas id="titleBgCanvas" class="title-bg-canvas" aria-hidden="true"></canvas>
   <div class="title-shell" id="titleShell">
     <div class="crt-scanlines" aria-hidden="true"></div>
     <div class="crt-beam" id="crtBeam" aria-hidden="true"></div>
@@ -418,6 +419,15 @@
       <div class="coin-badge"><svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v6M6 8h4"/></svg> <span id="shopCoins">0</span></div>
     </div>
     <div id="shopSummary" style="font-size:12px;color:var(--emerald);font-weight:700;line-height:1.45;"></div>
+    <div id="shopBossChip" class="shop-boss-chip" hidden></div>
+    <div class="onboarding-banner shop-onboarding-banner" id="shopOnboardingBanner" role="status" aria-live="polite" hidden>
+      <span class="onboard-badge" id="shopOnboardBadge" data-i18n="onboard.step2Badge">STEP 2/3</span>
+      <span class="onboard-text" id="shopOnboardText" data-i18n="onboard.step2Hint">ショップでレリックや強化を購入しよう。買わずに進むと節約ボーナス＋所持GOLD 5ごとに利子+1G</span>
+      <div class="onboard-actions">
+        <button type="button" class="btn-ghost onboard-guide-btn" id="btnShopOnboardGuide" onclick="openTutorial()" data-i18n="onboard.guideBtn">ガイド</button>
+        <button type="button" class="btn-ghost onboard-close-btn" id="btnShopOnboardDismiss" onclick="dismissOnboardingBanner()" data-i18n-aria="onboard.dismissAria" aria-label="ヒントを閉じる">×</button>
+      </div>
+    </div>
     <div class="mut-bar" id="shopMutBar" hidden></div>
     <div class="card-grid" id="shopItems"></div>
     <section id="shopUpgrades" class="upg-section" aria-labelledby="upgradeTitle" hidden>
@@ -712,6 +722,17 @@
     </div>
     <div class="help-p" data-i18n="bt.desc" style="margin-bottom:10px;">節目ボス突破ボーナス：このラン中ずっと有効な進化を1つ選択してください。</div>
     <div class="bt-choices" id="btChoices"></div>
+  </div>
+</div>
+
+<!-- OVERDRIVE Risk Protocol Relic Draft Modal (3-Choice) -->
+<div class="overlay" id="relicDraftOverlay" role="dialog" aria-labelledby="relicDraftTitle">
+  <div class="modal help-modal">
+    <div class="modal-head" style="padding-bottom:6px;">
+      <div class="modal-title" id="relicDraftTitle" style="color:var(--cyan);" data-i18n="draft.title">RELIC DRAFT · リスク報酬</div>
+    </div>
+    <div class="help-p" data-i18n="draft.desc" style="margin-bottom:10px;">リスクプロトコル達成ボーナス：提示された候補から未所持レリックを1つ選択して獲得してください。</div>
+    <div class="bt-choices" id="relicDraftChoices"></div>
   </div>
 </div>
 

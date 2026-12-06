@@ -5417,3 +5417,170 @@ body.reduced-motion #titleShell.crt-busy .crt-scanlines {
   font-size: 13.5px;
   font-weight: 800;
 }
+
+/* === PR #45: Title Live BG, Core Lock Preview, 3-Step Onboarding, Boss Shop Chip & Relic Draft === */
+.title-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.42;
+}
+#titleOverlay .title-shell {
+  position: relative;
+  z-index: 1;
+}
+.core-tile.locked {
+  opacity: 0.62;
+  cursor: pointer;
+  color: #7a8fa8;
+  border-style: dashed;
+}
+.core-tile.locked.inspecting,
+.core-tile.locked:focus-visible {
+  opacity: 0.92;
+  border-color: rgba(255, 176, 32, 0.78);
+  background: rgba(255, 176, 32, 0.08);
+  color: #dbe8f6;
+}
+.core-tile-silhouette {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(148, 184, 218, 0.45);
+}
+.core-tile-lock-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #0b1320;
+  border: 1px solid rgba(255, 176, 32, 0.65);
+  color: #ffb020;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.core-tile-prog {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: #8fa6bf;
+  line-height: 1;
+}
+#titleOverlay .title-core-desc.is-locked-preview {
+  border-color: rgba(255, 176, 32, 0.45);
+  background: rgba(16, 18, 28, 0.92);
+}
+.core-summary-icon.is-locked {
+  position: relative;
+  color: rgba(148, 184, 218, 0.5);
+}
+.core-summary-bar.is-locked {
+  background: rgba(255, 176, 32, 0.55);
+}
+.core-summary-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.core-summary-lock-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffb020;
+  white-space: nowrap;
+}
+.core-summary-unlock {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #d6e4f2;
+  line-height: 1.35;
+}
+.core-summary-prog {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: rgba(148, 184, 218, 0.18);
+  overflow: hidden;
+}
+.core-summary-prog-fill {
+  display: block;
+  height: 100%;
+  background: #ffb020;
+  border-radius: 2px;
+}
+.shop-onboarding-banner {
+  margin-top: 4px;
+}
+#relicDeck.onboard-highlight {
+  border-color: rgba(0, 229, 255, 0.85);
+  box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.25);
+}
+.shop-boss-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f3d6ff;
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.24) 0%, rgba(255, 176, 32, 0.18) 100%);
+  border: 1px solid rgba(192, 132, 252, 0.52);
+}
+#relicDraftOverlay .modal {
+  border-color: rgba(0, 229, 255, 0.36);
+  border-top-color: rgba(0, 229, 255, 0.72);
+}
+#relicDraftOverlay .help-modal {
+  padding: 18px;
+  gap: 11px;
+}
+.draft-relic-card {
+  text-align: left;
+  width: 100%;
+  border-color: rgba(0, 229, 255, 0.34);
+}
+.draft-relic-card.rarity-rare { border-color: rgba(0, 229, 255, 0.54); }
+.draft-relic-card.rarity-epic { border-color: rgba(192, 132, 252, 0.68); }
+.draft-relic-card.rarity-mythic { border-color: rgba(255, 176, 32, 0.78); }
+.draft-relic-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.draft-relic-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: #0a1422;
+  border: 1px solid rgba(148, 184, 218, 0.28);
+  font-size: 13px;
+  font-weight: 900;
+}
+.draft-relic-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.draft-relic-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}

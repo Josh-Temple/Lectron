@@ -40,6 +40,13 @@ export const TRACK_INITIAL_FADE_IN_SEC = 1.5;
 const CROSSFADE_LOOKAHEAD_SEC = 0.2;
 const STOP_FADE_OUT_SEC = 1.0;
 
+export const HYBRID_DYNAMICS = Object.freeze({
+  menu:   Object.freeze({ cutoff: 9000,  q: 0.7, shelfDb: -1.5, gainRatio: 0.86, transitionSec: 0.45 }),
+  combat: Object.freeze({ cutoff: 18000, q: 0.8, shelfDb:  0.0, gainRatio: 1.00, transitionSec: 0.35 }),
+  high:   Object.freeze({ cutoff: 20000, q: 1.6, shelfDb:  1.8, gainRatio: 1.06, transitionSec: 0.30 }),
+  boss:   Object.freeze({ cutoff: 20000, q: 2.2, shelfDb:  2.5, gainRatio: 1.06, transitionSec: 0.30 })
+});
+
 function buildEqualPowerCurve(direction, steps = 64) {
   const curve = new Float32Array(steps);
   for (let i = 0; i < steps; i++) {
@@ -99,7 +106,11 @@ function detectAudioExt(win) {
 export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document, rng = Math.random } = {}) {
   let bgmGain = null;
   let bgmFilter = null;
+  let bgmHighShelf = null;
   let droneOscA = null;
+  let pulseUntil = 0;
+  let pulseCount = 0;
+  let lastPulseKind = null;
   let droneOscB = null;
   let droneGain = null;
   let timerId = null;
@@ -145,9 +156,25 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     return Math.max(0, Math.min(100, Math.round(n)));
   }
 
+  function getDynamicsProfile() {
+    const key = getHybridTrackKey();
+    return HYBRID_DYNAMICS[key] || HYBRID_DYNAMICS.combat;
+  }
+
+  function smoothAudioParam(param, target, now, timeConstant) {
+    if (!param) return;
+    if (typeof param.setTargetAtTime === 'function') {
+      param.setTargetAtTime(target, now, timeConstant);
+    } else {
+      param.value = target;
+    }
+  }
+
   function effectiveGain() {
     if (!running || audio.muted || pausedByHidden || volume <= 0) return 0;
-    return (volume / 100) * (hybridActive ? 0.36 : 0.28);
+    if (!hybridActive) return (volume / 100) * 0.28;
+    const dyn = getDynamicsProfile();
+    return (volume / 100) * 0.36 * dyn.gainRatio;
   }
 
   function ensureBus() {
@@ -164,7 +191,12 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
         bgmFilter.type = 'lowpass';
         bgmFilter.frequency.value = intensity.inMenu ? 550 : 2400;
         bgmFilter.Q.value = 0.8;
-        bgmFilter.connect(bgmGain);
+        bgmHighShelf = ctx.createBiquadFilter();
+        bgmHighShelf.type = 'highshelf';
+        if (bgmHighShelf.frequency) bgmHighShelf.frequency.value = 3200;
+        if (bgmHighShelf.gain) bgmHighShelf.gain.value = 0;
+        bgmFilter.connect(bgmHighShelf);
+        bgmHighShelf.connect(bgmGain);
       }
       bgmGain.connect(dest);
       startDrone(ctx);
@@ -210,26 +242,78 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     } catch (_) {}
   }
 
-  function syncBusParams({ fadeTimeConstant = 0.08 } = {}) {
+  function triggerTransitionPulse(kind) {
+    const ctx = audio.ctx;
+    if (!ctx || !bgmFilter || !hybridActive || !running || audio.muted || pausedByHidden || volume <= 0) return;
+    const now = ctx.currentTime || 0;
+    const dyn = HYBRID_DYNAMICS[kind] || HYBRID_DYNAMICS.high;
+    const isBossPulse = kind === 'boss';
+    const sweepDur = isBossPulse ? 0.36 : 0.28;
+    const startCut = isBossPulse ? 4200 : 6800;
+    const peakQ = isBossPulse ? 4.2 : 3.2;
+    const peakShelf = isBossPulse ? 4.2 : 3.2;
+
+    pulseUntil = now + sweepDur;
+    pulseCount += 1;
+    lastPulseKind = kind;
+
+    try {
+      if (typeof bgmFilter.frequency.cancelScheduledValues === 'function' &&
+          typeof bgmFilter.frequency.setValueAtTime === 'function' &&
+          typeof bgmFilter.frequency.exponentialRampToValueAtTime === 'function') {
+        bgmFilter.frequency.cancelScheduledValues(now);
+        bgmFilter.frequency.setValueAtTime(startCut, now);
+        bgmFilter.frequency.exponentialRampToValueAtTime(dyn.cutoff, now + sweepDur);
+      } else {
+        smoothAudioParam(bgmFilter.frequency, dyn.cutoff, now, 0.08);
+      }
+
+      if (bgmFilter.Q &&
+          typeof bgmFilter.Q.cancelScheduledValues === 'function' &&
+          typeof bgmFilter.Q.setValueAtTime === 'function' &&
+          typeof bgmFilter.Q.linearRampToValueAtTime === 'function') {
+        bgmFilter.Q.cancelScheduledValues(now);
+        bgmFilter.Q.setValueAtTime(peakQ, now);
+        bgmFilter.Q.linearRampToValueAtTime(dyn.q, now + sweepDur);
+      } else {
+        smoothAudioParam(bgmFilter.Q, dyn.q, now, 0.08);
+      }
+
+      if (bgmHighShelf?.gain) {
+        if (typeof bgmHighShelf.gain.cancelScheduledValues === 'function' &&
+            typeof bgmHighShelf.gain.setValueAtTime === 'function' &&
+            typeof bgmHighShelf.gain.linearRampToValueAtTime === 'function') {
+          bgmHighShelf.gain.cancelScheduledValues(now);
+          bgmHighShelf.gain.setValueAtTime(peakShelf, now);
+          bgmHighShelf.gain.linearRampToValueAtTime(dyn.shelfDb, now + sweepDur);
+        } else {
+          smoothAudioParam(bgmHighShelf.gain, dyn.shelfDb, now, 0.08);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function syncBusParams({ fadeTimeConstant = null, forceFilter = false } = {}) {
     const ctx = audio.ctx;
     if (!ctx || !bgmGain) return;
     const now = ctx.currentTime || 0;
+    const dyn = getDynamicsProfile();
+    const gainTc = fadeTimeConstant ?? (hybridActive ? Math.max(0.06, dyn.transitionSec / 3) : 0.08);
+    const filterTc = hybridActive ? Math.max(0.06, dyn.transitionSec / 3) : 0.14;
     const targetG = effectiveGain();
     try {
-      if (typeof bgmGain.gain.setTargetAtTime === 'function') {
-        bgmGain.gain.setTargetAtTime(targetG, now, fadeTimeConstant);
-      } else {
-        bgmGain.gain.value = targetG;
-      }
-      if (bgmFilter) {
+      smoothAudioParam(bgmGain.gain, targetG, now, gainTc);
+      if (bgmFilter && (forceFilter || now >= pulseUntil)) {
         const cutoff = hybridActive
-          ? 18000
+          ? dyn.cutoff
           : (intensity.inMenu ? 550 : intensity.isBoss || intensity.wave >= 4 ? 3200 : 2100);
-        if (typeof bgmFilter.frequency.setTargetAtTime === 'function') {
-          bgmFilter.frequency.setTargetAtTime(cutoff, now, 0.14);
-        } else {
-          bgmFilter.frequency.value = cutoff;
-        }
+        const targetQ = hybridActive ? dyn.q : (intensity.isBoss ? 1.4 : 0.8);
+        smoothAudioParam(bgmFilter.frequency, cutoff, now, filterTc);
+        smoothAudioParam(bgmFilter.Q, targetQ, now, filterTc);
+      }
+      if (bgmHighShelf?.gain && (forceFilter || now >= pulseUntil)) {
+        const targetShelf = hybridActive ? dyn.shelfDb : 0;
+        smoothAudioParam(bgmHighShelf.gain, targetShelf, now, filterTc);
       }
       syncDroneGain();
     } catch (_) {}
@@ -764,8 +848,31 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
   }
 
   function setIntensity(next = {}) {
+    let changed = false;
+    for (const k of Object.keys(next)) {
+      if (intensity[k] !== next[k]) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return;
+
+    const prevTier = getHybridTrackKey();
     intensity = { ...intensity, ...next };
-    syncBusParams();
+    const nextTier = getHybridTrackKey();
+
+    if (hybridActive && prevTier !== nextTier && (nextTier === 'boss' || (nextTier === 'high' && prevTier !== 'boss'))) {
+      syncBusParams({ forceFilter: false });
+      triggerTransitionPulse(nextTier);
+      return;
+    }
+
+    if (prevTier !== nextTier) {
+      pulseUntil = 0;
+      syncBusParams({ forceFilter: true });
+    } else {
+      syncBusParams();
+    }
   }
 
   function getActiveTrack() {
@@ -780,6 +887,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
   }
 
   function getState() {
+    const tier = getHybridTrackKey();
     return {
       running,
       pausedByHidden,
@@ -787,6 +895,10 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
       bpm: currentBpm(),
       layers: activeLayers(),
       intensity: { ...intensity },
+      tier,
+      dynamics: HYBRID_DYNAMICS[tier],
+      lastPulseKind,
+      pulseCount,
       activeTrack: activeTrackUrl,
       hybridActive,
       preferredExt
@@ -862,6 +974,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     HYBRID_TRACKS,
     HYBRID_TRACK_POOLS,
     ALL_HYBRID_TRACKS,
+    HYBRID_DYNAMICS,
     sync: syncBusParams,
     syncMute: syncBusParams,
     getState,
