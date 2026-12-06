@@ -855,5 +855,9 @@ export default {
   // PR #42 Ranking Optional Core Filter
   'ranking.coreFilterBtn': '按核心筛选',
   'ranking.coreFilterActive': '核心筛选：{core}',
-  'ranking.coreAll': '全部'
+  'ranking.coreAll': '全部',
+  // PR #43 Auto-Resubmit on New Best & Per-Core High Score
+  'result.autoSubmittedOnline': '刷新最高分！已自动提交至排行榜（排名 #{rank}）',
+  'result.autoSubmittedLocal': '刷新最高分！已自动保存至本地记录（排名 #{rank}）',
+  'result.coreBestFoot': '{core} 最佳 — {score} pt'
 };

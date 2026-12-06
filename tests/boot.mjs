@@ -2840,3 +2840,81 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: PR #42 (Ranking default 2-division view + collapsible optional core filter & per-core re-ranking)');
 }
+
+// PR #43: Auto-Resubmit on New Best (Registered Devices Only) & Per-Core High Score Display
+{
+  let submitCalls = [];
+  const mockFetch = async (url, init) => {
+    if (String(url).includes('/api/run/submit')) {
+      const body = JSON.parse(init?.body || '{}');
+      submitCalls.push(body);
+      return { ok: true, status: 200, json: async () => ({ rank: 5, isNewBest: true }) };
+    }
+    throw new Error('offline');
+  };
+
+  const run = launch({ navLang: 'ja-JP' });
+  run.w.fetch = mockFetch;
+
+  // 1) Unregistered device: does NOT auto-submit on game over
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.coreId = 'standard';
+  run.t.state.runScore = 10000;
+  run.t.state.stage = 3;
+  run.t.onGameOver();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(submitCalls.length, 0, 'Unregistered device must not auto-submit');
+
+  // Register nickname manually for the first time
+  run.el('inputRankNickname').value = 'JoshAuto';
+  await run.w.submitOfficialScore();
+  assert.equal(submitCalls.length, 1);
+
+  // 2) Lower score on same core: must NOT auto-submit and must NOT overwrite higher score
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.coreId = 'standard';
+  run.t.state.runScore = 5000;
+  run.t.state.stage = 2;
+  run.t.onGameOver();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(submitCalls.length, 1, 'Lower score must not trigger auto-resubmit');
+
+  // 3) Higher score on same core: auto-submits and updates standard core best (1 row for standard)
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.coreId = 'standard';
+  run.t.state.runScore = 25000;
+  run.t.state.stage = 6;
+  run.t.onGameOver();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(submitCalls.length, 2, 'New core best on registered device triggers auto-resubmit');
+  assert.equal(submitCalls[1].score, 25000);
+  assert.equal(run.el('resultRankBadge').textContent, 'RANK #5');
+
+  // 4) Playing a second core (mirror) auto-submits its own high score; ranking shows 1 best row per core
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.coreId = 'mirror';
+  run.t.state.runScore = 18000;
+  run.t.state.stage = 5;
+  run.t.onGameOver();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(submitCalls.length, 3, 'New best on a different core triggers auto-resubmit');
+  assert.equal(submitCalls[2].coreId, 'mirror');
+
+  const board = await run.t.openRanking('overdrive');
+  assert.equal(board.entries.length, 2, 'Ranking displays 1 high-score row per played core');
+  assert.equal(board.entries[0].coreId, 'standard');
+  assert.equal(board.entries[0].score, 25000);
+  assert.equal(board.entries[1].coreId, 'mirror');
+  assert.equal(board.entries[1].score, 18000);
+
+  // 5) Custom run on registered device must NEVER auto-submit
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.isCustomRun = true;
+  run.t.state.coreId = 'standard';
+  run.t.state.runScore = 999999;
+  run.t.onGameOver();
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(submitCalls.length, 3, 'Unofficial run must never auto-submit');
+
+  console.log('PASS: PR #43 (Auto-resubmit on new best for registered devices, per-core high score tracking & display, unofficial guard)');
+}

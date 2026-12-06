@@ -12,7 +12,9 @@ import { hasCoreSelectionUnlocked, isCoreUnlocked, isOfficialRun, recordDailyRes
 import {
   buildScoreSubmitPayload,
   fetchRanking,
+  getLocalCoreBest,
   getOrCreateClientUuid,
+  isNewCoreBestScore,
   loadSavedNickname,
   submitScore,
   validateNickname
@@ -1140,9 +1142,10 @@ export function createModals({
         badgeEl.textContent = t('result.rankBadge', { rank: res.rank });
       }
       if (statusEl) {
-        statusEl.textContent = res.offline
-          ? t('result.submittedLocal', { rank: res.rank })
-          : t('result.submittedOnline', { rank: res.rank });
+        const msgKey = opts.auto
+          ? (res.offline ? 'result.autoSubmittedLocal' : 'result.autoSubmittedOnline')
+          : (res.offline ? 'result.submittedLocal' : 'result.submittedOnline');
+        statusEl.textContent = t(msgKey, { rank: res.rank });
         statusEl.className = 'res-rank-status is-ok';
       }
       return res;
@@ -1216,6 +1219,13 @@ export function createModals({
       `</div>` +
       `<div class="res-best-foot" style="margin-top:6px;">${t('result.bestFoot', { stage: bestStageDisp, score: formatScore(best.score), chain: best.chain })}</div>` +
       (() => {
+        const cid = normalizeCoreId(state.coreId);
+        const coreRec = getLocalCoreBest(game.storage, game.mode, cid);
+        const coreBestScore = Math.max(coreRec?.score || 0, !unranked ? (state.runScore || 0) : 0);
+        if (coreBestScore <= 0) return '';
+        return `<div class="res-best-foot res-core-best-foot" id="resCoreBestFoot">${t('result.coreBestFoot', { core: t(`core.${cid}.name`), score: formatScore(coreBestScore) })}</div>`;
+      })() +
+      (() => {
         const unlocked = new Set(game.meta?.unlockedCores || ['standard']);
         let bestCand = null;
         for (const c of QUANTUM_CORES) {
@@ -1266,6 +1276,14 @@ export function createModals({
     updateUI();
     renderResultModal();
     doc.getElementById('resultOverlay').classList.add('open');
+
+    // Auto-resubmit on new core best if this device already registered a nickname
+    if (isOfficialRun(game) && (game.state.runScore || 0) > 0) {
+      const savedNick = loadSavedNickname(game.storage);
+      if (savedNick && isNewCoreBestScore(game.storage, game.mode, game.state.coreId, game.state.runScore)) {
+        submitOfficialScore({ nickname: savedNick, auto: true }).catch(() => {});
+      }
+    }
   }
 
   function copyRunShare() {
