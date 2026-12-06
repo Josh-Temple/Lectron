@@ -1800,9 +1800,13 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   console.log('PASS: Regression (TACTICAL edge_anchor freeze fix, ionizer .lv++, OOB expired cleanup, and first-clear Quantum Core gate)');
 }
 
-// Hybrid Flow BGM: 8-track continuous Fisher-Yates shuffle playlist, 5.0s/3.5s/4.0s overlap crossfade, pre-fetch, non-interrupting setIntensity, onended fallback, .m4a fallback & synth fallback
+// Hybrid Flow BGM: 9-track 124 BPM continuous Fisher-Yates shuffle playlist, 4-bar (~7.74s) beat-synced equal-power overlap crossfade, pre-fetch, non-interrupting setIntensity, onended fallback, .m4a fallback & synth fallback
 {
   const {
+    BGM_BPM,
+    BGM_CROSSFADE_BARS,
+    TRACK_CROSSFADE_SEC,
+    TRACK_INITIAL_FADE_IN_SEC,
     HYBRID_TRACKS,
     HYBRID_TRACK_POOLS,
     ALL_HYBRID_TRACKS,
@@ -1814,19 +1818,24 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
     createAdaptiveBgm
   } = await import('../src/audio/bgm.js');
 
-  assert.equal(TRACK_FADE_OUT_SEC, 5.0);
-  assert.equal(TRACK_FADE_IN_SEC, 3.5);
-  assert.equal(TRACK_CROSSFADE_LEAD_SEC, 4.0);
+  const expected4Bars = (60 / 124) * 16;
+  assert.equal(BGM_BPM, 124);
+  assert.equal(BGM_CROSSFADE_BARS, 4);
+  assert.ok(Math.abs(TRACK_CROSSFADE_SEC - expected4Bars) < 1e-6);
+  assert.equal(TRACK_FADE_OUT_SEC, TRACK_CROSSFADE_SEC);
+  assert.equal(TRACK_FADE_IN_SEC, TRACK_CROSSFADE_SEC);
+  assert.equal(TRACK_CROSSFADE_LEAD_SEC, TRACK_CROSSFADE_SEC);
+  assert.equal(TRACK_INITIAL_FADE_IN_SEC, 1.5);
   assert.equal(HYBRID_TRACKS.menu, './audio/bgm_menu.ogg');
   assert.equal(HYBRID_TRACKS.combat, './audio/bgm_combat.ogg');
   assert.equal(HYBRID_TRACKS.high, './audio/bgm_high.ogg');
   assert.equal(HYBRID_TRACKS.boss, './audio/bgm_boss.ogg');
   assert.equal(HYBRID_TRACK_POOLS.menu.length, 1);
-  assert.equal(HYBRID_TRACK_POOLS.combat.length, 4);
+  assert.equal(HYBRID_TRACK_POOLS.combat.length, 5);
   assert.equal(HYBRID_TRACK_POOLS.high.length, 2);
   assert.equal(HYBRID_TRACK_POOLS.boss.length, 1);
-  assert.equal(ALL_HYBRID_TRACKS.length, 8);
-  assert.equal(new Set(ALL_HYBRID_TRACKS).size, 8, 'ALL_HYBRID_TRACKS contains all 8 unique mastered tracks');
+  assert.equal(ALL_HYBRID_TRACKS.length, 9);
+  assert.equal(new Set(ALL_HYBRID_TRACKS).size, 9, 'ALL_HYBRID_TRACKS contains all 9 unique 124 BPM mastered tracks');
 
   // Backward-compatible selectHybridTrack helper still works
   assert.equal(selectHybridTrack({ inMenu: true, isBoss: true, stage: 3 }), './audio/bgm_menu.ogg');
@@ -1834,20 +1843,20 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 1, chain: 0 }), './audio/bgm_combat_2.ogg');
   assert.equal(selectHybridTrack({ inMenu: false, isBoss: false, stage: 2, wave: 3, chain: 0 }), './audio/bgm_high_2.ogg');
 
-  // (a) buildShuffleQueue returns all 8 unique tracks and avoids immediate back-to-back repeat
+  // (a) buildShuffleQueue returns all 9 unique tracks and avoids immediate back-to-back repeat
   const q1 = buildShuffleQueue(ALL_HYBRID_TRACKS, null, () => 0.37);
-  assert.equal(q1.length, 8);
-  assert.equal(new Set(q1).size, 8, 'Shuffled queue contains all 8 unique tracks');
+  assert.equal(q1.length, 9);
+  assert.equal(new Set(q1).size, 9, 'Shuffled queue contains all 9 unique tracks');
   for (const fixedRng of [() => 0, () => 0.5, () => 0.999]) {
     for (const prev of ALL_HYBRID_TRACKS) {
       const q = buildShuffleQueue(ALL_HYBRID_TRACKS, prev, fixedRng);
-      assert.equal(q.length, 8);
-      assert.equal(new Set(q).size, 8);
+      assert.equal(q.length, 9);
+      assert.equal(new Set(q).size, 9);
       assert.notEqual(q[0], prev, `Reshuffled queue must never repeat lastTrack (${prev}) immediately`);
     }
   }
 
-  // Mock Web Audio + fetch + controllable timers to verify long fade-out ramp, pre-fetch, overlap crossfade, no double-advance, cache, .m4a detection, visibilitychange, and smooth stop()
+  // Mock Web Audio + fetch + controllable timers to verify 4-bar clock-synced crossfade, pre-fetch, no double-advance, cache, .m4a detection, visibilitychange, and smooth stop()
   const fetchedUrls = [];
   const startedSources = [];
   const createdTrackGains = [];
@@ -1880,7 +1889,6 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
     createGain: () => {
       const g = makeGain();
       gainIndex++;
-      // First 2 gains are bgmGain and droneGain; subsequent gains are per-track GainNodes
       if (gainIndex > 2) createdTrackGains.push(g);
       return g;
     },
@@ -1892,7 +1900,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
     }),
     createOscillator: () => ({ type: 'sine', frequency: { value: 110, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }),
     createBufferSource: () => {
-      const s = { buffer: null, loop: true, onended: null, started: false, stopped: false, disconnected: false, connect() {}, disconnect() { this.disconnected = true; }, start() { this.started = true; }, stop() { this.stopped = true; } };
+      const s = { buffer: null, loop: true, onended: null, started: false, startAt: null, stopped: false, disconnected: false, connect() {}, disconnect() { this.disconnected = true; }, start(when) { this.started = true; this.startAt = when; }, stop() { this.stopped = true; } };
       startedSources.push(s);
       return s;
     },
@@ -1932,25 +1940,26 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(startedSources.length, 1);
   assert.equal(startedSources[0].loop, false, 'shuffled playlist plays each track once (loop = false)');
 
-  // Verify 3.5s fade-in and 5.0s (>= 4s) scheduled fade-out ramp on 90s track
+  // Verify initial 1.5s fade-in and exact 4-bar (~7.742s) scheduled fade-out ramp on 90s track
   const track1Gain = createdTrackGains[0];
   assert.ok(track1Gain, 'track 1 GainNode created');
   const fadeInEvent = track1Gain.events.find(e => e.op === 'ramp' && e.v === 1.0);
   const fadeOutAnchor = track1Gain.events.find(e => e.op === 'set' && e.v === 1.0);
   const fadeOutRamp = track1Gain.events.find(e => e.op === 'ramp' && e.v <= 0.001);
-  assert.ok(fadeInEvent && Math.abs((fadeInEvent.t - 10) - 3.5) < 0.01, 'track 1 schedules 3.5s fade-in ramp');
-  assert.ok(fadeOutAnchor && fadeOutRamp, 'track 1 schedules long fade-out ramp');
-  assert.ok((fadeOutRamp.t - fadeOutAnchor.t) >= 4.0 && Math.abs((fadeOutRamp.t - fadeOutAnchor.t) - 5.0) < 0.01,
-    `track 1 fade-out duration must be 5.0s (>= 4s), got ${fadeOutRamp.t - fadeOutAnchor.t}`);
+  assert.ok(fadeInEvent && Math.abs((fadeInEvent.t - 10) - 1.5) < 0.01, 'track 1 schedules 1.5s initial fade-in ramp');
+  assert.ok(fadeOutAnchor && fadeOutRamp, 'track 1 schedules 4-bar fade-out ramp');
+  assert.ok(Math.abs((fadeOutRamp.t - fadeOutAnchor.t) - expected4Bars) < 0.01,
+    `track 1 fade-out duration must be 4 bars (${expected4Bars.toFixed(3)}s), got ${fadeOutRamp.t - fadeOutAnchor.t}`);
   assert.equal(fadeOutRamp.t, 100, 'track 1 fade-out ends at startTime + duration');
 
-  // Verify immediate background pre-fetch of next shuffled track + crossfade timer scheduled at (90 - 4)s = 86000ms
+  // Verify immediate background pre-fetch of next shuffled track + lookahead crossfade timer scheduled 0.2s before (90 - 4 bars)
   const prefetchedTrack = bgmCtrl.peekNextShuffledTrack();
   assert.ok(prefetchedTrack && prefetchedTrack !== firstTrack, 'peekNextShuffledTrack returns upcoming track');
   assert.ok(fetchedUrls.includes(firstTrack) && fetchedUrls.includes(prefetchedTrack), 'next shuffled track pre-fetched immediately in background');
   assert.equal(fetchedUrls.length, 2, 'only active track + pre-fetched next track fetched on start');
-  const crossfadeTimer1 = Array.from(scheduledTimers.values()).find(t => t.ms === 86000);
-  assert.ok(crossfadeTimer1, 'crossfade timer scheduled at (90 - 4.0) * 1000 = 86000ms');
+  const expectedTimerMs = Math.round(((90 - expected4Bars) - 0.2) * 1000);
+  const crossfadeTimer1 = Array.from(scheduledTimers.values()).find(t => Math.abs(t.ms - expectedTimerMs) <= 2);
+  assert.ok(crossfadeTimer1, `crossfade lookahead timer scheduled near ${expectedTimerMs}ms`);
 
   // (b) Scene transitions via setIntensity() MUST NOT cut, stop, or switch the active track
   bgmCtrl.setIntensity({ inMenu: false, inCombat: true, stage: 1, wave: 1, chain: 0, isBoss: false });
@@ -1963,24 +1972,28 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(startedSources[0].stopped, false, 'active source must remain running across scene changes');
   assert.equal(fetchedUrls.length, 2, 'no extra fetches triggered by setIntensity()');
 
-  // (c) Firing crossfade timer transitions synchronously to pre-fetched track 2 while outgoing track finishes fade-out, and subsequent outgoing onended MUST NOT double-advance
-  mockCtx.currentTime = 96;
+  // (c) Firing lookahead crossfade timer schedules pre-fetched track 2 at EXACT 4-bar AudioContext timestamp with 4-bar fade-in
+  const exactCrossfadeAt = 10 + (90 - expected4Bars);
+  mockCtx.currentTime = exactCrossfadeAt - 0.2;
   scheduledTimers.delete(crossfadeTimer1.id);
   crossfadeTimer1.fn();
   const secondTrack = bgmCtrl.getActiveTrack();
   assert.equal(secondTrack, prefetchedTrack, 'crossfade timer advances seamlessly into pre-fetched next track');
   assert.equal(startedSources.length, 2, 'new AudioBufferSourceNode started overlapping outgoing track');
+  assert.ok(Math.abs(startedSources[1].startAt - exactCrossfadeAt) < 0.001, 'incoming track starts at exact 4-bar hardware-clock timestamp');
+  const track2FadeIn = createdTrackGains[1].events.find(e => e.op === 'ramp' && e.v === 1.0);
+  assert.ok(track2FadeIn && Math.abs((track2FadeIn.t - exactCrossfadeAt) - expected4Bars) < 0.01, 'crossfaded track 2 uses full 4-bar fade-in');
   assert.equal(startedSources[0].stopped, false, 'outgoing track not abruptly hard-stopped during natural overlap crossfade');
-  // Outgoing track 1 reaches natural end 4s later -> onended cleans up WITHOUT double-advancing past track 2
+  // Outgoing track 1 reaches natural end 4 bars later -> onended cleans up WITHOUT double-advancing past track 2
   startedSources[0].onended();
   assert.equal(bgmCtrl.getActiveTrack(), secondTrack, 'outgoing track onended after crossfade must NOT double-advance');
   assert.equal(startedSources.length, 2, 'no extra source created when outgoing track finishes after crossfade');
   assert.equal(startedSources[0].disconnected, true, 'outgoing track disconnects cleanly on end');
 
-  // (d) Fallback onended still advances cleanly through remaining tracks of cycle 1 (all 8 unique), then reshuffles cycle 2 using cache
+  // (d) Fallback onended still advances cleanly through remaining tracks of cycle 1 (all 9 unique), then reshuffles cycle 2 using cache
   await new Promise(r => setTimeout(r, 0));
   const playedCycle1 = [firstTrack, secondTrack];
-  for (let i = 2; i < 8; i++) {
+  for (let i = 2; i < 9; i++) {
     const curSrc = startedSources[startedSources.length - 1];
     assert.equal(typeof curSrc.onended, 'function', 'active source must have fallback onended handler');
     curSrc.onended();
@@ -1990,15 +2003,15 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
     assert.ok(nextTrack && nextTrack.endsWith('.m4a'));
     playedCycle1.push(nextTrack);
   }
-  assert.equal(new Set(playedCycle1).size, 8, 'First full shuffle cycle plays all 8 unique tracks');
-  assert.equal(fetchedUrls.length, 8, 'All 8 tracks fetched once during first cycle');
+  assert.equal(new Set(playedCycle1).size, 9, 'First full shuffle cycle plays all 9 unique tracks');
+  assert.equal(fetchedUrls.length, 9, 'All 9 tracks fetched once during first cycle');
 
-  // 9th track (start of cycle 2): reshuffles without immediate repeat of 8th track, using cached AudioBuffer (0 extra fetches)
-  const lastOfCycle1 = playedCycle1[7];
+  // 10th track (start of cycle 2): reshuffles without immediate repeat of 9th track, using cached AudioBuffer (0 extra fetches)
+  const lastOfCycle1 = playedCycle1[8];
   startedSources[startedSources.length - 1].onended();
   const firstOfCycle2 = bgmCtrl.getActiveTrack();
   assert.notEqual(firstOfCycle2, lastOfCycle1, 'Reshuffled cycle must not immediately repeat previous track');
-  assert.equal(fetchedUrls.length, 8, 'Cached AudioBuffer plays synchronously with zero extra fetch');
+  assert.equal(fetchedUrls.length, 9, 'Cached AudioBuffer plays synchronously with zero extra fetch');
 
   // (e) visibilitychange cancels crossfade timer when hidden and reschedules when visible; stop() cancels timer and fades out smoothly
   mockDoc.visibilityState = 'hidden';
@@ -2019,7 +2032,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(lastGainBeforeStop.events.some(e => e.op === 'ramp' && Math.abs((e.t - mockCtx.currentTime) - 1.0) < 0.01),
     'stop() schedules smooth 1.0s fade-out ramp');
 
-  // (f) Short buffer (<10s) safely clamps fade-out, fade-in, and crossfade lead time
+  // (f) Short buffer (<16s) safely clamps fade-out, fade-in, and crossfade lead time
   mockDuration = 6;
   const shortGains = [];
   let shortGainIdx = 0;
@@ -2067,7 +2080,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(failBgm.getState().hybridActive, false, 'offline fetch keeps procedural synth active');
   failBgm.stop();
 
-  console.log('PASS: Continuous 8-track shuffle BGM (5.0s/3.5s/4.0s overlap crossfade, pre-fetch, no double-advance, non-interrupting setIntensity, visibility/smooth stop, short-buffer clamp, offline synth)');
+  console.log('PASS: Continuous 9-track 124 BPM shuffle BGM (4-bar ~7.74s clock-synced overlap crossfade, pre-fetch, no double-advance, non-interrupting setIntensity, visibility/smooth stop, short-buffer clamp, offline synth)');
 }
 
 // Post-Clear Endless Difficulty Wall: OVERDRIVE Stage 19+ & TACTICAL Area 4+ (with Stage 1-18 / Area 1-3 untouched)
