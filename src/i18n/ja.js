@@ -895,5 +895,9 @@ export default {
   // PR #40 Custom Overwrite Confirm Modal
   'confirm.overwriteTitle': '進行中のデータがあります',
   'confirm.cancelBtn': 'キャンセル',
-  'confirm.startNewBtn': '新しく始める'
+  'confirm.startNewBtn': '新しく始める',
+  // PR #42 Ranking Optional Core Filter
+  'ranking.coreFilterBtn': 'コア別で絞る',
+  'ranking.coreFilterActive': 'コア絞り込み: {core}',
+  'ranking.coreAll': 'すべて'
 };

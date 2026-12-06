@@ -875,7 +875,60 @@ export function createModals({
   }
 
   let rankingTab = 'overdrive';
+  let rankingCoreFilter = 'all';
+  let rankingCoreOpen = false;
   let lastRankingData = { entries: [], source: 'local', offline: true };
+
+  function renderRankingCoreFilterBar() {
+    const toggleBtn = doc.getElementById('btnRankingCoreToggle');
+    const toggleLabel = doc.getElementById('rankingCoreToggleLabel');
+    const bar = doc.getElementById('rankingCoreFilterBar');
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', String(rankingCoreOpen));
+      toggleBtn.classList.toggle('is-open', rankingCoreOpen);
+      toggleBtn.classList.toggle('is-filtered', rankingCoreFilter !== 'all');
+    }
+    if (toggleLabel) {
+      toggleLabel.textContent = rankingCoreFilter === 'all'
+        ? t('ranking.coreFilterBtn')
+        : t('ranking.coreFilterActive', { core: t(`core.${rankingCoreFilter}.name`) });
+    }
+    if (!bar) return;
+    bar.hidden = !rankingCoreOpen;
+    if (!rankingCoreOpen) return;
+    bar.innerHTML = '';
+    const allBtn = doc.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'ranking-core-chip';
+    allBtn.classList?.add('ranking-core-chip');
+    if (rankingCoreFilter === 'all') allBtn.classList?.add('is-active');
+    allBtn.textContent = t('ranking.coreAll');
+    allBtn.onclick = () => setRankingCoreFilter('all');
+    bar.appendChild(allBtn);
+    for (const core of QUANTUM_CORES) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ranking-core-chip';
+      btn.classList?.add('ranking-core-chip');
+      if (rankingCoreFilter === core.id) btn.classList?.add('is-active');
+      btn.innerHTML = `${renderIcon(core.icon, { size: 13 })}<span>${t(`core.${core.id}.name`)}</span>`;
+      btn.onclick = () => setRankingCoreFilter(core.id);
+      bar.appendChild(btn);
+    }
+  }
+
+  function toggleRankingCoreFilter() {
+    rankingCoreOpen = !rankingCoreOpen;
+    audio.mechClick('equip');
+    renderRankingCoreFilterBar();
+  }
+
+  function setRankingCoreFilter(coreId) {
+    rankingCoreFilter = coreId && coreId !== 'all' ? normalizeCoreId(coreId) : 'all';
+    audio.mechClick('equip');
+    renderRankingCoreFilterBar();
+    return loadAndRenderRanking(rankingTab);
+  }
 
   function formatRankingTime(ts) {
     if (!ts || !Number.isFinite(ts) || ts <= 0) return '--';
@@ -991,10 +1044,12 @@ export function createModals({
       listEl.appendChild(loadEl);
     }
     const clientUuid = getOrCreateClientUuid(game.storage);
+    renderRankingCoreFilterBar();
     const res = await fetchRanking(rankingTab, 50, {
       game,
       storage: game.storage,
       clientUuid,
+      coreId: rankingCoreFilter,
       fetch: fetchOpts.fetch ?? win.fetch,
       apiBase: fetchOpts.apiBase
     });
@@ -1004,11 +1059,15 @@ export function createModals({
   }
 
   function renderRankingFromCache() {
+    renderRankingCoreFilterBar();
     renderRankingList(lastRankingData, rankingTab);
   }
 
   function openRanking(mode = rankingTab) {
     rankingTab = mode === 'tactical' ? 'tactical' : 'overdrive';
+    rankingCoreFilter = 'all';
+    rankingCoreOpen = false;
+    renderRankingCoreFilterBar();
     audio.mechClick('equip');
     const rankOv = doc.getElementById('rankingOverlay');
     if (rankOv) { rankOv.classList.add('open'); animateModalOpen(rankOv); }
@@ -1444,6 +1503,8 @@ export function createModals({
     selectTitleCore,
     openRanking,
     setRankingTab,
+    toggleRankingCoreFilter,
+    setRankingCoreFilter,
     loadAndRenderRanking,
     renderRankingFromCache,
     submitOfficialScore,

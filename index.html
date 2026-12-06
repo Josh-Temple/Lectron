@@ -648,6 +648,13 @@
       <button type="button" class="btn-ghost ranking-tab active-lang" id="rankingTabOverdrive" role="tab" aria-selected="true" onclick="setRankingTab('overdrive')" data-i18n="ranking.tabOverdrive">OVERDRIVE</button>
       <button type="button" class="btn-ghost ranking-tab" id="rankingTabTactical" role="tab" aria-selected="false" onclick="setRankingTab('tactical')" data-i18n="ranking.tabTactical">TACTICAL</button>
     </div>
+    <div class="ranking-filter-wrap">
+      <button type="button" class="ranking-filter-toggle" id="btnRankingCoreToggle" aria-expanded="false" aria-controls="rankingCoreFilterBar" onclick="toggleRankingCoreFilter()">
+        <span id="rankingCoreToggleLabel" data-i18n="ranking.coreFilterBtn">コア別で絞る</span>
+        <span class="ranking-filter-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="ranking-core-bar" id="rankingCoreFilterBar" role="group" hidden></div>
+    </div>
     <div class="ranking-body" id="rankingList"></div>
   </div>
 </div>

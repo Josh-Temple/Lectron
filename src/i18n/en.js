@@ -895,5 +895,9 @@ export default {
   // PR #40 Custom Overwrite Confirm Modal
   'confirm.overwriteTitle': 'Active Run in Progress',
   'confirm.cancelBtn': 'Cancel',
-  'confirm.startNewBtn': 'Start New Run'
+  'confirm.startNewBtn': 'Start New Run',
+  // PR #42 Ranking Optional Core Filter
+  'ranking.coreFilterBtn': 'Filter by Core',
+  'ranking.coreFilterActive': 'Core: {core}',
+  'ranking.coreAll': 'ALL'
 };
