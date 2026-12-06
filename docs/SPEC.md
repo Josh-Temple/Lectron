@@ -528,6 +528,16 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `fetchRanking(mode, limit, { coreId })` は特定コア指定時に `/api/ranking?mode=...&limit=...&coreId=...` を要求し、オフライン時の `LOCAL RECORDS` でも同一のコア別絞り込み・再採番を行う。
   - `docs/ranking_d1_schema.sql` にコア別検索インデックス `idx_records_mode_core_score (mode, core_id, score DESC, created_at ASC)` を追加し、`idx_client_best_record` を `(client_uuid, mode, core_id)` へ拡張してコア別自己ベスト保持に対応する。
 
+## 5.19 登録済み端末のハイスコア更新時自動再送信 ＆ コア別ハイスコア表示（PR #43）
+
+- **登録済み端末のハイスコア更新時自動再送信（`src/net/ranking.js`, `src/ui/modals.js`）**：
+  - 一度でもニックネーム登録済み（`loadSavedNickname(storage)` が有効）の端末で公式ラン（`isOfficialRun(game) === true`）が終了した際、今回のスコア（`runScore > 0`）が当該 `(mode, coreId)` の既存自己ベストを上回っていた場合のみ、`onGameOver()` 時に自動でランキング送信（`submitOfficialScore({ auto: true })`）を実行する。
+  - 未登録端末、ハイスコア未更新時、および非公式ラン（カスタム・DEV・シード）時は自動送信しない。
+  - 自動送信成功時はリザルト画面の `#resultRankBadge`・ステータス表示および X シェア／戦績カード用ペイロードへ確定順位を即時反映する。
+- **複数コアごとのハイスコア保持・表示（`src/net/ranking.js`, `src/ui/modals.js`）**：
+  - ローカル記録（`lectron.localRanking.v1`）も D1 スキーマと同じ `(client_uuid, mode, core_id)` 単位のベスト保持へ統一し、複数コアで遊んだ場合はそれぞれのコアの最高スコアが 1 行ずつ `#rankingOverlay` に表示される（同コアのハイスコア更新時は上書き、低スコア時は既存ベストを保護）。
+  - リザルト画面（`#resultOverlay`）にも、全体自己ベストに加えて当該コアの自己ベスト（`result.coreBestFoot`）を表示する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

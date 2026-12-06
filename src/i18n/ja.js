@@ -899,5 +899,9 @@ export default {
   // PR #42 Ranking Optional Core Filter
   'ranking.coreFilterBtn': 'コア別で絞る',
   'ranking.coreFilterActive': 'コア絞り込み: {core}',
-  'ranking.coreAll': 'すべて'
+  'ranking.coreAll': 'すべて',
+  // PR #43 Auto-Resubmit on New Best & Per-Core High Score
+  'result.autoSubmittedOnline': 'ハイスコア更新！ランキングへ自動登録しました（確定順位 #{rank}）',
+  'result.autoSubmittedLocal': 'ハイスコア更新！ローカル記録へ自動保存しました（順位 #{rank}）',
+  'result.coreBestFoot': '{core} 自己ベスト — {score} pt'
 };

@@ -138,10 +138,25 @@ function sortRankingEntries(entries) {
   });
 }
 
+export function getLocalCoreBest(storage, mode, coreId) {
+  const m = normalizeMode(mode);
+  const cid = normalizeCoreId(coreId);
+  const store = loadLocalRankingStore(storage);
+  const match = store[m].filter(e => normalizeCoreId(e.coreId) === cid);
+  if (!match.length) return null;
+  return sortRankingEntries(match)[0];
+}
+
+export function isNewCoreBestScore(storage, mode, coreId, score) {
+  const s = Math.max(0, Math.floor(Number(score) || 0));
+  if (s <= 0) return false;
+  const prev = getLocalCoreBest(storage, mode, coreId);
+  return !prev || s > prev.score;
+}
+
 export function saveLocalRankingEntry(storage, mode, rawEntry) {
   const m = normalizeMode(mode);
   const store = loadLocalRankingStore(storage);
-  const prevBest = store[m].length ? Math.max(...store[m].map(e => e.score)) : 0;
   const entry = normalizeEntry({
     ...rawEntry,
     mode: m,
@@ -151,17 +166,34 @@ export function saveLocalRankingEntry(storage, mode, rawEntry) {
   }, m, rawEntry.clientUuid || '');
   if (!entry) return { rank: null, isNewBest: false, entries: store[m] };
 
+  const cid = normalizeCoreId(entry.coreId);
+  const existingIdx = store[m].findIndex(e => normalizeCoreId(e.coreId) === cid);
+  const prevCoreBest = existingIdx >= 0 ? store[m][existingIdx].score : 0;
+  const isNewBest = entry.score > prevCoreBest;
+
   for (const prev of store[m]) prev.isRecent = false;
-  store[m].push(entry);
+  let activeEntry = entry;
+  if (existingIdx >= 0) {
+    if (entry.score >= store[m][existingIdx].score) {
+      store[m][existingIdx] = entry;
+    } else {
+      // Keep higher existing score for this core, refresh nickname & recent flag
+      store[m][existingIdx].nickname = entry.nickname;
+      store[m][existingIdx].isRecent = true;
+      activeEntry = store[m][existingIdx];
+    }
+  } else {
+    store[m].push(entry);
+  }
+
   store[m] = sortRankingEntries(store[m]).slice(0, 50);
 
   try {
     storage?.setItem?.(LOCAL_RANKING_KEY, JSON.stringify(store));
   } catch (_) {}
 
-  const idx = store[m].indexOf(entry);
+  const idx = store[m].indexOf(activeEntry);
   const rank = idx >= 0 ? idx + 1 : store[m].length;
-  const isNewBest = entry.score > prevBest;
   return { rank, isNewBest, entries: store[m] };
 }
 
@@ -169,9 +201,17 @@ export function buildLocalRankingEntries(game, mode, storage, clientUuid = '') {
   const m = normalizeMode(mode);
   const store = loadLocalRankingStore(storage);
   const savedNick = loadSavedNickname(storage) || 'YOU';
-  const list = store[m].map(e => ({ ...e, isSelf: true }));
+  const byCore = new Map();
 
-  const seenKeys = new Set(list.map(e => `${e.score}:${e.stage}:${e.coreId}`));
+  const upsertCore = (cand) => {
+    const cid = normalizeCoreId(cand.coreId);
+    const cur = byCore.get(cid);
+    if (!cur || cand.score > cur.score || (cand.score === cur.score && cand.stage > cur.stage)) {
+      byCore.set(cid, { ...cand, coreId: cid, isSelf: true });
+    }
+  };
+
+  for (const e of store[m]) upsertCore(e);
 
   const recentRuns = Array.isArray(game?.meta?.recentRuns) ? game.meta.recentRuns : [];
   recentRuns.forEach((run, i) => {
@@ -180,10 +220,7 @@ export function buildLocalRankingEntries(game, mode, storage, clientUuid = '') {
     const stage = Math.max(1, Math.floor(Number(run.stage) || 1));
     const coreId = normalizeCoreId(run.coreId);
     const createdAt = Number(run.ts) || 0;
-    const key = `${score}:${stage}:${coreId}`;
-    if (seenKeys.has(key)) return;
-    seenKeys.add(key);
-    list.push({
+    upsertCore({
       id: `local-recent-${m}-${i}`,
       clientUuid,
       mode: m,
@@ -194,31 +231,28 @@ export function buildLocalRankingEntries(game, mode, storage, clientUuid = '') {
       coreId,
       createdAt,
       isSelf: true,
-      isRecent: i === 0 && !list.some(e => e.isRecent)
+      isRecent: i === 0 && !store[m].some(e => e.isRecent)
     });
   });
 
   const bestRec = game?.records?.[m];
-  if (bestRec && (bestRec.score > 0 || bestRec.stage > 0)) {
-    const hasMatchingBest = list.some(e => e.score === (bestRec.score || 0) && e.stage === (bestRec.stage || 1));
-    if (!hasMatchingBest) {
-      list.push({
-        id: `local-best-${m}`,
-        clientUuid,
-        mode: m,
-        nickname: savedNick,
-        score: Number(bestRec.score) || 0,
-        stage: Math.max(1, Math.floor(Number(bestRec.stage) || 1)),
-        maxChain: Math.max(0, Math.floor(Number(bestRec.chain) || 0)),
-        coreId: 'standard',
-        createdAt: 0,
-        isSelf: true,
-        isRecent: false
-      });
-    }
+  if (bestRec && (bestRec.score > 0 || bestRec.stage > 0) && byCore.size === 0) {
+    upsertCore({
+      id: `local-best-${m}`,
+      clientUuid,
+      mode: m,
+      nickname: savedNick,
+      score: Number(bestRec.score) || 0,
+      stage: Math.max(1, Math.floor(Number(bestRec.stage) || 1)),
+      maxChain: Math.max(0, Math.floor(Number(bestRec.chain) || 0)),
+      coreId: 'standard',
+      createdAt: 0,
+      isSelf: true,
+      isRecent: false
+    });
   }
 
-  const sorted = sortRankingEntries(list);
+  const sorted = sortRankingEntries([...byCore.values()]);
   let bestSelfMarked = false;
   return sorted.map((entry, idx) => {
     const isPersonalBest = entry.isSelf && !bestSelfMarked;

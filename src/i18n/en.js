@@ -899,5 +899,9 @@ export default {
   // PR #42 Ranking Optional Core Filter
   'ranking.coreFilterBtn': 'Filter by Core',
   'ranking.coreFilterActive': 'Core: {core}',
-  'ranking.coreAll': 'ALL'
+  'ranking.coreAll': 'ALL',
+  // PR #43 Auto-Resubmit on New Best & Per-Core High Score
+  'result.autoSubmittedOnline': 'New Best! Auto-submitted to Ranking (Rank #{rank})',
+  'result.autoSubmittedLocal': 'New Best! Auto-saved to Local Records (Rank #{rank})',
+  'result.coreBestFoot': '{core} Best — {score} pt'
 };
