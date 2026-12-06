@@ -30,9 +30,9 @@
   - 大連鎖時の音割れ防止として、マスター段に `DynamicsCompressorNode` と同時発音数上限（最大14ボイス）・イベント別短時間スロットルを備える。
   - **連続シャッフルBGM ＆ フォールバック・アダプティブシンセ（`src/audio/bgm.js`）**：
     - `synth.js` の単一 `AudioContext` およびマスター `DynamicsCompressorNode` を共有し、専用バス（`bgmFilter` ローパス → `bgmGain` → マスターコンプレッサー）経由で出力する。
-    - **8トラック連続Fisher-Yatesシャッフルプレイリスト（`public/audio/bgm_*.{ogg,m4a}` / `ALL_HYBRID_TRACKS` / `buildShuffleQueue`）**：
-      - ブラウザ再生環境では `Audio.canPlayType('audio/ogg; codecs="vorbis"')` で `.ogg`（非対応環境は `.m4a`）を自動判定し、全8曲（`bgm_menu`, `bgm_combat`, `bgm_combat_2`, `bgm_combat_3`, `bgm_combat_4`, `bgm_high`, `bgm_high_2`, `bgm_boss`）を Fisher-Yates シャッフルキュー（一周消費後に再シャッフル、直前曲の連続再生を回避）で遅延フェッチ＆デコード・インメモリキャッシュ再生する。
-      - 各 `AudioBufferSourceNode` は `loop = false`（約90秒フル再生）で再生し、**ロング・オーバーラップ・クロスフェード**（`TRACK_FADE_OUT_SEC = 5.0` 秒フェードアウト／`TRACK_FADE_IN_SEC = 3.5` 秒フェードイン／`TRACK_CROSSFADE_LEAD_SEC = 4.0` 秒先行開始。`duration < 10` 秒の短尺バッファでは安全に比率クランプ）を行う。再生開始と同時にキュー先頭の次曲（`peekNextShuffledTrack()`）をバックグラウンドで先行プリフェッチ＆デコードし、終了 `5.0` 秒前から `GainNode` を `1.0 → 0.0001` へ滑らかに減衰させつつ、終了 `4.0` 秒前のタイマーで次曲を `0.0001 → 1.0`（`3.5` 秒）でフェードインさせて途切れなく重ね合わせる。`source.onended` はクロスフェードタイマー未発火時のみのフォールバックガード（二重進行・停止防止）として保持する。`stop()` 時は待機中クロスフェードタイマーを破棄し `1.0` 秒ランプで滑らかに減衰停止する。`visibilitychange`（hidden/visible）時もタイマーを適切に一時停止・再スケジュールする。
+    - **9トラック124 BPM統一・連続Fisher-Yatesシャッフルプレイリスト（`public/audio/bgm_*.{ogg,m4a}` / `ALL_HYBRID_TRACKS` / `buildShuffleQueue`）**：
+      - ブラウザ再生環境では `Audio.canPlayType('audio/ogg; codecs="vorbis"')` で `.ogg`（非対応環境は `.m4a`）を自動判定し、124.000 BPM・4小節整数倍グリッド・音量統一（-16 dB RMS基準 / -1.5 dBTP リミット）で事前マスタリングした全9曲（`bgm_menu`, `bgm_combat`, `bgm_combat_2`, `bgm_combat_3`, `bgm_combat_4`, `bgm_combat_5`, `bgm_high`, `bgm_high_2`, `bgm_boss`）を Fisher-Yates シャッフルキュー（一周消費後に再シャッフル、直前曲の連続再生を回避）で遅延フェッチ＆デコード・インメモリキャッシュ再生する。
+      - 各 `AudioBufferSourceNode` は `loop = false` で再生し、**4小節ビート同期・等パワー・クロスフェード**（`BGM_BPM = 124`, `BGM_CROSSFADE_BARS = 4`, `TRACK_CROSSFADE_SEC = TRACK_FADE_OUT_SEC = TRACK_FADE_IN_SEC = TRACK_CROSSFADE_LEAD_SEC = (60 / 124) * 16 ≈ 7.742` 秒。初回起動のみ `TRACK_INITIAL_FADE_IN_SEC = 1.5` 秒で立ち上げ、`duration < 16` 秒の短尺バッファでは安全に比率クランプ）を行う。再生開始と同時にキュー先頭の次曲（`peekNextShuffledTrack()`）をバックグラウンドで先行プリフェッチ＆デコードし、クロスフェード開始時刻の `0.2` 秒前ルックアヘッドタイマーで起き、`AudioContext` のハードウェアクロック上の正確な4小節前時刻 `scheduledStartAt` に合わせて次曲の `src.start(scheduledStartAt)` と等パワー（`sin`/`cos` `setValueCurveAtTime`、非対応環境は線形ランプ）4小節オーバーラップを厳密に同期発火させる。`source.onended` はクロスフェードタイマー未発火時のみのフォールバックガード（二重進行・停止防止）として保持する。`stop()` 時は待機中クロスフェードタイマーを破棄し `1.0` 秒ランプで滑らかに減衰停止する。`visibilitychange`（hidden/visible）時もタイマーを適切に一時停止・再スケジュールする。
       - **シーン遷移での曲中断禁止**：`setIntensity()` によるメニュー／戦闘／高連鎖／ショップ／ボス遷移では再生中トラックを切り替えず流し続ける（停止・音量・ミュート・`visibilitychange` 一時停止/再開のみ制御）。後方互換のため `HYBRID_TRACKS` / `HYBRID_TRACK_POOLS` / `selectHybridTrack` も継続エクスポートする。
       - マスタリング音源の再生中はプロシージャルシンセのスケジューラとドローン（`droneGain → 0`）を自動停止し、`bgmFilter` は `18000Hz` でクリアに保つ。
       - オフライン・音源未配置・Nodeモック環境で `fetch` / `decodeAudioData` が失敗してもエラーを出さず **4層プロシージャルシンセ**（Aマイナー／Cメジャー・ペンタトニック：Layer 1 Drone/Pad、Layer 2 Pulse Bass、Layer 3 Excitation Arp、Layer 4 Overdrive/Boss Percussion、同時発音上限6ボイス）へ無音フォールバックする。
@@ -378,8 +378,8 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **初回3分オンボーディング・視覚演出・PC横画面密度（Phase 5C）**：
   - 初回起動時に3ステップ実践ミニガイド（1: 射程プレビューと連鎖 / 2: 偏向板と凍結 / 3: ロードアウト換装とショップ、スキップ可・設定から再実行可）を提供する。
   - `relicProc` 発火時にHUDレリックチップの発光ポップ＋直前タップのレリック発動ログ（PCワイドパネル表示）を行い、ボス戦では盤面外枠の専用フレーム演出（`shadowBlur` 不使用）を描画する。
-- **ハイブリッド音源層（Phase 5D / 連続シャッフルBGM 8トラック対応）**：
-  - `public/audio/` に同梱した8トラック（各 `.ogg` / `.m4a` 計16ファイル：`bgm_menu`, `bgm_combat`〜`bgm_combat_4`, `bgm_high`〜`bgm_high_2`, `bgm_boss`）を Fisher-Yates シャッフルキュー（`ALL_HYBRID_TRACKS` / `buildShuffleQueue`）で `loop = false` 連続再生し、`onended` で次曲へ自動移行する。シーン遷移（`setIntensity()`）では再生中トラックを途切れさせず流し続ける。音源未配置・オフライン・モック環境では外部依存ゼロのWeb Audioシンセへ無エラーで自動フォールバックする。
+- **ハイブリッド音源層（Phase 5D / 連続シャッフルBGM 9トラック・124 BPM 4小節ビート同期対応）**：
+  - `public/audio/` に同梱した9トラック（各 `.ogg` / `.m4a` 計18ファイル：`bgm_menu`, `bgm_combat`〜`bgm_combat_5`, `bgm_high`〜`bgm_high_2`, `bgm_boss`）を全曲 124.000 BPM・4小節整数倍でマスタリングし、Fisher-Yates シャッフルキュー（`ALL_HYBRID_TRACKS` / `buildShuffleQueue`）で `loop = false` 連続再生・4小節（約7.74秒）等パワービート同期クロスフェードする。シーン遷移（`setIntensity()`）では再生中トラックを途切れさせず流し続ける。音源未配置・オフライン・モック環境では外部依存ゼロのWeb Audioシンセへ無エラーで自動フォールバックする。
 - **Steamworks本実装修正（Phase 5E）**：
   - `src-tauri/src/lib.rs` で `SingleClient` を保持しバックグラウンドスレッドで `run_callbacks()` を定期駆動、`submit_daily_score` で `upload_leaderboard_score` を実実行し、超高スコア（`1e18`超）は単調増加の対数スケール（`encode_leaderboard_score`）で `i32` へエンコードする。
 - **簡体字中国語（`zh-CN`）・Seeded Run・ビルドカード出力（Phase 5F）**：

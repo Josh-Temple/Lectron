@@ -16,7 +16,7 @@ export const HYBRID_TRACKS = Object.freeze({
 
 export const HYBRID_TRACK_POOLS = Object.freeze({
   menu: Object.freeze(['./audio/bgm_menu']),
-  combat: Object.freeze(['./audio/bgm_combat', './audio/bgm_combat_2', './audio/bgm_combat_3', './audio/bgm_combat_4']),
+  combat: Object.freeze(['./audio/bgm_combat', './audio/bgm_combat_2', './audio/bgm_combat_3', './audio/bgm_combat_4', './audio/bgm_combat_5']),
   high: Object.freeze(['./audio/bgm_high', './audio/bgm_high_2']),
   boss: Object.freeze(['./audio/bgm_boss'])
 });
@@ -28,10 +28,29 @@ export const ALL_HYBRID_TRACKS = Object.freeze([
   ...HYBRID_TRACK_POOLS.boss
 ]);
 
-export const TRACK_FADE_OUT_SEC = 5.0;
-export const TRACK_FADE_IN_SEC = 3.5;
-export const TRACK_CROSSFADE_LEAD_SEC = 4.0;
+export const BGM_BPM = 124;
+export const BGM_BEAT_SEC = 60 / BGM_BPM;
+export const BGM_BAR_SEC = BGM_BEAT_SEC * 4;
+export const BGM_CROSSFADE_BARS = 4;
+export const TRACK_CROSSFADE_SEC = BGM_BAR_SEC * BGM_CROSSFADE_BARS; // ~7.7419s (exact 4 bars @ 124 BPM)
+export const TRACK_FADE_OUT_SEC = TRACK_CROSSFADE_SEC;
+export const TRACK_FADE_IN_SEC = TRACK_CROSSFADE_SEC;
+export const TRACK_CROSSFADE_LEAD_SEC = TRACK_CROSSFADE_SEC;
+export const TRACK_INITIAL_FADE_IN_SEC = 1.5;
+const CROSSFADE_LOOKAHEAD_SEC = 0.2;
 const STOP_FADE_OUT_SEC = 1.0;
+
+function buildEqualPowerCurve(direction, steps = 64) {
+  const curve = new Float32Array(steps);
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const val = direction === 'in'
+      ? Math.sin(t * Math.PI * 0.5)
+      : Math.cos(t * Math.PI * 0.5);
+    curve[i] = Math.max(0.0001, val);
+  }
+  return curve;
+}
 
 export function buildShuffleQueue(tracks = ALL_HYBRID_TRACKS, lastTrack = null, rng = Math.random) {
   const queue = Array.from(tracks || []);
@@ -238,41 +257,42 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     crossfadeTimerId = null;
   }
 
-  function computeFadeTimings(buffer) {
+  function computeFadeTimings(buffer, { isCrossfade = true } = {}) {
     const duration = Number(buffer?.duration);
     const hasDuration = Number.isFinite(duration) && duration > 0;
+    const baseFadeIn = isCrossfade ? TRACK_FADE_IN_SEC : TRACK_INITIAL_FADE_IN_SEC;
     if (!hasDuration) {
       return {
         hasDuration: false,
         duration: 0,
         fadeOutSec: TRACK_FADE_OUT_SEC,
-        fadeInSec: TRACK_FADE_IN_SEC,
+        fadeInSec: baseFadeIn,
         leadSec: TRACK_CROSSFADE_LEAD_SEC
       };
     }
-    const fadeOutSec = duration < 10
+    const fadeOutSec = duration < 16
       ? Math.min(TRACK_FADE_OUT_SEC, duration * 0.35)
       : TRACK_FADE_OUT_SEC;
-    const fadeInSec = duration < 10
-      ? Math.min(TRACK_FADE_IN_SEC, duration * 0.25)
-      : TRACK_FADE_IN_SEC;
-    const leadSec = duration < 10
-      ? Math.min(TRACK_CROSSFADE_LEAD_SEC, duration * 0.30)
+    const fadeInSec = duration < 16
+      ? Math.min(baseFadeIn, duration * (isCrossfade ? 0.35 : 0.25))
+      : baseFadeIn;
+    const leadSec = duration < 16
+      ? Math.min(TRACK_CROSSFADE_LEAD_SEC, duration * 0.35)
       : TRACK_CROSSFADE_LEAD_SEC;
     return { hasDuration: true, duration, fadeOutSec, fadeInSec, leadSec };
   }
 
-  function scheduleCrossfadeTimer(entry, token, delayMs) {
+  function scheduleCrossfadeTimer(entry, token, delayMs, scheduledStartAt = null) {
     clearCrossfadeTimer();
     if (!entry || !entry.hasDuration || entry.advanced || pausedByHidden || !running || token !== playbackToken) return;
     if (typeof win.setTimeout !== 'function') return;
-    const ms = Math.max(100, Math.round(delayMs));
+    const ms = Math.max(50, Math.round(delayMs));
     crossfadeTimerId = win.setTimeout(() => {
       crossfadeTimerId = null;
       if (!running || pausedByHidden || token !== playbackToken) return;
       if (activeTrackEntry !== entry || entry.advanced) return;
       entry.advanced = true;
-      startNextShuffledTrack(token, { crossfadeFrom: entry });
+      startNextShuffledTrack(token, { crossfadeFrom: entry, scheduledStartAt });
     }, ms);
   }
 
@@ -391,7 +411,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     loadTrackBuffer(nextUrl).catch(() => {});
   }
 
-  function playHybridBuffer(url, buffer, token, { crossfadeFrom = null } = {}) {
+  function playHybridBuffer(url, buffer, token, { crossfadeFrom = null, scheduledStartAt = null } = {}) {
     const ctx = audio.ctx;
     if (!running || !ctx || !bgmGain || token !== playbackToken || desiredTrackUrl !== url) return;
     if (!crossfadeFrom && activeTrackUrl === url && activeSource) return;
@@ -400,20 +420,38 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     try {
       clearCrossfadeTimer();
       const now = ctx.currentTime || 0;
+      const startAt = Number.isFinite(scheduledStartAt) ? Math.max(now, scheduledStartAt) : now;
       const dest = bgmFilter || bgmGain;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = false;
 
-      const { hasDuration, duration, fadeOutSec, fadeInSec, leadSec } = computeFadeTimings(buffer);
+      const isCrossfade = Boolean(crossfadeFrom);
+      const { hasDuration, duration, fadeOutSec, fadeInSec, leadSec } = computeFadeTimings(buffer, { isCrossfade });
       const trackGain = ctx.createGain();
-      if (typeof trackGain.gain.setValueAtTime === 'function' && typeof trackGain.gain.linearRampToValueAtTime === 'function') {
-        trackGain.gain.setValueAtTime(0.0001, now);
-        trackGain.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+      const canCurve = typeof trackGain.gain.setValueCurveAtTime === 'function';
+      const canRamp = typeof trackGain.gain.setValueAtTime === 'function' && typeof trackGain.gain.linearRampToValueAtTime === 'function';
+
+      if (canCurve && typeof trackGain.gain.setValueAtTime === 'function') {
+        if (startAt > now) {
+          trackGain.gain.setValueAtTime(0.0001, now);
+        }
+        trackGain.gain.setValueCurveAtTime(buildEqualPowerCurve('in'), startAt, Math.max(0.02, fadeInSec));
         if (hasDuration) {
-          const fadeOutStart = now + Math.max(0, duration - fadeOutSec);
-          const fadeOutEnd = now + duration;
-          trackGain.gain.setValueAtTime(1.0, Math.max(now + fadeInSec, fadeOutStart));
+          const fadeOutStart = Math.max(startAt + fadeInSec + 0.01, startAt + Math.max(0, duration - fadeOutSec));
+          const safeFadeOutDur = Math.max(0.02, (startAt + duration) - fadeOutStart);
+          trackGain.gain.setValueCurveAtTime(buildEqualPowerCurve('out'), fadeOutStart, safeFadeOutDur);
+        }
+      } else if (canRamp) {
+        if (startAt > now) {
+          trackGain.gain.setValueAtTime(0.0001, now);
+        }
+        trackGain.gain.setValueAtTime(0.0001, startAt);
+        trackGain.gain.linearRampToValueAtTime(1.0, startAt + fadeInSec);
+        if (hasDuration) {
+          const fadeOutStart = startAt + Math.max(0, duration - fadeOutSec);
+          const fadeOutEnd = startAt + duration;
+          trackGain.gain.setValueAtTime(1.0, Math.max(startAt + fadeInSec, fadeOutStart));
           trackGain.gain.linearRampToValueAtTime(0.0001, fadeOutEnd);
         }
       } else {
@@ -422,17 +460,17 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
 
       src.connect(trackGain);
       trackGain.connect(dest);
-      src.start(now);
+      src.start(startAt);
 
       if (activeSource && activeSourceGain) {
         if (crossfadeFrom && crossfadeFrom.src === activeSource) {
-          // Outgoing track already has its 5.0s fade-out ramp scheduled; let it finish naturally while incoming fades in.
+          // Outgoing track already has its 4-bar fade-out scheduled on the AudioContext clock; let it finish naturally while incoming fades in.
           const outSrc = activeSource;
           const outGain = activeSourceGain;
           const outEntry = { src: outSrc, gain: outGain, tid: null };
           fadingSources.add(outEntry);
           const remainingSec = crossfadeFrom.hasDuration
-            ? Math.max(0.2, Math.min(crossfadeFrom.fadeOutSec + 0.5, (crossfadeFrom.startTime + crossfadeFrom.duration) - now))
+            ? Math.max(0.2, Math.min(crossfadeFrom.fadeOutSec + 1.0, (crossfadeFrom.startTime + crossfadeFrom.duration) - now))
             : crossfadeFrom.fadeOutSec;
           const cleanupOut = () => {
             if (!fadingSources.has(outEntry)) return;
@@ -459,7 +497,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
         src,
         gain: trackGain,
         url,
-        startTime: now,
+        startTime: startAt,
         duration,
         hasDuration,
         fadeOutSec,
@@ -495,9 +533,11 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
       // Pre-fetch next shuffled track immediately so its AudioBuffer is ready before crossfade time
       prefetchNextTrack();
 
-      // Schedule overlap crossfade timer before the current track finishes its 5.0s fade-out
+      // Schedule lookahead timer slightly ahead of exact 4-bar crossfade point for sample-accurate beat-sync
       if (hasDuration) {
-        scheduleCrossfadeTimer(entry, token, (duration - leadSec) * 1000);
+        const crossfadeAt = startAt + Math.max(0, duration - leadSec);
+        const timerDelaySec = Math.max(0.05, (crossfadeAt - now) - CROSSFADE_LOOKAHEAD_SEC);
+        scheduleCrossfadeTimer(entry, token, timerDelaySec * 1000, crossfadeAt);
       }
     } catch (_) {
       // Keep procedural synth running cleanly if playback setup fails
@@ -539,7 +579,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     return p;
   }
 
-  function startNextShuffledTrack(token = playbackToken, { crossfadeFrom = null } = {}) {
+  function startNextShuffledTrack(token = playbackToken, { crossfadeFrom = null, scheduledStartAt = null } = {}) {
     if (!running || token !== playbackToken) return;
     const ctx = audio.ctx;
     if (!ctx || typeof win.fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
@@ -555,7 +595,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     desiredTrackUrl = targetUrl;
 
     if (bufferCache.has(targetUrl)) {
-      playHybridBuffer(targetUrl, bufferCache.get(targetUrl), token, { crossfadeFrom });
+      playHybridBuffer(targetUrl, bufferCache.get(targetUrl), token, { crossfadeFrom, scheduledStartAt });
       return;
     }
 
@@ -563,9 +603,9 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
       .then(buf => {
         if (!running || token !== playbackToken || desiredTrackUrl !== targetUrl) return;
         if (buf) {
-          playHybridBuffer(targetUrl, buf, token, { crossfadeFrom });
+          playHybridBuffer(targetUrl, buf, token, { crossfadeFrom, scheduledStartAt });
         } else {
-          startNextShuffledTrack(token, { crossfadeFrom });
+          startNextShuffledTrack(token, { crossfadeFrom, scheduledStartAt });
         }
       })
       .catch(() => {});
@@ -776,7 +816,8 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
       nextStepTime = now + 0.05;
       if (activeSource && activeTrackEntry && !activeTrackEntry.advanced && activeTrackEntry.hasDuration) {
         const crossfadeAt = activeTrackEntry.startTime + Math.max(0, activeTrackEntry.duration - activeTrackEntry.leadSec);
-        scheduleCrossfadeTimer(activeTrackEntry, playbackToken, (crossfadeAt - now) * 1000);
+        const timerDelaySec = Math.max(0.05, (crossfadeAt - now) - CROSSFADE_LOOKAHEAD_SEC);
+        scheduleCrossfadeTimer(activeTrackEntry, playbackToken, timerDelaySec * 1000, crossfadeAt);
       } else if (hybridActive && !activeSource && !inFlight.has(desiredTrackUrl)) {
         startNextShuffledTrack(playbackToken);
       }
@@ -812,6 +853,9 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
     getActiveTrack,
     getHybridTrackKey,
     peekNextShuffledTrack,
+    BGM_BPM,
+    BGM_CROSSFADE_BARS,
+    TRACK_CROSSFADE_SEC,
     TRACK_FADE_OUT_SEC,
     TRACK_FADE_IN_SEC,
     TRACK_CROSSFADE_LEAD_SEC,
