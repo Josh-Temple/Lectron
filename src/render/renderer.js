@@ -468,7 +468,8 @@ export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, p
   // 6b. First-run 1-tap spotlight on a Full-Charge orb (flat stroke only, respects reducedMotion)
   const obBanner = doc.getElementById?.('onboardingBanner');
   const titleOpen = doc.getElementById?.('titleOverlay')?.classList?.contains?.('open');
-  if (obBanner && !obBanner.hidden && !titleOpen && !state.busy && !state.runOver && (state.tapsUsedStage || 0) === 0) {
+  const obStep = obBanner?.getAttribute?.('data-step') || obBanner?.dataset?.step || '1';
+  if (obBanner && !obBanner.hidden && obStep === '1' && !titleOpen && !state.busy && !state.runOver && (state.tapsUsedStage || 0) === 0) {
     let bestCell = null;
     let bestDist = Infinity;
     const mid = (size - 1) / 2;

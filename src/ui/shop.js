@@ -29,7 +29,9 @@ export function createShop({
   pulseCoin,
   renderMutationStatus,
   updateUI,
-  closeModal
+  closeModal,
+  syncOnboardingBanner,
+  advanceOnboardingFromShop
 }) {
   function offerName(o) {
     if (o.kind === 'relic') return t(`relic.${o.item.id}.name`);
@@ -109,6 +111,12 @@ export function createShop({
   function renderShop() {
     const { state } = game;
     doc.getElementById('shopCoins').textContent = formatGold(state.coins);
+    const bossChip = doc.getElementById('shopBossChip');
+    if (bossChip) {
+      const showBossBonus = game.mode === 'overdrive' && !!state.shopBossGuarantee;
+      bossChip.hidden = !showBossBonus;
+      bossChip.textContent = showBossBonus ? t('shop.bossGuaranteeChip') : '';
+    }
     if (game.mode === 'overdrive') {
       const rewards = [
         t('shop.summaryOvdBase', { base: state.shopBaseReward }),
@@ -118,6 +126,7 @@ export function createShop({
       if (state.shopTapBonus) rewards.push(t('shop.summaryOvdTapBonus', { bonus: state.shopTapBonus }));
       if (state.odEconomy.fundReturn) rewards.push(t('shop.summaryOvdFundReturn', { amount: formatGold(state.odEconomy.fundReturn) }));
       if (state.shopMarkup) rewards.push(t('shop.summaryOvdMarkup'));
+      if (state.shopBossGuarantee) rewards.push(t('shop.summaryOvdBossGuarantee'));
       doc.getElementById('shopSummary').textContent = rewards.join(' / ');
       const saving = !state.shopSpent ? t('shop.savingTag', { amount: state.shopSavingBonus }) : '';
       doc.getElementById('shopExit').textContent = t('shop.exitOvd', { saving });
@@ -176,10 +185,12 @@ export function createShop({
     state.shopInterest = interest;
     state.shopSpent = false;
     state.shopSavingBonus = game.mode === 'overdrive' ? 3 + (hasRelic(game, 'saver_wallet') ? 4 : 0) : 0;
-    generateShopOffers(game);
+    const guaranteeEpicPlus = game.mode === 'overdrive' && Boolean(state.bossMod);
+    generateShopOffers(game, { guaranteeEpicPlus });
     updateShopHeading();
     renderShop();
     doc.getElementById('shopOverlay').classList.add('open');
+    syncOnboardingBanner?.();
     saveRunState(game, 'shop');
   }
 
@@ -199,19 +210,22 @@ export function createShop({
       game.hooks.relicProc('reroll_reactor');
     }
     audio.mechClick('buy');
-    generateShopOffers(game);
+    generateShopOffers(game, { guaranteeEpicPlus: false });
     renderShop();
     updateUI();
     saveRunState(game, 'shop');
   }
 
   function nextStageFromShop(useRiskProtocol = false) {
-    if (game.mode === 'overdrive') {
-      game.state.activeProtocol = useRiskProtocol ? (game.state.offeredProtocol || 'bounty') : null;
-      game.state.offeredProtocol = null;
-    }
     const { state } = game;
     if (!doc.getElementById('shopOverlay').classList.contains('open')) return;
+    if (game.mode === 'overdrive') {
+      state.activeProtocol = useRiskProtocol ? (state.offeredProtocol || 'bounty') : null;
+      state.offeredProtocol = null;
+      state.shopBossGuarantee = false;
+      state.pendingRelicDraft = [];
+      state.brokerDiscount = 0;
+    }
     if (game.mode === 'overdrive' && !state.shopSpent) {
       state.coins += state.shopSavingBonus;
       showToast(t('toast.savingBonus', { amount: state.shopSavingBonus }), '#ffb020');
@@ -219,6 +233,7 @@ export function createShop({
     }
     audio.mechClick('equip');
     closeModal('shopOverlay');
+    advanceOnboardingFromShop?.();
     if (game.mode === 'tactical') {
       if (game.tacticalRoute.active === 'legacy') state.stage++;
       completeTacticalCard(game);

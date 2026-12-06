@@ -20,6 +20,7 @@ import {
 } from './state.js';
 import { blessingRank } from './tactical.js';
 import { ascensionEffects } from '../data/ascension.js';
+import { CORE_PASSIVES } from '../data/cores.js';
 import { recordRelicDiscovery } from './meta.js';
 
 export function upgradePrice(game, id) {
@@ -34,7 +35,11 @@ export function shopPrice(game, offer) {
     return Math.max(1, modMult > 1 ? Math.ceil(raw) : Math.round(raw));
   }
   const base = game.state.shopMarkup ? Math.ceil(offer.item.cost * 1.25) : offer.item.cost;
-  return modMult > 1 ? Math.ceil(base * modMult) : base;
+  const priced = modMult > 1 ? Math.ceil(base * modMult) : base;
+  const brokerDisc = game.state.coreId === 'broker'
+    ? Math.min(CORE_PASSIVES.broker.maxShopDiscount, Math.max(0, Math.floor(Number(game.state.brokerDiscount) || 0)))
+    : 0;
+  return brokerDisc > 0 ? Math.max(1, priced - brokerDisc) : priced;
 }
 
 export function initializeOverdrivePool(game, visible = []) {
@@ -58,7 +63,7 @@ export function initializeOverdrivePool(game, visible = []) {
   economy.pool = [...selected].slice(0, OVERDRIVE_POOL_LIMIT);
 }
 
-export function rollOverdriveRelics(game, catalog, rng = game.rng) {
+export function rollOverdriveRelics(game, catalog, rng = game.rng, opts = {}) {
   const result = [];
   const buckets = Object.fromEntries(['common', 'rare', 'epic', 'mythic'].map(tier =>
     [tier, shuffle(catalog.filter(relic => relic.rarity === tier), rng)]));
@@ -66,24 +71,75 @@ export function rollOverdriveRelics(game, catalog, rng = game.rng) {
   const mythic = game.state.shopMarkup ? 0.024 : 0.012;
   const epic = area >= 3 ? 0.12 : 0.045;
   const count = (game.state.coreId === 'chaos' ? 2 : 3) + (hasRelic(game, 'quantum_wholesaler') ? 1 : 0);
+  const guaranteeEpicPlus = Boolean(opts?.guaranteeEpicPlus);
+
   for (let i = 0; i < count; i++) {
     const roll = rng();
-    const tier = i === 0 && buckets.common.length ? 'common' :
-      roll < mythic && !result.some(relic => relic.rarity === 'mythic') ? 'mythic' : roll < mythic + epic ? 'epic' :
-        roll < mythic + epic + 0.30 ? 'rare' : 'common';
-    const item = buckets[tier].pop() || buckets.common.pop() || buckets.rare.pop();
+    const hasMythic = result.some(relic => relic.rarity === 'mythic');
+    const isGuaranteedSlot = guaranteeEpicPlus && i === count - 1 && (buckets.epic.length > 0 || (buckets.mythic.length > 0 && !hasMythic));
+    let tier;
+    if (i === 0 && buckets.common.length) {
+      tier = 'common';
+    } else if (isGuaranteedSlot) {
+      const canMythic = buckets.mythic.length > 0 && !hasMythic;
+      if (canMythic && (roll < mythic || buckets.epic.length === 0)) {
+        tier = 'mythic';
+      } else {
+        tier = 'epic';
+      }
+    } else {
+      tier = roll < mythic && !hasMythic ? 'mythic'
+        : roll < mythic + epic ? 'epic'
+        : roll < mythic + epic + 0.30 ? 'rare' : 'common';
+    }
+    const item = buckets[tier].pop()
+      || (isGuaranteedSlot ? (buckets.epic.pop() || (!hasMythic ? buckets.mythic.pop() : null)) : null)
+      || buckets.common.pop()
+      || buckets.rare.pop();
     if (item) result.push(item);
   }
   return result;
 }
 
-export function generateShopOffers(game) {
+export function rollRelicDraftChoices(game, count = 3, rng = game.rng) {
+  if (game.mode !== 'overdrive') return [];
+  initializeOverdrivePool(game);
+  const owned = new Set(curInv(game).owned);
+  const poolIds = new Set(game.state.odEconomy.pool || []);
+  const unownedPool = OVERDRIVE_RELICS.filter(r => !owned.has(r.id) && poolIds.has(r.id));
+  const unownedOutside = OVERDRIVE_RELICS.filter(r => !owned.has(r.id) && !poolIds.has(r.id));
+
+  const orderByRarityPriority = list => [
+    ...shuffle(list.filter(r => r.rarity !== 'common'), rng),
+    ...shuffle(list.filter(r => r.rarity === 'common'), rng)
+  ];
+
+  const chosen = [];
+  const seen = new Set();
+  for (const relic of [...orderByRarityPriority(unownedPool), ...orderByRarityPriority(unownedOutside)]) {
+    if (chosen.length >= count) break;
+    if (seen.has(relic.id)) continue;
+    seen.add(relic.id);
+    chosen.push(relic.id);
+  }
+  return chosen;
+}
+
+export function generateShopOffers(game, opts = {}) {
   game.shopOffers = [];
   const cat = relicCatalog(game).filter(r => !curInv(game).owned.includes(r.id));
   game.state.shopMarkup = game.mode === 'overdrive' && hasRelic(game, 'black_market');
   if (game.mode === 'overdrive') initializeOverdrivePool(game);
+  const poolCatalog = game.mode === 'overdrive'
+    ? cat.filter(relic => game.state.odEconomy.pool.includes(relic.id))
+    : cat;
+  const applyBossGuarantee = game.mode === 'overdrive'
+    && Boolean(opts?.guaranteeEpicPlus)
+    && poolCatalog.some(relic => relic.rarity === 'epic' || relic.rarity === 'mythic');
+  game.state.shopBossGuarantee = applyBossGuarantee;
+
   const relics = game.mode === 'overdrive'
-    ? rollOverdriveRelics(game, cat.filter(relic => game.state.odEconomy.pool.includes(relic.id)))
+    ? rollOverdriveRelics(game, poolCatalog, game.rng, { guaranteeEpicPlus: applyBossGuarantee })
     : shuffle(cat, game.rng).slice(0, game.state.coreId === 'chaos' ? 2 : 3);
   relics.forEach(r => game.shopOffers.push({ kind: 'relic', item: r, bought: false }));
 

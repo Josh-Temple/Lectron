@@ -38,6 +38,7 @@ import {
   saveRunState,
   shouldAutosaveStage
 } from '../core/state.js';
+import { acquireRelic } from '../core/economy.js';
 import { enterTacticalRoute } from '../core/tactical.js';
 import { startStage } from '../core/simulation.js';
 import { buildSharePayload } from './share.js';
@@ -58,10 +59,12 @@ export function createModals({
   updateUI,
   renderShop,
   closeLoadoutSheet,
-  onLanguageChanged
+  onLanguageChanged,
+  syncTitleBg
 }) {
   const t = (key, params) => i18n.t(key, params);
   let codexTab = 'relics';
+  let inspectedCoreId = null;
 
   function syncPreferencesUI() {
     doc.getElementById('prefNumbers').checked = game.preferences.numbers;
@@ -80,6 +83,7 @@ export function createModals({
     doc.getElementById('btnMute').setAttribute('aria-pressed', String(audio.muted));
     doc.body.classList.toggle('reduce-motion', reducedMotion());
     doc.body.classList.toggle('reduced-motion', reducedMotion());
+    syncTitleBg?.();
     const bgmVol = game.preferences.bgmVolume ?? 55;
     const sfxVol = game.preferences.sfxVolume ?? 85;
     const bgmInput = doc.getElementById('prefBgmVol');
@@ -443,6 +447,8 @@ export function createModals({
     closeModal('resultOverlay');
     closeModal('shopOverlay');
     closeModal('customOverlay');
+    closeModal('breakthroughOverlay');
+    closeModal('relicDraftOverlay');
     closeModal('titleOverlay');
     game.hasActiveRun = true;
     closeLoadoutSheet();
@@ -494,6 +500,7 @@ export function createModals({
   }
 
   function openTitleSetup(mode, opts = {}) {
+    inspectedCoreId = null;
     if (mode === 'overdrive' || mode === 'tactical') {
       game.setupMode = mode;
     } else if (!game.setupMode) {
@@ -582,40 +589,42 @@ export function createModals({
     const coreSelectionOpen = hasCoreSelectionUnlocked(game);
     const coreBox = doc.getElementById('titleCoreBox');
     const coreList = doc.getElementById('titleCoreList');
-    const coreDesc = doc.getElementById('titleCoreDesc');
     if (!coreSelectionOpen || !isCoreUnlocked(game, game.selectedCoreId)) game.selectedCoreId = 'standard';
+    if (!coreSelectionOpen) inspectedCoreId = null;
     if (coreBox) coreBox.hidden = !coreSelectionOpen;
     if (coreList) {
       coreList.innerHTML = '';
       const visibleCores = coreSelectionOpen ? QUANTUM_CORES : QUANTUM_CORES.filter(c => c.id === 'standard');
       for (const core of visibleCores) {
         const unlocked = isCoreUnlocked(game, core.id) && isCoreAllowedInBuild(core.id, platform?.buildTarget);
+        const prog = core.progress(game.meta);
         const btn = doc.createElement('button');
         btn.type = 'button';
-        btn.className = 'core-chip core-tile' + (game.selectedCoreId === core.id ? ' selected' : '') + (!unlocked ? ' locked' : '');
-        btn.disabled = !unlocked;
+        btn.className = 'core-chip core-tile' +
+          (game.selectedCoreId === core.id ? ' selected' : '') +
+          (!unlocked ? ' locked' : '') +
+          (!unlocked && inspectedCoreId === core.id ? ' inspecting' : '');
+        btn.setAttribute('data-core-id', core.id);
         const coreLabel = t(`core.${core.id}.name`);
-        btn.setAttribute('aria-label', coreLabel);
-        btn.setAttribute('title', coreLabel);
+        const ariaLabel = unlocked
+          ? coreLabel
+          : `${coreLabel} - ${t('codex.locked', { cur: prog.current, tgt: prog.target })}`;
+        btn.setAttribute('aria-label', ariaLabel);
+        btn.setAttribute('title', ariaLabel);
         btn.setAttribute('role', 'radio');
         btn.setAttribute('aria-checked', String(game.selectedCoreId === core.id));
+        if (!unlocked) btn.setAttribute('aria-disabled', 'true');
         btn.innerHTML = unlocked
           ? `${renderIcon(core.icon, { size: 22 })}<span class="core-tile-lbl">${coreLabel}</span>`
-          : `${renderIcon('lock', { size: 20 })}<span class="core-tile-lbl">${coreLabel}</span>`;
+          : `<span class="core-tile-silhouette" aria-hidden="true">${renderIcon(core.icon, { size: 22 })}<span class="core-tile-lock-badge">${renderIcon('lock', { size: 11 })}</span></span>` +
+            `<span class="core-tile-lbl">${coreLabel}</span>` +
+            `<span class="core-tile-prog">${prog.current}/${prog.target}</span>`;
         btn.onclick = () => selectTitleCore(core.id);
+        btn.onfocus = () => inspectTitleCore(core.id);
         coreList.appendChild(btn);
       }
     }
-    if (coreDesc) {
-      const sel = normalizeCoreId(game.selectedCoreId);
-      coreDesc.innerHTML =
-        `<span class="core-summary-icon">${renderIcon(CORE_MAP[sel].icon, { size: 24 })}</span>` +
-        `<span class="core-summary-bar" aria-hidden="true"></span>` +
-        `<span class="core-summary-text">` +
-          `<strong class="core-summary-name">${t(`core.${sel}.name`)}</strong>` +
-          `<span class="core-summary-desc">${t(`core.${sel}.desc`)}</span>` +
-        `</span>`;
-    }
+    renderCoreSummary(inspectedCoreId || game.selectedCoreId);
 
     const maxAscTac = game.meta?.maxAscension?.tactical ?? 0;
     const maxAscOvd = game.meta?.maxAscension?.overdrive ?? 0;
@@ -704,14 +713,73 @@ export function createModals({
     return false;
   }
 
+  function renderCoreSummary(id) {
+    const coreDesc = doc.getElementById('titleCoreDesc');
+    if (!coreDesc) return;
+    const norm = normalizeCoreId(id);
+    const core = CORE_MAP[norm];
+    const allowedInBuild = isCoreAllowedInBuild(norm, platform?.buildTarget);
+    const unlocked = isCoreUnlocked(game, norm) && allowedInBuild;
+    const prog = core.progress(game.meta);
+    const pct = Math.min(100, Math.round((prog.current / Math.max(1, prog.target)) * 100));
+    coreDesc.classList.toggle('is-locked-preview', !unlocked);
+    if (unlocked) {
+      coreDesc.innerHTML =
+        `<span class="core-summary-icon">${renderIcon(core.icon, { size: 24 })}</span>` +
+        `<span class="core-summary-bar" aria-hidden="true"></span>` +
+        `<span class="core-summary-text">` +
+          `<strong class="core-summary-name">${t(`core.${norm}.name`)}</strong>` +
+          `<span class="core-summary-desc">${t(`core.${norm}.desc`)}</span>` +
+        `</span>`;
+    } else {
+      const condText = !allowedInBuild
+        ? t('title.coreDemoLocked')
+        : t('title.coreUnlockCond', { cond: t(`core.${norm}.unlock`) });
+      coreDesc.innerHTML =
+        `<span class="core-summary-icon is-locked">${renderIcon(core.icon, { size: 24 })}<span class="core-tile-lock-badge">${renderIcon('lock', { size: 11 })}</span></span>` +
+        `<span class="core-summary-bar is-locked" aria-hidden="true"></span>` +
+        `<span class="core-summary-text">` +
+          `<span class="core-summary-head-row">` +
+            `<strong class="core-summary-name">${t(`core.${norm}.name`)}</strong>` +
+            `<span class="core-summary-lock-meta">${t('codex.locked', { cur: prog.current, tgt: prog.target })}</span>` +
+          `</span>` +
+          `<span class="core-summary-unlock">${condText}</span>` +
+          `<span class="core-summary-prog" aria-hidden="true"><span class="core-summary-prog-fill" style="width:${pct}%"></span></span>` +
+        `</span>`;
+    }
+    const coreList = doc.getElementById('titleCoreList');
+    if (coreList?.children) {
+      for (const el of coreList.children) {
+        const cid = el.getAttribute?.('data-core-id');
+        el.classList?.toggle('inspecting', !unlocked && cid === norm);
+      }
+    }
+  }
+
+  function inspectTitleCore(id) {
+    if (!hasCoreSelectionUnlocked(game)) return;
+    const norm = normalizeCoreId(id);
+    const unlocked = isCoreUnlocked(game, norm) && isCoreAllowedInBuild(norm, platform?.buildTarget);
+    inspectedCoreId = unlocked ? null : norm;
+    renderCoreSummary(unlocked ? game.selectedCoreId : norm);
+  }
+
   function selectTitleCore(id) {
     if (!hasCoreSelectionUnlocked(game)) {
       game.selectedCoreId = 'standard';
+      inspectedCoreId = null;
       renderTitleScreen();
       return;
     }
     const norm = normalizeCoreId(id);
-    if (!isCoreUnlocked(game, norm)) return;
+    const unlocked = isCoreUnlocked(game, norm) && isCoreAllowedInBuild(norm, platform?.buildTarget);
+    if (!unlocked) {
+      inspectedCoreId = norm;
+      audio.mechClick('cancel');
+      renderCoreSummary(norm);
+      return;
+    }
+    inspectedCoreId = null;
     game.selectedCoreId = norm;
     audio.mechClick('equip');
     renderTitleScreen();
@@ -1439,6 +1507,66 @@ export function createModals({
     if (cb) cb();
   }
 
+  let pendingRelicDraftDone = null;
+
+  function renderRelicDraftChoices() {
+    const box = doc.getElementById('relicDraftChoices');
+    if (!box) return;
+    const ids = Array.isArray(game.state.pendingRelicDraft) ? game.state.pendingRelicDraft : [];
+    const relics = ids.map(id => OVERDRIVE_RELICS.find(r => r.id === id)).filter(Boolean);
+    box.innerHTML = relics.map(r =>
+      `<button type="button" class="bt-card draft-relic-card${r.rarity ? ' rarity-' + r.rarity : ''}" onclick="chooseRelicDraft('${r.id}')">` +
+        `<div class="draft-relic-head">` +
+          `<span class="draft-relic-icon" aria-hidden="true">${relicIcon(r.id)}</span>` +
+          `<div class="draft-relic-title-wrap">` +
+            `<div class="bt-card-name">${t(`relic.${r.id}.name`)}</div>` +
+            `<div class="draft-relic-badges">${roleBadgeHtml('relic', r, t)}</div>` +
+          `</div>` +
+        `</div>` +
+        `<div class="bt-card-desc">${t(`relic.${r.id}.desc`)}</div>` +
+      `</button>`
+    ).join('');
+  }
+
+  function openRelicDraft(choiceIds, onDone) {
+    pendingRelicDraftDone = typeof onDone === 'function' ? onDone : null;
+    const owned = new Set(curInv(game).owned);
+    const validIds = (Array.isArray(choiceIds) ? choiceIds : [])
+      .filter(id => OVERDRIVE_RELICS.some(r => r.id === id) && !owned.has(id))
+      .slice(0, 3);
+    game.state.pendingRelicDraft = validIds;
+    if (!validIds.length) {
+      const cb = pendingRelicDraftDone;
+      pendingRelicDraftDone = null;
+      if (cb) cb();
+      return;
+    }
+    renderRelicDraftChoices();
+    const ov = doc.getElementById('relicDraftOverlay');
+    if (ov) {
+      ov.classList.add('open');
+    } else {
+      chooseRelicDraft(validIds[0]);
+    }
+  }
+
+  function chooseRelicDraft(id) {
+    const pending = Array.isArray(game.state.pendingRelicDraft) ? game.state.pendingRelicDraft : [];
+    const targetId = pending.includes(id) ? id : pending[0];
+    const relic = targetId ? OVERDRIVE_RELICS.find(r => r.id === targetId) : null;
+    game.state.pendingRelicDraft = [];
+    const ov = doc.getElementById('relicDraftOverlay');
+    if (ov) ov.classList.remove('open');
+    if (relic && !curInv(game).owned.includes(relic.id)) {
+      acquireRelic(game, relic);
+      audio.mechClick('buy');
+    }
+    updateUI();
+    const cb = pendingRelicDraftDone;
+    pendingRelicDraftDone = null;
+    if (cb) cb();
+  }
+
   function openTutorial() {
     tutStep = 0;
     renderTutorialStep();
@@ -1509,6 +1637,10 @@ export function createModals({
     maybeOpenOnboarding,
     openBreakthrough,
     chooseBreakthrough,
+    renderRelicDraftChoices,
+    openRelicDraft,
+    chooseRelicDraft,
+    inspectTitleCore,
     openTutorial,
     closeTutorial,
     stepTutorial,

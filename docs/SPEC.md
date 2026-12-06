@@ -551,6 +551,24 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 - **初回1タップ目の超軽量盤面 `TAP` スポットライト（`src/render/renderer.js`）**：
   - 初回セッションの 1 タップ目（`#onboardingBanner` 表示中かつ `tapsUsedStage === 0`・非ビジー時）に限り、盤面中央付近のフルチャージ球（`burstLv - lv <= 1` かつ未凍結）1 個へシアンリング＋`TAP` ピルを Canvas 描画する（`ctx.shadowBlur`・毎フレームグラデーション不使用、`reducedMotion()` 時は静止表示）。初回タップで即座に消滅し以後は表示しない。
 
+## 5.21 ゲームデザイン総合ブラッシュアップ（PR #45）
+
+- **初回クリアゲートの緩和＆ロック中コア進捗可視化（`src/core/meta.js`, `src/ui/modals.js`, `src/styles/main.css`）**：
+  - コア選択UI解放条件（`hasCoreSelectionUnlocked`）を、初回ラン終了（`totalRuns >= 1`）・Area 1 ボス撃破（`area1BossDefeated`）・公式勝利・Ascension 1以上のいずれかへ緩和する。
+  - ロック中コアタイルは固有アイコンシルエット＋ロックバッジ＋進捗比（`cur/tgt`）を表示し、クリック／フォーカス時に選択中コアを変えず `#titleCoreDesc` へ解放条件と進捗バーを表示する。
+- **3段階オンボーディング完全実装（`src/ui/hud.js`, `src/ui/shop.js`, `src/render/renderer.js`, `index.html`）**：
+  - `lectron.tutorialStep.v1`（`0..3`）と既存 `lectron.tutorialSeen.v1` の後方互換を維持しつつ、STEP 1/3（初回ステージ0タップ前・臨界球TAPスポットライト）→ STEP 2/3（初回ショップ内バナー・利子/節約案内）→ STEP 3/3（次ステージ0タップ前・UNLOCKED装備枠ハイライト）まで一貫誘導する。スキップ（✕）で全ステップ完了扱い。
+- **OVERDRIVE ボス撃破後エピック以上確定 ＆ `relic_hunt` 3択レリックドラフト（`src/core/economy.js`, `src/core/simulation.js`, `src/ui/shop.js`, `src/ui/modals.js`, `index.html`）**：
+  - OVERDRIVE ボスステージ撃破直後の初回ショップ陳列（リロール前）に限り、未所持ラン内プールにエピック／ミシックが残っている場合は最終レリック枠をエピック以上確定（既存1枠目コモン確定・ミシック最大1枠・ブラックマーケット2.4%ルールと整合）とし、`#shopBossChip` と `#shopSummary` で通知する。リロール後は通常確率へ戻る。
+  - リスクプロトコル `relic_hunt` 達成時、ショップ遷移前に `#relicDraftOverlay` で未所持ラン内プール優先（レア以上優先）の3択レリックドラフトを提示する（モック環境でフック未定義時は先頭候補を即時付与へフォールバック）。
+- **3コア固有パッシブ強化（`src/data/cores.js`, `src/core/state.js`, `src/core/economy.js`, `src/core/simulation.js`）**：
+  - `broker`：OVERDRIVEで黄金原子電離ごとに次ショップ全品 `-1G`（上限 `-5G`・最低 `1G`・ショップ退出時リセット）、TACTICALで残弾5発以上クリア時 `+1G` 配当。
+  - `modular`：OVERDRIVEでベンチ（未装備所持）レリック1個につき全電離の基礎点 `+4`、TACTICALでベンチ2個以上のとき毎ステージ初撃電離ビームの射程 `+1マス`（決定論）。
+  - `ionizer`：1ターン12連鎖以上達成で次の1パルスの直接タップ励起力 `+1`（`cascadeCharge`、ステージ終了時リセット）。
+- **タイトル画面自律連鎖ライブ背景 ＆ BGMダイナミック演出（`src/render/titleBg.js`, `src/audio/bgm.js`, `src/main.js`, `index.html`）**：
+  - `#titleOverlay` 背面に事前ベイク電子雲スプライトを再利用した軽量ライブ背景 `#titleBgCanvas` を配置（`shadowBlur`・毎フレームグラデーション不使用、非表示時・`visibilityState === 'hidden'` 時は完全停止、`reducedMotion()` 時は静止1フレームのみ）。
+  - `src/audio/bgm.js` の連続シャッフル・4小節同期クロスフェードを維持したまま、`HYBRID_DYNAMICS` により `menu/shop`（LPF 9000Hz / 0.86x）↔ `combat`（18000Hz / 1.0x）↔ `high/boss`（20000Hz / Q強調・ハイシェルフ＋突入時スウィープパルス / 1.06x）を滑らかに変調する。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

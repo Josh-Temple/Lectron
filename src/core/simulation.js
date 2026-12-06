@@ -18,6 +18,7 @@ import { calcUpgradeStats, defaultUpgrades } from '../data/upgrades.js';
 import {
   addFloater,
   commitBestRecords,
+  countBenchRelics,
   countRemainingDrops,
   curInv,
   hasRelic,
@@ -32,7 +33,7 @@ import {
   spawnRing,
   triggerHitstop
 } from './state.js';
-import { normalizeCoreId } from '../data/cores.js';
+import { CORE_PASSIVES, normalizeCoreId } from '../data/cores.js';
 import { ascensionEffects, clampAscension } from '../data/ascension.js';
 import {
   recordBossDefeated,
@@ -52,7 +53,7 @@ import {
   offerTacticalBlessings,
   tacticalTraits
 } from './tactical.js';
-import { awardGold, syncOpeningEconomy } from './economy.js';
+import { awardGold, rollRelicDraftChoices, syncOpeningEconomy } from './economy.js';
 import {
   createEmptyBoard,
   makeDrop,
@@ -136,6 +137,9 @@ export function startStage(game, newRun = false, opts = {}) {
   const { tuning } = game;
   state.score = 0;
   state.firstPulsePending = true;
+  state.stageFirstBurstDone = false;
+  state.cascadeCharge = false;
+  state.brokerDiscount = 0;
   state.inertiaBoost = 0;
   game.hooks.clearPointers();
   state.wave = 1;
@@ -171,6 +175,8 @@ export function startStage(game, newRun = false, opts = {}) {
   state.swapFirst = null;
   state.pendingRefill = false;
   state.stageCleared = false;
+  state.shopBossGuarantee = false;
+  state.pendingRelicDraft = [];
   state.freezeTurnCount = 0;
   state.coolingTurnCount = 0;
   state.hitstop = 0;
@@ -267,7 +273,7 @@ export function countRemainingAtoms(game) {
   return count;
 }
 
-export function beamRangeCells(game, { forPreview = false } = {}) {
+export function beamRangeCells(game, { forPreview = false, firstStageBurst = false } = {}) {
   if (game.mode === 'tactical') {
     if (hasRelic(game, 'last_pulse') && countRemainingAtoms(game) <= 3) {
       if (!forPreview) game.hooks.relicProc('last_pulse');
@@ -278,6 +284,12 @@ export function beamRangeCells(game, { forPreview = false } = {}) {
     if (tacticalTraits(game).includes('damping')) cells = Math.min(cells, 2);
     if (Number.isFinite(cells) && hasRelic(game, 'focus_lens')) cells += 1;
     if (Number.isFinite(cells) && hasRelic(game, 'short_burst')) cells = Math.max(1, cells - 1);
+    if (Number.isFinite(cells)
+        && (firstStageBurst || (forPreview && !game.state.stageFirstBurstDone))
+        && game.state.coreId === 'modular'
+        && countBenchRelics(game) >= CORE_PASSIVES.modular.tacticalBenchMinRelics) {
+      cells += CORE_PASSIVES.modular.tacticalFirstBeamRangeBonus;
+    }
     return cells;
   }
   if (hasRelic(game, 'last_stand') && game.state.taps <= 1) return Infinity;
@@ -296,8 +308,8 @@ export function beamRangeCells(game, { forPreview = false } = {}) {
   return baseCells;
 }
 
-export function beamRange(game) {
-  const cells = beamRangeCells(game);
+export function beamRange(game, opts = {}) {
+  const cells = beamRangeCells(game, opts);
   return Number.isFinite(cells) ? cells * (game.boardPx / game.state.gridSize) : Infinity;
 }
 
@@ -438,7 +450,7 @@ export function spawnDroplet(game, r, c, dx, dy, opts = {}) {
     vx: (dx / mag) * speedBase,
     vy: (dy / mag) * speedBase,
     pierce: !!opts.pierce,
-    rangeLeft: beamRange(game),
+    rangeLeft: beamRange(game, { firstStageBurst: !!opts.firstStageBurst }),
     reflections: 0,
     bridge: 0,
     directBonus: opts.directBonus || 0,
@@ -567,12 +579,15 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
     state.runScore += tacPts;
     game.hooks.audio('pop', state.chainCount, directTap, false);
   } else {
-    let base = 10;
+    let base = 10 + (state.coreId === 'modular' ? countBenchRelics(game) * CORE_PASSIVES.modular.benchBasePtsPerRelic : 0);
     if (drop.type === 'golden') {
       base *= 2;
       state.coins++;
       game.hooks.pulseCoin();
       addFloater(game, cx, cy - 16, '+1G', '#ffb020', 13);
+      if (state.coreId === 'broker' && (state.brokerDiscount || 0) < CORE_PASSIVES.broker.maxShopDiscount) {
+        state.brokerDiscount = Math.min(CORE_PASSIVES.broker.maxShopDiscount, (state.brokerDiscount || 0) + 1);
+      }
     }
     let mult = state.waveMult + reflections * 0.5 + (state.goldenFeverMult || 0);
     if (state.bossMod?.id === 'decay') mult *= 1.5;
@@ -719,6 +734,8 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
 
   const isFirstBurst = !state.firstBurstDone;
   state.firstBurstDone = true;
+  const isStageFirstBurst = !state.stageFirstBurstDone;
+  state.stageFirstBurstDone = true;
   const pierce = (game.mode === 'tactical' && isFirstBurst && hasRelic(game, 'first_pierce')) || drop.type === 'prism';
   if (game.mode === 'tactical' && isFirstBurst && hasRelic(game, 'first_pierce')) game.hooks.relicProc('first_pierce');
 
@@ -732,7 +749,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
   if (directBonus > 0) game.hooks.relicProc('short_burst');
   const fireWave = (colorOverride) => {
     for (const [dx, dy] of dirs) {
-      spawnDroplet(game, r, c, dx, dy, { pierce, bouncesLeft: bounces, directBonus, color: colorOverride || pColor });
+      spawnDroplet(game, r, c, dx, dy, { pierce, bouncesLeft: bounces, directBonus, firstStageBurst: isStageFirstBurst, color: colorOverride || pColor });
     }
   };
   fireWave();
@@ -1178,6 +1195,9 @@ export function finishTurn(game) {
     settleTacticalAnomalies(game);
     if (state.taps <= 0) { game.hooks.onGameOver(); return; }
   }
+  if (state.coreId === 'ionizer' && state.chainCount >= CORE_PASSIVES.ionizer.cascadeMinChain) {
+    state.cascadeCharge = true;
+  }
   game.hooks.updateUI();
 }
 
@@ -1186,17 +1206,23 @@ export function onStageClear(game) {
   const t = game.hooks.t;
   if (state.stageCleared || (game.mode === 'tactical' && game.tacticalRoute.phase !== 'stage')) return;
   state.stageCleared = true;
+  state.cascadeCharge = false;
   if (game.mode === 'tactical') {
     const boss = game.tacticalRoute.active === 'boss';
     const normal = !boss && !tacticalTraits(game).length;
+    const brokerDividend = (state.coreId === 'broker' && state.taps >= CORE_PASSIVES.broker.tacticalDividendMinTaps)
+      ? CORE_PASSIVES.broker.tacticalDividendGold
+      : 0;
     const rawReward = (boss ? 10 : normal ? 3 : 6) + 2 * blessingRank(game, 'clear')
       + (!boss && !normal && state.coreId === 'chaos' ? 2 : 0)
-      - (state.coreId === 'broker' ? 1 : 0);
+      - (state.coreId === 'broker' ? 1 : 0)
+      + brokerDividend;
     const reward = Math.max(1, rawReward);
     if (boss) {
       const bossId = game.tacticalRoute?.boss?.id || '';
       recordBossDefeated(game, {
         isFreezeBoss: bossId === 'freeze_fortress' || tacticalTraits(game).includes('freeze'),
+        isArea1Plus: (game.tacticalRoute?.area || 1) >= 1,
         isArea3Plus: (game.tacticalRoute?.area || 1) >= 3
       });
       if ((game.tacticalRoute?.area || 1) >= 3 && !state.victoryAchieved) {
@@ -1235,19 +1261,25 @@ export function onStageClear(game) {
   if (Array.isArray(state.breakthroughs) && state.breakthroughs.includes('free_reroll_engine')) {
     state.freeRerolls = (state.freeRerolls || 0) + 1;
   }
+  state.pendingRelicDraft = [];
   if (protoId === 'relic_hunt') {
-    const inv = curInv(game);
-    const unowned = OVERDRIVE_RELICS.filter(r => !inv.owned.includes(r.id));
-    if (unowned.length) {
-      const picked = unowned[Math.floor(game.rng() * unowned.length)];
-      inv.owned.push(picked.id);
-      if (inv.equipped.length < maxSlots(game)) inv.equipped.push(picked.id);
-      recordRelicDiscovery(game, picked.id);
+    const draftChoices = rollRelicDraftChoices(game, 3);
+    if (draftChoices.length) {
+      if (typeof game.hooks.openRelicDraft === 'function') {
+        state.pendingRelicDraft = draftChoices;
+      } else {
+        const pickedId = draftChoices[0];
+        const inv = curInv(game);
+        inv.owned.push(pickedId);
+        if (inv.equipped.length < maxSlots(game)) inv.equipped.push(pickedId);
+        recordRelicDiscovery(game, pickedId);
+      }
     }
   }
   if (state.bossMod) {
     recordBossDefeated(game, {
       isFreezeBoss: state.bossMod.id === 'freeze',
+      isArea1Plus: state.stage >= 3,
       isArea3Plus: state.stage >= 9
     });
   }
@@ -1281,10 +1313,18 @@ export function onStageClear(game) {
   game.hooks.clearShopTimer();
   game.hooks.scheduleShop(() => {
     if (state.stageCleared && !state.runOver) {
+      const proceedToShop = () => game.hooks.openShop(baseReward, tapBonus, interest);
+      const proceedAfterBreakthrough = () => {
+        if (state.pendingRelicDraft?.length && typeof game.hooks.openRelicDraft === 'function') {
+          game.hooks.openRelicDraft(state.pendingRelicDraft, proceedToShop);
+        } else {
+          proceedToShop();
+        }
+      };
       if ((state.stage === 6 || state.stage === 12) && typeof game.hooks.openBreakthrough === 'function') {
-        game.hooks.openBreakthrough(() => game.hooks.openShop(baseReward, tapBonus, interest));
+        game.hooks.openBreakthrough(proceedAfterBreakthrough);
       } else {
-        game.hooks.openShop(baseReward, tapBonus, interest);
+        proceedAfterBreakthrough();
       }
     }
   }, 650);
@@ -1442,8 +1482,10 @@ export function activateCell(game, r, c) {
   if (boosted) game.hooks.relicProc('one_shot_pulse');
   const preIgnite = game.mode === 'tactical' && isFirstStageTap && hasRelic(game, 'pre_ignite');
   if (preIgnite) game.hooks.relicProc('pre_ignite');
+  const cascadeBoost = (state.coreId === 'ionizer' && state.cascadeCharge) ? CORE_PASSIVES.ionizer.cascadeTapBonus : 0;
+  state.cascadeCharge = false;
   const twinTap = game.mode === 'overdrive' && hasRelic(game, 'twin_tap');
-  const boost = (boosted ? 3 : 0) + (preIgnite ? 1 : 0) + (twinTap ? 1 : 0) + state.inertiaBoost;
+  const boost = (boosted ? 3 : 0) + (preIgnite ? 1 : 0) + (twinTap ? 1 : 0) + cascadeBoost + state.inertiaBoost;
   state.inertiaBoost = 0;
   hitCell(game, r, c, 0, 0, false, true, 0, boost);
   if (twinTap) {

@@ -11,7 +11,7 @@ import {
   validateTuning
 } from '../data/config.js';
 import { OVERDRIVE_RELICS, TACTICAL_RELICS } from '../data/relics.js';
-import { normalizeCoreId } from '../data/cores.js';
+import { CORE_PASSIVES, normalizeCoreId } from '../data/cores.js';
 import { ascensionEffects, clampAscension } from '../data/ascension.js';
 import {
   OVERDRIVE_UPGRADES,
@@ -89,6 +89,8 @@ export function createInitialState() {
     recycleProgress: 0,
     recycleEarnedStage: 0,
     firstBurstDone: false,
+    stageFirstBurstDone: false,
+    cascadeCharge: false,
     edgeReflectLeft: 0,
     mirrorShieldActive: false,
     phaseShiftUsed: false,
@@ -102,6 +104,7 @@ export function createInitialState() {
     activeProtocol: null,
     offeredProtocol: null,
     breakthroughs: [],
+    pendingRelicDraft: [],
     freeRerolls: 0,
     rerollWaveBonus: 0,
     toolOverclockBonus: 0,
@@ -119,6 +122,8 @@ export function createInitialState() {
     shopSpent: false,
     shopSavingBonus: 0,
     shopMarkup: false,
+    shopBossGuarantee: false,
+    brokerDiscount: 0,
     miningProgress: 0,
     reactorMult: 1,
     echoCount: 0,
@@ -249,6 +254,12 @@ export function hasRelic(game, id) {
     return eq.slice(0, activeCount).includes(id);
   }
   return eq.includes(id);
+}
+
+export function countBenchRelics(game) {
+  const inv = curInv(game);
+  const eqSet = new Set(inv.equipped || []);
+  return (inv.owned || []).filter(id => !eqSet.has(id)).length;
 }
 
 export function prob(game, base) {
@@ -456,6 +467,7 @@ export function saveRunState(game, phase = 'stage') {
       runTuning: state.isCustomRun ? { ...game.tuning } : null,
       tacticalRoute: mode === 'tactical' ? game.tacticalRoute : null,
       stage: state.stage,
+      coreId: normalizeCoreId(state.coreId),
       taps: state.taps,
       maxTaps: state.maxTaps,
       coins: state.coins,
@@ -484,6 +496,13 @@ export function saveRunState(game, phase = 'stage') {
       shopSpent: state.shopSpent,
       shopSavingBonus: state.shopSavingBonus,
       shopMarkup: state.shopMarkup,
+      shopBossGuarantee: mode === 'overdrive' && !!state.shopBossGuarantee,
+      pendingRelicDraft: mode === 'overdrive' && Array.isArray(state.pendingRelicDraft)
+        ? state.pendingRelicDraft.slice(0, 3)
+        : [],
+      brokerDiscount: Math.max(0, Math.min(CORE_PASSIVES.broker.maxShopDiscount, Math.floor(Number(state.brokerDiscount) || 0))),
+      stageFirstBurstDone: !!state.stageFirstBurstDone,
+      cascadeCharge: !!state.cascadeCharge,
       miningProgress: state.miningProgress,
       reactorMult: state.reactorMult,
       phaseShiftUsed: state.phaseShiftUsed,
@@ -521,7 +540,7 @@ export function saveRunState(game, phase = 'stage') {
 export function sanitizeSavedInv(game, rawInv, m) {
   const catIds = new Set((m === 'tactical' ? TACTICAL_RELICS : OVERDRIVE_RELICS).map(r => r.id));
   const toolIds = new Set(TOOLS.map(t => t.id));
-  const slotCap = m === 'tactical' ? game.tuning.tacSlots : game.tuning.odSlots;
+  const slotCap = m === game.mode ? maxSlots(game) : (m === 'tactical' ? game.tuning.tacSlots : game.tuning.odSlots);
   const owned = Array.isArray(rawInv?.owned) ? [...new Set(rawInv.owned.filter(id => catIds.has(id)))] : [];
   const ownedSet = new Set(owned);
   const equipped = Array.isArray(rawInv?.equipped)
@@ -584,6 +603,7 @@ export function restoreRunState(game, deps) {
 
     game.hooks.onModeRestored(game.mode);
 
+    state.coreId = normalizeCoreId(saved.coreId);
     state.inv.tactical = sanitizeSavedInv(game, saved.inv?.tactical, 'tactical');
     state.inv.overdrive = sanitizeSavedInv(game, saved.inv?.overdrive, 'overdrive');
     state.stage = stg;
@@ -621,6 +641,15 @@ export function restoreRunState(game, deps) {
       (Array.isArray(saved.offers) && saved.offers.some(o => o?.bought));
     state.shopSavingBonus = game.mode === 'overdrive' ? (saved.shopSavingBonus === 7 ? 7 : 3) : 0;
     state.shopMarkup = saved.shopMarkup === true;
+    state.shopBossGuarantee = game.mode === 'overdrive' && saved.shopBossGuarantee === true;
+    const validOvdRelicIds = new Set(OVERDRIVE_RELICS.map(r => r.id));
+    const ownedOvdSet = new Set(state.inv.overdrive.owned);
+    state.pendingRelicDraft = game.mode === 'overdrive' && Array.isArray(saved.pendingRelicDraft)
+      ? [...new Set(saved.pendingRelicDraft.filter(id => validOvdRelicIds.has(id) && !ownedOvdSet.has(id)))].slice(0, 3)
+      : [];
+    state.brokerDiscount = Math.max(0, Math.min(CORE_PASSIVES.broker.maxShopDiscount, Math.floor(Number(saved.brokerDiscount) || 0)));
+    state.stageFirstBurstDone = saved.stageFirstBurstDone === true;
+    state.cascadeCharge = saved.cascadeCharge === true;
     state.miningProgress = sanitizeRecordEntry({ score: saved.miningProgress }).score % 10;
     state.reactorMult = Number.isFinite(saved.reactorMult) ? Math.max(1, saved.reactorMult) : 1;
     state.firstPulsePending = true;
@@ -712,10 +741,16 @@ export function restoreRunState(game, deps) {
       if (game.mode === 'overdrive' && !state.odEconomy.pool) {
         deps.initializeOverdrivePool(game, game.shopOffers.filter(offer => offer.kind === 'relic').map(offer => offer.item.id));
       }
-      if (game.shopOffers.length === 0) deps.generateShopOffers(game);
+      if (game.shopOffers.length === 0) {
+        deps.generateShopOffers(game, { guaranteeEpicPlus: state.shopBossGuarantee });
+      }
       game.hooks.updateShopHeading();
       game.hooks.renderShop();
-      game.hooks.openShopModal();
+      if (game.mode === 'overdrive' && state.pendingRelicDraft.length > 0 && typeof game.hooks.openRelicDraft === 'function') {
+        game.hooks.openRelicDraft(state.pendingRelicDraft, () => game.hooks.openShopModal());
+      } else {
+        game.hooks.openShopModal();
+      }
     }
 
     game.hooks.syncTacticalScreen();
