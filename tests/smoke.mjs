@@ -409,6 +409,11 @@ assert.ok(DICTS.ja['demo.endDesc'].includes('92') && !DICTS.ja['demo.endDesc'].i
 assert.ok(DICTS.en['demo.endDesc'].includes('92') && !DICTS.en['demo.endDesc'].includes('Daily'), 'demo.endDesc en must reflect 92 relics without Daily');
 assert.ok(DICTS.ja['tut.s2.desc'].includes('/ \\'), 'tut.s2.desc must include escaped backslash deflector symbol');
 
+// 9i. PR #40 Custom Confirm Modal & Classic CRT Elements
+assert.ok(html.includes('id="confirmOverlay"'), 'Missing #confirmOverlay in index.html');
+assert.ok(html.includes('id="crtBeam"') && html.includes('id="crtDot"'), 'Missing CRT beam/dot elements in index.html');
+assert.ok(!allSources['src/main.js'].includes('win.confirm('), 'Browser default win.confirm must be replaced by #confirmOverlay');
+
 // 10. Vite production build verification
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 assert.ok(buildOut.includes('built in'), 'Vite build did not complete');

@@ -193,6 +193,9 @@
 <!-- Product Title Screen Overlay (PR #37: Streamlined Top Screen & Post-Clear RUN SETUP) -->
 <div class="overlay title-overlay" id="titleOverlay" role="dialog" aria-labelledby="titleLogoText">
   <div class="title-shell" id="titleShell">
+    <div class="crt-scanlines" aria-hidden="true"></div>
+    <div class="crt-beam" id="crtBeam" aria-hidden="true"></div>
+    <div class="crt-dot" id="crtDot" aria-hidden="true"></div>
     <!-- Subtle 5-10% Opacity Quantum Particle Field -->
     <div class="title-particles" aria-hidden="true">
       <span class="tp-dot tp-1"></span>
@@ -735,6 +738,21 @@
       <button class="btn-ghost" id="btnCopyShare" onclick="copyRunShare()" data-i18n="result.copyBtn">戦績をコピー</button>
       <button class="btn-ghost" id="btnResultTitle" onclick="returnToTitleFromResult()" data-i18n="result.titleBtn">タイトルへ戻る</button>
       <button class="btn-primary" onclick="restartRun()" data-i18n="result.retryBtn">もう一度挑戦する</button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Overwrite Confirmation Modal (PR #40) -->
+<div class="overlay" id="confirmOverlay" role="dialog" aria-labelledby="confirmTitle">
+  <div class="modal confirm-modal">
+    <div class="modal-head">
+      <div class="modal-title" id="confirmTitle" style="color:var(--amber);" data-i18n="confirm.overwriteTitle">進行中のデータがあります</div>
+      <button type="button" class="btn-ghost" id="btnConfirmClose" onclick="confirmModalCancel()" data-i18n="confirm.cancelBtn">キャンセル</button>
+    </div>
+    <div class="confirm-body" id="confirmBody"></div>
+    <div class="confirm-actions">
+      <button type="button" class="btn-ghost" id="btnConfirmCancel" onclick="confirmModalCancel()" data-i18n="confirm.cancelBtn">キャンセル</button>
+      <button type="button" class="btn-amber" id="btnConfirmOk" onclick="confirmModalAccept()" data-i18n="confirm.startNewBtn">新しく始める</button>
     </div>
   </div>
 </div>

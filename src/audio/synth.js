@@ -202,73 +202,66 @@ export function createAudioSys({
       }
     },
 
-    // 2. Ionization chain pop: key-neutral 5th/octave FM crystal + tight sub transient + high-chain air sparkle
+    // 2. Chain burst pop: Bubble Pluck (transparent pitch-rising droplet + soft lowpass + tight sub + high-chain air)
     pop(chain = 1, heavy = false, crit = false) {
       if (heavy || chain >= 3 || crit) onPulseChassis();
       const s = this.acquire('pop', 0.024, 3);
       if (!s) return;
       const { ctx, out, now } = s;
 
-      const idx = Math.min(NEUTRAL_RATIOS.length - 1, Math.floor(Math.max(0, chain - 1) / 2));
-      const microLift = 1 + (Math.max(0, chain - 1) % 2) * 0.06;
-      const carrierHz = Math.min(2200, 293.66 * NEUTRAL_RATIOS[idx] * microLift);
+      const c = Math.max(1, chain);
+      const prog = Math.min(1, (c - 1) / 20);
+      const base = 240 * Math.pow(1.062, Math.min(c - 1, 22));
 
-      // Tight tactile sub transient
+      // Tight soft sub-pop
       const sub = ctx.createOscillator();
       const sg = ctx.createGain();
       sub.type = 'sine';
-      sub.frequency.setValueAtTime(heavy || crit ? 148 : 160, now);
-      sub.frequency.exponentialRampToValueAtTime(heavy || crit ? 54 : 68, now + 0.055);
-      sg.gain.setValueAtTime(crit ? 0.15 : (heavy ? 0.135 : 0.11), now);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      sub.frequency.setValueAtTime(heavy || crit ? 155 : 145, now);
+      sub.frequency.exponentialRampToValueAtTime(heavy || crit ? 54 : 62, now + 0.042);
+      sg.gain.setValueAtTime(crit ? 0.14 : (heavy ? 0.125 : 0.10), now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
       sub.connect(sg);
       sg.connect(out);
       sub.start(now);
-      sub.stop(now + 0.07);
-      this.track(now + 0.07);
+      sub.stop(now + 0.055);
+      this.track(now + 0.055);
 
-      // FM glass carrier + non-harmonic bell modulator (never clashes with BGM key)
-      const car = ctx.createOscillator();
-      const mod = ctx.createOscillator();
-      const modGain = ctx.createGain();
+      // Juicy transparent pitch-rising bubble droplet
+      const osc = ctx.createOscillator();
       const g = ctx.createGain();
-
-      car.type = 'sine';
-      car.frequency.setValueAtTime(carrierHz, now);
-      car.frequency.exponentialRampToValueAtTime(carrierHz * (heavy ? 0.96 : 1.03), now + 0.11);
-
-      mod.type = 'sine';
-      mod.frequency.setValueAtTime(carrierHz * 2.756, now);
-      const modDepth = Math.min(600, carrierHz * (0.45 + Math.min(chain, 15) * 0.04));
-      modGain.gain.setValueAtTime(modDepth, now);
-      modGain.gain.exponentialRampToValueAtTime(1, now + 0.075);
-
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * 0.72, now);
+      osc.frequency.exponentialRampToValueAtTime(base * (crit ? 1.56 : 1.48), now + 0.046);
       g.gain.setValueAtTime(0.0001, now);
       if (typeof g.gain.linearRampToValueAtTime === 'function') {
-        g.gain.linearRampToValueAtTime(crit ? 0.14 : 0.115, now + 0.004);
+        g.gain.linearRampToValueAtTime(crit ? 0.18 : 0.16, now + 0.006);
       } else {
-        g.gain.setValueAtTime(crit ? 0.14 : 0.115, now);
+        g.gain.setValueAtTime(crit ? 0.18 : 0.16, now);
       }
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.165);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.088);
 
-      mod.connect(modGain);
-      if (car.frequency) modGain.connect(car.frequency);
-      car.connect(g);
+      if (typeof ctx.createBiquadFilter === 'function') {
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(2200 + prog * 3600, now);
+        osc.connect(flt);
+        flt.connect(g);
+      } else {
+        osc.connect(g);
+      }
       g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.095);
+      this.track(now + 0.095);
 
-      mod.start(now);
-      car.start(now);
-      mod.stop(now + 0.17);
-      car.stop(now + 0.17);
-      this.track(now + 0.17);
-
-      if (chain >= 4 || crit) {
+      if (c >= 4 || crit) {
         this.noiseBurst(ctx, out, now, {
-          freq: Math.min(9000, 4200 + chain * 240),
+          freq: 3800 + prog * 3200,
           type: 'bandpass',
-          q: 4.0,
-          vol: crit ? 0.045 : 0.032,
-          dur: 0.022
+          q: 3.6,
+          vol: crit ? 0.038 : 0.026,
+          dur: 0.016
         });
       }
     },
@@ -513,6 +506,32 @@ export function createAudioSys({
       o.start(now);
       o.stop(now + 0.055);
       this.track(now + 0.055);
+    },
+
+    // 9. Subtle CRT tube power-off / power-on transition sweep
+    crtSwitch(kind = 'on') {
+      const s = this.acquire('crt', 0.04, 1);
+      if (!s) return;
+      const { ctx, out, now } = s;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      if (kind === 'off') {
+        o.frequency.setValueAtTime(1600, now);
+        o.frequency.exponentialRampToValueAtTime(120, now + 0.08);
+        g.gain.setValueAtTime(0.048, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
+      } else {
+        o.frequency.setValueAtTime(220, now);
+        o.frequency.exponentialRampToValueAtTime(1420, now + 0.075);
+        g.gain.setValueAtTime(0.044, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
+      }
+      o.connect(g);
+      g.connect(out);
+      o.start(now);
+      o.stop(now + 0.095);
+      this.track(now + 0.095);
     }
   };
 }

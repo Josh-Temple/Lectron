@@ -847,5 +847,9 @@ export default {
   'result.nickErrInvalid': '包含无效字符（仅限字母、数字、假名和 _-.）',
   // PR #39 Active Core UI
   'core.activeLabel': 'ACTIVE CORE',
-  'core.activeAria': '当前激活核心'
+  'core.activeAria': '当前激活核心',
+  // PR #40 Custom Overwrite Confirm Modal
+  'confirm.overwriteTitle': '存在进行中的存档',
+  'confirm.cancelBtn': '取消',
+  'confirm.startNewBtn': '开始新局'
 };

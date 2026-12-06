@@ -221,6 +221,112 @@ export function createModals({
     saveOrWarn();
   }
 
+  const CRT_OFF_MS = 215;
+  const CRT_ON_MS = 240;
+  const CRT_MODAL_IDS = new Set(['helpOverlay', 'tuneOverlay', 'customOverlay', 'codexOverlay', 'rankingOverlay', 'confirmOverlay']);
+  let crtBusy = false;
+  let pendingConfirmCb = null;
+
+  function canAnimateCrt(opts = {}) {
+    if (reducedMotion()) return false;
+    if (opts.animate === true) return true;
+    if (opts.animate === false || opts.immediate === true) return false;
+    return typeof win.getComputedStyle === 'function';
+  }
+
+  function fireTitleCrtBeam() {
+    const beam = doc.getElementById('crtBeam');
+    const dot = doc.getElementById('crtDot');
+    if (beam) {
+      beam.classList?.remove('fire-classic');
+      void beam.offsetWidth;
+      beam.classList?.add('fire-classic');
+    }
+    if (dot) {
+      dot.classList?.remove('fire-classic');
+      void dot.offsetWidth;
+      dot.classList?.add('fire-classic');
+    }
+  }
+
+  function runTitleCrtSwap(onSwap, opts = {}) {
+    const shell = doc.getElementById('titleShell');
+    const mainView = doc.getElementById('titleMainView');
+    const setupView = doc.getElementById('titleSetupView');
+    if (!canAnimateCrt(opts) || !shell || !mainView || !setupView) {
+      onSwap();
+      return;
+    }
+    if (crtBusy) return;
+    crtBusy = true;
+    const activeView = mainView.hidden ? setupView : mainView;
+    shell.classList?.add('crt-busy');
+    activeView.classList?.remove('crt-off-classic', 'crt-on-classic');
+    void activeView.offsetWidth;
+    activeView.classList?.add('crt-off-classic');
+    fireTitleCrtBeam();
+    audio.crtSwitch?.('off');
+
+    win.setTimeout(() => {
+      activeView.classList?.remove('crt-off-classic');
+      onSwap();
+      const nextView = mainView.hidden ? setupView : mainView;
+      nextView.classList?.remove('crt-off-classic', 'crt-on-classic');
+      void nextView.offsetWidth;
+      nextView.classList?.add('crt-on-classic');
+      audio.crtSwitch?.('on');
+      win.setTimeout(() => {
+        nextView.classList?.remove('crt-on-classic');
+        shell.classList?.remove('crt-busy');
+        crtBusy = false;
+      }, CRT_ON_MS + 10);
+    }, CRT_OFF_MS);
+  }
+
+  function animateModalOpen(overlayEl, opts = {}) {
+    if (!overlayEl) return;
+    const modalEl = overlayEl.querySelector?.('.modal');
+    if (!modalEl) return;
+    modalEl.classList?.remove('crt-off-classic', 'crt-on-classic');
+    if (canAnimateCrt(opts)) {
+      void modalEl.offsetWidth;
+      modalEl.classList?.add('crt-on-classic');
+      audio.crtSwitch?.('on');
+    }
+  }
+
+  function openConfirmModal({ title, message, confirmLabel, cancelLabel, onConfirm, animate } = {}) {
+    const ov = doc.getElementById('confirmOverlay');
+    if (!ov) {
+      onConfirm?.();
+      return;
+    }
+    pendingConfirmCb = typeof onConfirm === 'function' ? onConfirm : null;
+    const titleEl = doc.getElementById('confirmTitle');
+    const bodyEl = doc.getElementById('confirmBody');
+    const okBtn = doc.getElementById('btnConfirmOk');
+    const cancelBtn = doc.getElementById('btnConfirmCancel');
+    if (titleEl) titleEl.textContent = title || t('confirm.overwriteTitle');
+    if (bodyEl) bodyEl.textContent = message || t('title.confirmOverwrite');
+    if (okBtn) okBtn.textContent = confirmLabel || t('confirm.startNewBtn');
+    if (cancelBtn) cancelBtn.textContent = cancelLabel || t('confirm.cancelBtn');
+    ov.classList.add('open');
+    animateModalOpen(ov, { animate });
+    cancelBtn?.focus?.();
+  }
+
+  function confirmModalCancel(opts = {}) {
+    pendingConfirmCb = null;
+    closeModal('confirmOverlay', opts);
+  }
+
+  function confirmModalAccept(opts = {}) {
+    const cb = pendingConfirmCb;
+    pendingConfirmCb = null;
+    closeModal('confirmOverlay', { immediate: true, ...opts });
+    if (cb) cb();
+  }
+
   function renderHelpActiveCore() {
     const card = doc.getElementById('helpActiveCore');
     if (!card) return;
@@ -234,31 +340,49 @@ export function createModals({
     closeLoadoutSheet();
     renderHelpActiveCore();
     audio.mechClick('equip');
-    doc.getElementById('helpOverlay').classList.add('open');
+    const helpOv = doc.getElementById('helpOverlay');
+    helpOv.classList.add('open');
+    animateModalOpen(helpOv);
     doc.getElementById('btnHelpClose').focus();
   }
 
-  function closeModal(id) {
+  function closeModal(id, opts = {}) {
     const el = doc.getElementById(id);
     if (!el) return;
-    el.classList.remove('open');
-    if (id === 'customOverlay') {
-      game.state.peekMode = false;
-      el.classList.remove('peek-mode');
-      doc.getElementById('btnPeek').classList.remove('active-peek');
-      if (el.contains(doc.activeElement)) doc.getElementById('btnTune').focus();
-    } else if (id === 'tuneOverlay') {
-      if (el.contains(doc.activeElement)) doc.getElementById('btnTune').focus();
-    } else if (id === 'helpOverlay') {
-      if (el.contains(doc.activeElement)) doc.getElementById('btnHelp').focus();
+    const finishClose = () => {
+      el.classList.remove('open');
+      const modalEl = el.querySelector?.('.modal');
+      modalEl?.classList?.remove('crt-off-classic', 'crt-on-classic');
+      if (id === 'customOverlay') {
+        game.state.peekMode = false;
+        el.classList.remove('peek-mode');
+        doc.getElementById('btnPeek').classList.remove('active-peek');
+        if (el.contains(doc.activeElement)) doc.getElementById('btnTune').focus();
+      } else if (id === 'tuneOverlay') {
+        if (el.contains(doc.activeElement)) doc.getElementById('btnTune').focus();
+      } else if (id === 'helpOverlay') {
+        if (el.contains(doc.activeElement)) doc.getElementById('btnHelp').focus();
+      }
+    };
+    const modalEl = el.querySelector?.('.modal');
+    if (CRT_MODAL_IDS.has(id) && el.classList.contains('open') && modalEl && canAnimateCrt(opts)) {
+      modalEl.classList?.remove('crt-on-classic', 'crt-off-classic');
+      void modalEl.offsetWidth;
+      modalEl.classList?.add('crt-off-classic');
+      audio.crtSwitch?.('off');
+      win.setTimeout(finishClose, CRT_OFF_MS);
+      return;
     }
+    finishClose();
   }
 
   function openTuning() {
     closeLoadoutSheet();
     syncPreferencesUI();
     audio.mechClick('equip');
-    doc.getElementById('tuneOverlay').classList.add('open');
+    const tuneOv = doc.getElementById('tuneOverlay');
+    tuneOv.classList.add('open');
+    animateModalOpen(tuneOv);
     doc.getElementById('btnSettingsClose')?.focus();
   }
 
@@ -267,7 +391,9 @@ export function createModals({
     closeLoadoutSheet();
     syncTuningUI();
     audio.mechClick('equip');
-    doc.getElementById('customOverlay').classList.add('open');
+    const customOv = doc.getElementById('customOverlay');
+    customOv.classList.add('open');
+    animateModalOpen(customOv);
     doc.getElementById('btnPeek').focus();
   }
 
@@ -365,15 +491,17 @@ export function createModals({
     if (shell) shell.classList.toggle('is-setup', isSetup);
   }
 
-  function openTitleSetup(mode) {
+  function openTitleSetup(mode, opts = {}) {
     if (mode === 'overdrive' || mode === 'tactical') {
       game.setupMode = mode;
     } else if (!game.setupMode) {
       game.setupMode = 'overdrive';
     }
     audio.mechClick('equip');
-    renderTitleScreen();
-    setTitleStep('setup');
+    runTitleCrtSwap(() => {
+      renderTitleScreen();
+      setTitleStep('setup');
+    }, opts);
   }
 
   function selectSetupMode(mode) {
@@ -382,9 +510,11 @@ export function createModals({
     renderTitleScreen();
   }
 
-  function closeTitleSetup() {
+  function closeTitleSetup(opts = {}) {
     audio.mechClick('equip');
-    setTitleStep('main');
+    runTitleCrtSwap(() => {
+      setTitleStep('main');
+    }, opts);
   }
 
   function renderTitleScreen() {
@@ -734,7 +864,8 @@ export function createModals({
     codexTab = tab || 'relics';
     audio.mechClick('equip');
     renderCodex();
-    doc.getElementById('codexOverlay')?.classList.add('open');
+    const codexOv = doc.getElementById('codexOverlay');
+    if (codexOv) { codexOv.classList.add('open'); animateModalOpen(codexOv); }
   }
 
   function setCodexTab(tab) {
@@ -879,7 +1010,8 @@ export function createModals({
   function openRanking(mode = rankingTab) {
     rankingTab = mode === 'tactical' ? 'tactical' : 'overdrive';
     audio.mechClick('equip');
-    doc.getElementById('rankingOverlay')?.classList.add('open');
+    const rankOv = doc.getElementById('rankingOverlay');
+    if (rankOv) { rankOv.classList.add('open'); animateModalOpen(rankOv); }
     return loadAndRenderRanking(rankingTab);
   }
 
@@ -1289,6 +1421,9 @@ export function createModals({
     resetPreferences,
     setLanguage,
     toggleMute,
+    openConfirmModal,
+    confirmModalCancel,
+    confirmModalAccept,
     renderHelpActiveCore,
     openHelp,
     closeModal,

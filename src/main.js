@@ -415,9 +415,16 @@ export function bootApp(win = globalThis.window, opts = {}) {
     resizeCanvas();
   }
 
-  function startDailyRun(dateKey) {
-    if (game.hasActiveRun && !game.state.runOver) {
-      if (typeof win.confirm === 'function' && !win.confirm(t('title.confirmOverwrite'))) return;
+  function startDailyRun(dateKey, opts = {}) {
+    const shouldPrompt = game.hasActiveRun && !game.state.runOver && !opts.skipConfirm &&
+      (opts.useConfirmModal === true || (opts.useConfirmModal !== false && typeof win.getComputedStyle === 'function'));
+    if (shouldPrompt) {
+      modals.openConfirmModal({
+        title: t('confirm.overwriteTitle'),
+        message: t('title.confirmOverwrite'),
+        onConfirm: () => startDailyRun(dateKey, { ...opts, skipConfirm: true })
+      });
+      return;
     }
     const effectiveDate = dateKey || game.challengeDailyDate || undefined;
     const cfg = getDailyConfig(effectiveDate);
@@ -506,10 +513,17 @@ export function bootApp(win = globalThis.window, opts = {}) {
     runConfirmPulse(triggerEl, proceed);
   }
 
-  function startModeFromTitle(m) {
+  function startModeFromTitle(m, opts = {}) {
     bgm.start();
-    if (game.hasActiveRun && !game.state.runOver) {
-      if (typeof win.confirm === 'function' && !win.confirm(t('title.confirmOverwrite'))) return;
+    const shouldPrompt = game.hasActiveRun && !game.state.runOver && !opts.skipConfirm &&
+      (opts.useConfirmModal === true || (opts.useConfirmModal !== false && typeof win.getComputedStyle === 'function'));
+    if (shouldPrompt) {
+      modals.openConfirmModal({
+        title: t('confirm.overwriteTitle'),
+        message: t('title.confirmOverwrite'),
+        onConfirm: () => startModeFromTitle(m, { ...opts, skipConfirm: true })
+      });
+      return;
     }
     clearRunSave(game);
     game.mode = m;
@@ -651,6 +665,8 @@ export function bootApp(win = globalThis.window, opts = {}) {
     finishVictoryRun,
     continueEndlessRun,
     closeModal: modals.closeModal,
+    confirmModalCancel: modals.confirmModalCancel,
+    confirmModalAccept: modals.confirmModalAccept,
     openTuning: modals.openTuning,
     openCustomRules: modals.openCustomRules,
     toggleTunePeek: modals.toggleTunePeek,
