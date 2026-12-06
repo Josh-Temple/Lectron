@@ -465,6 +465,56 @@ export function drawBoard({ game, ctx, canvas, doc, sprites, ts, keyboardCell, p
     ctx.strokeRect(keyboardCell.c * cs + 4, keyboardCell.r * cs + 4, cs - 8, cs - 8);
   }
 
+  // 6b. First-run 1-tap spotlight on a Full-Charge orb (flat stroke only, respects reducedMotion)
+  const obBanner = doc.getElementById?.('onboardingBanner');
+  const titleOpen = doc.getElementById?.('titleOverlay')?.classList?.contains?.('open');
+  if (obBanner && !obBanner.hidden && !titleOpen && !state.busy && !state.runOver && (state.tapsUsedStage || 0) === 0) {
+    let bestCell = null;
+    let bestDist = Infinity;
+    const mid = (size - 1) / 2;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const d = grid[r]?.[c];
+        if (!d || d.frozen) continue;
+        if (d.burstLv - d.lv <= 1) {
+          const dist = Math.hypot(r - mid, c - mid);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestCell = { r, c };
+          }
+        }
+      }
+    }
+    if (bestCell) {
+      const cx = (bestCell.c + 0.5) * cs;
+      const cy = (bestCell.r + 0.5) * cs;
+      const pulse = reducedMotion() ? 0.5 : (0.5 + 0.5 * Math.sin((ts || 0) * 0.0075));
+      const ringR = cs * (0.43 + pulse * 0.07);
+      ctx.save();
+      ctx.strokeStyle = `rgba(0, 229, 255, ${(0.55 + pulse * 0.4).toFixed(2)})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const pillW = Math.max(36, Math.round(cs * 0.68));
+      const pillH = 18;
+      const pillX = Math.max(4, Math.min(boardPx - pillW - 4, cx - pillW / 2));
+      const pillY = bestCell.r === 0 ? cy + cs * 0.48 : cy - cs * 0.52 - pillH;
+      ctx.fillStyle = '#050c18';
+      ctx.fillRect(pillX, pillY, pillW, pillH);
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(pillX + 0.5, pillY + 0.5, pillW - 1, pillH - 1);
+      ctx.fillStyle = '#00e5ff';
+      ctx.font = '800 10.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TAP', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+      ctx.restore();
+    }
+  }
+
   // 7. Floaters
   ctx.textAlign = 'center';
   ctx.lineWidth = 3;

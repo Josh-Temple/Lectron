@@ -301,7 +301,7 @@
           <span class="action-card-sheen" aria-hidden="true"></span>
           <span class="action-card-copy">
             <span class="action-card-title">OVERDRIVE</span>
-            <span class="action-card-sub" data-i18n="title.ovdCardSub">エンドレス連鎖・ハイスコア</span>
+            <span class="action-card-sub" data-i18n="title.ovdCardSub">大連鎖ビルド</span>
             <span class="action-card-best" id="titleBestOvd"></span>
           </span>
           <span class="action-play-pill">
@@ -313,7 +313,7 @@
         <button type="button" class="title-action-card is-tactical" id="btnTitleTac" onclick="selectModeFromTitle('tactical', this)">
           <span class="action-card-copy">
             <span class="action-card-title">TACTICAL</span>
-            <span class="action-card-sub" data-i18n="title.tacCardSub">1手を読む・戦略パズル</span>
+            <span class="action-card-sub" data-i18n="title.tacCardSub">じっくりパズル</span>
             <span class="action-card-best" id="titleBestTac"></span>
           </span>
           <span class="action-play-pill">
@@ -731,14 +731,14 @@
       </div>
       <div class="res-rank-unofficial" id="resultRankUnofficialNote" hidden data-i18n="result.unofficialRankNote">非公式ランのためランキング登録はできません</div>
     </div>
-    <div class="res-share-actions">
-      <button type="button" class="btn-share-x" id="btnResultShareX" onclick="shareRunToX()">
+    <div class="res-share-actions is-single-share">
+      <button type="button" class="btn-share-x" id="btnResultShareX" onclick="shareRunToX()" hidden>
         <svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" stroke="none" aria-hidden="true"><path d="M9.4 6.8L14.5 1h-1.3L8.8 6 5.2 1H1l5.4 7.7L1 15h1.3l4.7-5.3L10.8 15H15L9.4 6.8zm-1.8 2l-.6-.8L2.8 2h2l3.7 5.2.6.8 4.8 6.8h-2L7.6 8.8z"/></svg>
         <span data-i18n="result.shareXBtn">Xでポスト</span>
       </button>
       <button type="button" class="btn-share-card" id="btnResultShareCard" onclick="shareResultCard()">
-        <svg class="ui-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="3" width="12" height="10"/><path d="M8 5.5v4.5M6 8l2 2 2-2"/></svg>
-        <span data-i18n="result.shareCardBtn">戦績カード保存/共有</span>
+        <svg class="ui-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" stroke="none" aria-hidden="true"><path d="M9.4 6.8L14.5 1h-1.3L8.8 6 5.2 1H1l5.4 7.7L1 15h1.3l4.7-5.3L10.8 15H15L9.4 6.8zm-1.8 2l-.6-.8L2.8 2h2l3.7 5.2.6.8 4.8 6.8h-2L7.6 8.8z"/></svg>
+        <span data-i18n="result.shareCardBtn">画像付きでXシェア</span>
       </button>
     </div>
     <div class="res-actions">

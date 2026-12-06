@@ -840,7 +840,7 @@ export default {
   'cockpit.procTitle': 'LAST TAP PROC LOG',
   'hud.seededBadge': 'SEEDED',
   'result.shareXBtn': 'Post on X',
-  'result.shareCardBtn': 'Share Card PNG',
+  'result.shareCardBtn': 'Share Card to X',
   'share.victoryTag': 'VICTORY',
   'share.clearTag': 'RUN',
   'share.line2': '{stage} [{status}] {gauge} | Score {score} | Max Chain {chain}',
@@ -903,5 +903,8 @@ export default {
   // PR #43 Auto-Resubmit on New Best & Per-Core High Score
   'result.autoSubmittedOnline': 'New Best! Auto-submitted to Ranking (Rank #{rank})',
   'result.autoSubmittedLocal': 'New Best! Auto-saved to Local Records (Rank #{rank})',
-  'result.coreBestFoot': '{core} Best — {score} pt'
+  'result.coreBestFoot': '{core} Best — {score} pt',
+  // PR #44 High-score-only ranking note & card+X share toast
+  'result.notNewBestRankNote': 'Only new high scores are recorded to the ranking',
+  'toast.cardDownloadedX': 'Result card PNG saved & X post opened'
 };

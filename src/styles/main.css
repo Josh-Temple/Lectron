@@ -5405,3 +5405,15 @@ body.reduced-motion #titleShell.crt-busy .crt-scanlines {
   border-color: #80fbff;
   color: #050b14;
 }
+
+/* PR #44: Consolidated Single Image+X Share CTA */
+.res-share-actions.is-single-share {
+  grid-template-columns: 1fr;
+}
+.res-share-actions.is-single-share #btnResultShareCard {
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 13.5px;
+  font-weight: 800;
+}

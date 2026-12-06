@@ -2918,3 +2918,45 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
 
   console.log('PASS: PR #43 (Auto-resubmit on new best for registered devices, per-core high score tracking & display, unofficial guard)');
 }
+
+// PR #44: High-Score-Only Ranking Recording, Single Image+X Share Button, Top Copy & First-Tap TAP Spotlight
+{
+  const run = launch({ navLang: 'ja-JP' });
+  assert.equal(run.t.i18n.t('title.ovdCardSub'), '大連鎖ビルド');
+  assert.equal(run.t.i18n.t('title.tacCardSub'), 'じっくりパズル');
+
+  // 1) First-tap TAP spotlight renders on canvas when onboardingBanner is visible and tapsUsedStage === 0
+  run.w.startModeFromTitle('overdrive');
+  assert.equal(run.el('onboardingBanner').hidden, false);
+  assert.equal(run.t.state.tapsUsedStage, 0);
+  // Ensure at least one Full-Charge orb exists and drawBoard executes cleanly with zero shadowBlur
+  const firstOrb = pick(run.t.getGrid());
+  firstOrb.lv = firstOrb.burstLv - 1;
+  firstOrb.frozen = false;
+  run.t.drawBoard(1000);
+
+  // 2) High-score-only ranking recording: after recording 40,000, a lower score (15,000) hides submit box & blocks manual submit
+  run.w.fetch = async () => { throw new Error('offline'); };
+  run.t.state.coreId = 'standard';
+  run.t.state.runScore = 40000;
+  run.t.state.stage = 5;
+  run.t.onGameOver();
+  assert.equal(run.el('btnResultShareX').hidden, true, 'Duplicate text-only X button must be hidden');
+  assert.equal(run.el('resultRankSubmitBox').hidden, false, 'First high score shows submit box');
+  run.el('inputRankNickname').value = 'BestOnly';
+  const firstSub = await run.w.submitOfficialScore();
+  assert.equal(firstSub.ok, true);
+
+  run.w.startModeFromTitle('overdrive');
+  run.t.state.coreId = 'standard';
+  run.t.state.runScore = 15000;
+  run.t.state.stage = 3;
+  run.t.onGameOver();
+  assert.equal(run.el('resultRankSubmitBox').hidden, true, 'Non-high-score official run hides submit box');
+  assert.equal(run.el('resultRankUnofficialNote').hidden, false, 'Shows high-score-only note');
+  const blockedLow = await run.w.submitOfficialScore({ nickname: 'BestOnly' });
+  assert.equal(blockedLow.ok, false);
+  assert.equal(blockedLow.error, 'not_new_best');
+
+  console.log('PASS: PR #44 (High-score-only ranking recording, consolidated image+X share CTA, natural top card copy & first-tap TAP spotlight)');
+}

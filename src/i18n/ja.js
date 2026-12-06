@@ -840,7 +840,7 @@ export default {
   'cockpit.procTitle': 'RELIC PROC LOG · 直前タップ発動',
   'hud.seededBadge': 'SEEDED',
   'result.shareXBtn': 'Xでポスト',
-  'result.shareCardBtn': '戦績カード保存/共有',
+  'result.shareCardBtn': '画像付きでXシェア',
   'share.victoryTag': 'VICTORY',
   'share.clearTag': 'RUN',
   'share.line2': '{stage} [{status}] {gauge} | スコア {score} | 最大連鎖 {chain}',
@@ -854,8 +854,8 @@ export default {
   'toast.challengeDailyLoaded': 'デイリー挑戦状読込: {date}（1タップで出撃）',
   // PR #37 Top UI & RUN SETUP + 2-Division Ranking
   'title.heroTagline': 'QUANTUM CHAIN PUZZLE',
-  'title.ovdCardSub': 'エンドレス連鎖・ハイスコア',
-  'title.tacCardSub': '1手を読む・戦略パズル',
+  'title.ovdCardSub': '大連鎖ビルド',
+  'title.tacCardSub': 'じっくりパズル',
   'title.playPill': 'PLAY',
   'title.rankingBtn': 'RANKING',
   'title.codexShort': 'CODEX',
@@ -903,5 +903,8 @@ export default {
   // PR #43 Auto-Resubmit on New Best & Per-Core High Score
   'result.autoSubmittedOnline': 'ハイスコア更新！ランキングへ自動登録しました（確定順位 #{rank}）',
   'result.autoSubmittedLocal': 'ハイスコア更新！ローカル記録へ自動保存しました（順位 #{rank}）',
-  'result.coreBestFoot': '{core} 自己ベスト — {score} pt'
+  'result.coreBestFoot': '{core} 自己ベスト — {score} pt',
+  // PR #44 High-score-only ranking note & card+X share toast
+  'result.notNewBestRankNote': 'ハイスコア更新時のみランキングへ記録されます',
+  'toast.cardDownloadedX': '戦績カードPNGを保存しX投稿画面を開きました'
 };
