@@ -796,7 +796,7 @@ export default {
   "cockpit.procTitle": "上次点击触发日志",
   "hud.seededBadge": "SEEDED",
   "result.shareXBtn": "发布到 X",
-  "result.shareCardBtn": "保存/分享战绩卡",
+  'result.shareCardBtn': '带图分享到 X',
   "share.victoryTag": "VICTORY",
   "share.clearTag": "RUN",
   "share.line2": "{stage} [{status}] {gauge} | 分数 {score} | 最大连锁 {chain}",
@@ -859,5 +859,8 @@ export default {
   // PR #43 Auto-Resubmit on New Best & Per-Core High Score
   'result.autoSubmittedOnline': '刷新最高分！已自动提交至排行榜（排名 #{rank}）',
   'result.autoSubmittedLocal': '刷新最高分！已自动保存至本地记录（排名 #{rank}）',
-  'result.coreBestFoot': '{core} 最佳 — {score} pt'
+  'result.coreBestFoot': '{core} 最佳 — {score} pt',
+  // PR #44 High-score-only ranking note & card+X share toast
+  'result.notNewBestRankNote': '仅刷新最高分时记录至排行榜',
+  'toast.cardDownloadedX': '战绩卡片PNG已保存并打开X发帖页'
 };

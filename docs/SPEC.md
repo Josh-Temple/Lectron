@@ -538,6 +538,19 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - ローカル記録（`lectron.localRanking.v1`）も D1 スキーマと同じ `(client_uuid, mode, core_id)` 単位のベスト保持へ統一し、複数コアで遊んだ場合はそれぞれのコアの最高スコアが 1 行ずつ `#rankingOverlay` に表示される（同コアのハイスコア更新時は上書き、低スコア時は既存ベストを保護）。
   - リザルト画面（`#resultOverlay`）にも、全体自己ベストに加えて当該コアの自己ベスト（`result.coreBestFoot`）を表示する。
 
+## 5.20 公開前最終仕上げ：ハイスコア限定記録・画像付きXシェア1本化・トップ短文刷新・初回1タップ盤面ガイド（PR #44）
+
+- **ランキング記録のハイスコア限定化（`src/ui/modals.js`, `src/i18n/{ja,en,zh-CN}.js`）**：
+  - 公式ラン終了時、当該 `(mode, coreId)` の自己ベストを上回ったとき（`isNewCoreBest === true`）のみランキング登録フォームを表示（登録済み端末は自動再送信）する。
+  - ハイスコア未更新時は送信フォームを非表示とし、「ハイスコア更新時のみランキングへ記録されます」の控えめな注記のみを表示する。
+- **リザルト画面の画像付きXシェア 1 本化（`index.html`, `src/ui/modals.js`, `src/styles/main.css`）**：
+  - リザルト画面の共有導線を `#btnResultShareCard`（`画像付きでXシェア` / `Share Card to X`）1 本へ集約する（`#btnResultShareX` は互換テスト用に `hidden` 保持）。
+  - モバイル対応環境では Web Share API により 1200×675 戦績PNG＋ポスト文＋URL を一括共有し、PC 等のダウンロードフォールバック環境では PNG 保存と同時に X 投稿画面（`xIntentUrl`）を開く。
+- **トップ画面モード説明文の日本語ブラッシュアップ（`src/i18n/ja.js`, `index.html`）**：
+  - `OVERDRIVE` のサブテキストを `大連鎖ビルド`、`TACTICAL` のサブテキストを `じっくりパズル` へ刷新する。
+- **初回1タップ目の超軽量盤面 `TAP` スポットライト（`src/render/renderer.js`）**：
+  - 初回セッションの 1 タップ目（`#onboardingBanner` 表示中かつ `tapsUsedStage === 0`・非ビジー時）に限り、盤面中央付近のフルチャージ球（`burstLv - lv <= 1` かつ未凍結）1 個へシアンリング＋`TAP` ピルを Canvas 描画する（`ctx.shadowBlur`・毎フレームグラデーション不使用、`reducedMotion()` 時は静止表示）。初回タップで即座に消滅し以後は表示しない。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。

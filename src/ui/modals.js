@@ -1093,6 +1093,13 @@ export function createModals({
       }
       return { ok: false, error: 'unofficial', rank: null };
     }
+    if (!opts.force && !isNewCoreBestScore(game.storage, game.mode, game.state.coreId, game.state.runScore)) {
+      if (statusEl) {
+        statusEl.textContent = t('result.notNewBestRankNote');
+        statusEl.className = 'res-rank-status';
+      }
+      return { ok: false, error: 'not_new_best', rank: null };
+    }
 
     const rawNick = opts.nickname !== undefined ? opts.nickname : (nickInput?.value || '');
     const check = validateNickname(rawNick);
@@ -1240,6 +1247,12 @@ export function createModals({
       })();
 
     const official = isOfficialRun(game);
+    const hasRank = Number.isInteger(state.submittedRank) && state.submittedRank >= 1;
+    const isHighScoreEligible = official && (
+      hasRank ||
+      state.isNewCoreBest === true ||
+      ((state.runScore || 0) > 0 && isNewCoreBestScore(game.storage, game.mode, state.coreId, state.runScore))
+    );
     const submitBox = doc.getElementById('resultRankSubmitBox');
     const unofficialNote = doc.getElementById('resultRankUnofficialNote');
     const rankBadgeEl = doc.getElementById('resultRankBadge');
@@ -1247,18 +1260,23 @@ export function createModals({
     const submitBtn = doc.getElementById('btnSubmitScore');
     const statusEl = doc.getElementById('rankSubmitStatus');
 
-    if (submitBox) submitBox.hidden = !official;
-    if (unofficialNote) unofficialNote.hidden = official;
+    if (submitBox) submitBox.hidden = !isHighScoreEligible;
+    if (unofficialNote) {
+      unofficialNote.hidden = isHighScoreEligible;
+      if (!official) unofficialNote.textContent = t('result.unofficialRankNote');
+      else if (!isHighScoreEligible) unofficialNote.textContent = t('result.notNewBestRankNote');
+    }
     if (nickInput && !nickInput.value) {
       const savedNick = loadSavedNickname(game.storage);
       if (savedNick) nickInput.value = savedNick;
     }
-    const hasRank = Number.isInteger(state.submittedRank) && state.submittedRank >= 1;
     if (rankBadgeEl) {
       rankBadgeEl.hidden = !hasRank;
       rankBadgeEl.textContent = hasRank ? t('result.rankBadge', { rank: state.submittedRank }) : '';
     }
-    if (submitBtn) submitBtn.disabled = !official || hasRank;
+    if (submitBtn) submitBtn.disabled = !isHighScoreEligible || hasRank;
+    const shareXBtn = doc.getElementById('btnResultShareX');
+    if (shareXBtn) shareXBtn.hidden = true;
     if (statusEl && !hasRank) {
       statusEl.textContent = '';
       statusEl.className = 'res-rank-status';
@@ -1268,6 +1286,8 @@ export function createModals({
   function onGameOver() {
     game.state.runOver = true;
     game.hasActiveRun = false;
+    game.state.isNewCoreBest = isOfficialRun(game) && (game.state.runScore || 0) > 0 &&
+      isNewCoreBestScore(game.storage, game.mode, game.state.coreId, game.state.runScore);
     clearRunSave(game);
     audio.chime(false);
     commitBestRecords(game);
@@ -1278,9 +1298,9 @@ export function createModals({
     doc.getElementById('resultOverlay').classList.add('open');
 
     // Auto-resubmit on new core best if this device already registered a nickname
-    if (isOfficialRun(game) && (game.state.runScore || 0) > 0) {
+    if (game.state.isNewCoreBest) {
       const savedNick = loadSavedNickname(game.storage);
-      if (savedNick && isNewCoreBestScore(game.storage, game.mode, game.state.coreId, game.state.runScore)) {
+      if (savedNick) {
         submitOfficialScore({ nickname: savedNick, auto: true }).catch(() => {});
       }
     }
@@ -1468,7 +1488,12 @@ export function createModals({
     if (res.ok && res.method === 'share') {
       showToast(t('toast.cardShared'), '#00e58b');
     } else if (res.ok && res.method === 'download') {
-      showToast(t('toast.cardDownloaded'), '#00e58b');
+      try {
+        win.open?.(payload.xIntentUrl, '_blank', 'noopener,noreferrer');
+        showToast(t('toast.cardDownloadedX'), '#00e58b');
+      } catch (_) {
+        showToast(t('toast.cardDownloaded'), '#00e58b');
+      }
     } else if (!res.aborted) {
       showToast(t('result.cardFail'), '#ff70ab');
     }
