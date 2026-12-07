@@ -178,7 +178,7 @@ export function createHud({
 
     const showStep1 = step === 0 && !inTitle && !inShop && !onRoute && !game.state.runOver &&
       game.state.stage === 1 && !game.state.tappedThisStage;
-    const showStep2 = step === 1 && !inTitle && inShop && !game.state.runOver;
+    const showStep2 = (step === 1 || (game.mode === 'tactical' && step === 0)) && !inTitle && inShop && !game.state.runOver;
     const showStep3 = step === 2 && !inTitle && !inShop && !onRoute && !game.state.runOver &&
       game.state.stage >= 2 && !game.state.tappedThisStage;
 
@@ -188,7 +188,7 @@ export function createHud({
         const sBadge = doc.getElementById('shopOnboardBadge');
         const sTxt = doc.getElementById('shopOnboardText');
         if (sBadge) sBadge.textContent = t('onboard.step2Badge');
-        if (sTxt) sTxt.textContent = t('onboard.step2Hint');
+        if (sTxt) sTxt.textContent = t(game.mode === 'tactical' ? 'onboard.step2HintTac' : 'onboard.step2Hint');
       }
     }
 

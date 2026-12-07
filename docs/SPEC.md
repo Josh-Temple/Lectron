@@ -557,7 +557,7 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - コア選択UI解放条件（`hasCoreSelectionUnlocked`）を、初回ラン終了（`totalRuns >= 1`）・Area 1 ボス撃破（`area1BossDefeated`）・公式勝利・Ascension 1以上のいずれかへ緩和する。
   - ロック中コアタイルは固有アイコンシルエット＋ロックバッジ＋進捗比（`cur/tgt`）を表示し、クリック／フォーカス時に選択中コアを変えず `#titleCoreDesc` へ解放条件と進捗バーを表示する。
 - **3段階オンボーディング完全実装（`src/ui/hud.js`, `src/ui/shop.js`, `src/render/renderer.js`, `index.html`）**：
-  - `lectron.tutorialStep.v1`（`0..3`）と既存 `lectron.tutorialSeen.v1` の後方互換を維持しつつ、STEP 1/3（初回ステージ0タップ前・臨界球TAPスポットライト）→ STEP 2/3（初回ショップ内バナー・利子/節約案内）→ STEP 3/3（次ステージ0タップ前・UNLOCKED装備枠ハイライト）まで一貫誘導する。スキップ（✕）で全ステップ完了扱い。
+  - `lectron.tutorialStep.v1`（`0..3`）と既存 `lectron.tutorialSeen.v1` の後方互換を維持しつつ、STEP 1/3（初回ステージ0タップ前・臨界球TAPスポットライト）→ STEP 2/3（初回ショップ内バナー：OVERDRIVEは利子/節約案内、TACTICALはレリック/ツール/残弾補給案内を出し分け、初戦前ショップ入場時も案内表示）→ STEP 3/3（次ステージ0タップ前・UNLOCKED装備枠ハイライト）まで一貫誘導する。スキップ（✕）で全ステップ完了扱い。
 - **OVERDRIVE ボス撃破後エピック以上確定 ＆ `relic_hunt` 3択レリックドラフト（`src/core/economy.js`, `src/core/simulation.js`, `src/ui/shop.js`, `src/ui/modals.js`, `index.html`）**：
   - OVERDRIVE ボスステージ撃破直後の初回ショップ陳列（リロール前）に限り、未所持ラン内プールにエピック／ミシックが残っている場合は最終レリック枠をエピック以上確定（既存1枠目コモン確定・ミシック最大1枠・ブラックマーケット2.4%ルールと整合）とし、`#shopBossChip` と `#shopSummary` で通知する。リロール後は通常確率へ戻る。
   - リスクプロトコル `relic_hunt` 達成時、ショップ遷移前に `#relicDraftOverlay` で未所持ラン内プール優先（レア以上優先）の3択レリックドラフトを提示する（モック環境でフック未定義時は先頭候補を即時付与へフォールバック）。

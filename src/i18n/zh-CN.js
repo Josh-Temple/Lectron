@@ -783,6 +783,7 @@ export default {
   'onboard.step1Hint': '点击发光的能量球进行充能并触发连锁破裂',
   'onboard.step2Badge': '步骤 2/3',
   'onboard.step2Hint': '在商店购买遗物或强化。不消费直接离开可获节俭奖励，且每持有5G获得+1G利息',
+  'onboard.step2HintTac': '可在商店购置遗物、道具或补充脉冲，不需要时也可直接离开',
   'onboard.step3Badge': '步骤 3/3',
   'onboard.step3Hint': '首击前可点击 UNLOCKED 装备栏自由更换遗物',
   'title.coreUnlockCond': '解锁条件：{cond}',
