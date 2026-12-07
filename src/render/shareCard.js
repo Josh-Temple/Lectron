@@ -504,7 +504,7 @@ export function renderResultCardCanvas(game, opts = {}) {
   ctx.lineTo(CARD_WIDTH - 56, 602.5);
   ctx.stroke();
 
-  const footerUrl = String(payload.shareUrl || 'https://lectron.pages.dev/')
+  const footerUrl = String(payload.shareUrl || 'https://lectron-99l.pages.dev/')
     .replace(/^https?:\/\//i, '')
     .replace(/\/$/, '');
 

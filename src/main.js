@@ -394,7 +394,10 @@ export function bootApp(win = globalThis.window, opts = {}) {
     }
 
     tickVisuals(game, dt);
-    renderFrame(ts);
+    const titleVisible = doc.getElementById('titleOverlay')?.classList?.contains('open');
+    if (doc.visibilityState !== 'hidden' && !titleVisible) {
+      renderFrame(ts);
+    }
     win.requestAnimationFrame(loop);
   }
 

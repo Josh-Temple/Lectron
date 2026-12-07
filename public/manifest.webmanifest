@@ -2,6 +2,8 @@
   "name": "Lectron",
   "short_name": "Lectron",
   "description": "Chain-reaction puzzle roguelike with Tactical and Overdrive modes.",
+  "id": "./",
+  "scope": "./",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#050c18",

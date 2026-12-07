@@ -47,7 +47,7 @@
 2. GitHub Pages 公開（GitHub Actions 自動デプロイ）：
    - `.github/workflows/deploy-pages.yml` により、`main` へのプッシュ時に Node.js 22 環境で `npm ci` → `npm test` → `npm run build` を実行し、`dist/` を公開します。
    - リポジトリの **Settings → Pages → Source** を `GitHub Actions` に設定してください。
-   - 公開URL（`https://josh-temple.github.io/Lectron/`）からスマホ・PCでそのままプレイできます（`public/manifest.webmanifest` によるPWAメタデータ対応）。
+   - 公開URL（`https://lectron-99l.pages.dev/`）からスマホ・PCでそのままプレイできます（`public/manifest.webmanifest` によるPWAメタデータ対応）。
 
 ## リポジトリ構成
 

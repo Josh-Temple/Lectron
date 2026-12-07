@@ -577,7 +577,7 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `GET /api/ranking`（`functions/api/ranking.js`）：`mode`（`overdrive` / `tactical`）・`coreId`（`all` または8コアID）・`limit`（1〜100）に応じてスコア降順でオンラインランキングを返す。
 - **Cloudflare 構成・キャッシュ・URL統一（`wrangler.toml`, `public/_headers`, `docs/CLOUDFLARE_DEPLOY.md`, `index.html`, `src/ui/share.js`, `src/render/shareCard.js`）**：
   - `wrangler.toml`（`pages_build_output_dir = "dist"`・`DB` D1バインディング）と `public/_headers`（`/assets/*`, `/audio/*` 長期キャッシュ・`/api/*` `no-store`・セキュリティヘッダ）を同梱する。
-  - デフォルト公開URLフォールバックを `https://lectron.pages.dev/` へ統一（ブラウザ実行時は `window.location.href` を自動使用）。
+  - デフォルト公開URLフォールバックを `https://lectron-99l.pages.dev/` へ統一（ブラウザ実行時は `window.location.href` を自動使用）。
 - **API自動テスト（`tests/ranking_api.mjs`）**：モック D1 上でトークン署名検証・入力バリデーション・ハイスコア限定 UPSERT・全体/コア別順位算出を `npm test` に組み込む。
 
 ## 6. ツール・ボスの追加仕様
