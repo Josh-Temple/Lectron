@@ -827,6 +827,7 @@ export default {
   'onboard.step1Hint': '光るエネルギー球をタップしてチャージ＆連鎖破裂させよう',
   'onboard.step2Badge': 'STEP 2/3',
   'onboard.step2Hint': 'ショップでレリックや強化を購入しよう。買わずに進むと節約ボーナス＋所持GOLD 5ごとに利子+1G',
+  'onboard.step2HintTac': 'ショップでレリック・ツール・残弾補給を整えよう。不要ならそのまま立ち去れる',
   'onboard.step3Badge': 'STEP 3/3',
   'onboard.step3Hint': '初弾前は装備枠(UNLOCKED)をタップしてレリックを入れ替えられる',
   'title.coreUnlockCond': '解放条件: {cond}',

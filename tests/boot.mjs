@@ -3115,5 +3115,15 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   bgRun.t.bgm.setIntensity({ inMenu: false, isBoss: true });
   assert.equal(bgRun.t.bgm.getState().tier, 'boss', 'BGM tier switches to boss');
   assert.equal(bgRun.t.bgm.getState().dynamics.q, 2.2, 'Boss dynamics Q is 2.2');
+  // 6) TACTICAL onboarding uses dedicated step2HintTac and displays even if shop is visited before first combat
+  const obTac = launch({ saved: new Map(), navLang: 'ja-JP' });
+  obTac.w.startModeFromTitle('tactical');
+  assert.equal(obTac.t.getOnboardingStep(), 0, 'Fresh TACTICAL run starts at step 0');
+  obTac.t.openShop(0, 0, 0);
+  assert.equal(obTac.el('shopOnboardingBanner').hidden, false, 'TACTICAL pre-combat shop shows STEP 2/3 banner');
+  assert.ok(obTac.el('shopOnboardText').textContent.includes('残弾補給'), 'TACTICAL shop uses dedicated step2HintTac copy');
+  obTac.w.nextStageFromShop();
+  assert.equal(obTac.t.getOnboardingStep(), 0, 'Leaving pre-combat TACTICAL shop preserves step 0 for first combat STEP 1/3');
+
   console.log('PASS: PR #45 Swarm Polish (Early Core Gate & Lock Preview, 3-Step Onboarding, Boss Epic+ Shop & 3-Choice Draft, 3 Core Passives, Title Live BG & Dynamic BGM)');
 }

@@ -827,6 +827,7 @@ export default {
   'onboard.step1Hint': 'Tap a glowing Energy Orb to charge & trigger chains',
   'onboard.step2Badge': 'STEP 2/3',
   'onboard.step2Hint': 'Buy relics or upgrades in the shop. Leaving without spending earns a saving bonus + 1G interest per 5G held',
+  'onboard.step2HintTac': 'Pick up relics, tools, or extra taps here. You can also leave anytime without buying',
   'onboard.step3Badge': 'STEP 3/3',
   'onboard.step3Hint': 'Before your first tap, open the UNLOCKED loadout tray to swap equipped relics',
   'title.coreUnlockCond': 'Unlock: {cond}',
