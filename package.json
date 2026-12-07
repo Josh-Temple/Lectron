@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/smoke.mjs && node tests/boot.mjs"
+    "test": "node tests/smoke.mjs && node tests/boot.mjs && node tests/ranking_api.mjs"
   },
   "devDependencies": {
     "vite": "^6.4.6"

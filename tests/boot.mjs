@@ -2377,7 +2377,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(usedShadowBlur, false, 'Result card renderer must NEVER touch shadowBlur');
   assert.ok(radialCount >= 4, 'Result card uses layered radial gradients for glows and nucleus');
   const joinedTexts = recordedTexts.join(' | ');
-  for (const token of ['LECTRON', 'OVERDRIVE', 'VICTORY', '2.96e28', 'A6-3 / S18', '42x', '[■■■■■■]', '000', '090', '180', '270', 'josh-temple.github.io/Lectron', '#Lectron']) {
+  for (const token of ['LECTRON', 'OVERDRIVE', 'VICTORY', '2.96e28', 'A6-3 / S18', '42x', '[■■■■■■]', '000', '090', '180', '270', 'lectron.pages.dev', '#Lectron']) {
     assert.ok(joinedTexts.includes(token), `Result card missing expected telemetry token: ${token}`);
   }
   assert.ok(!emojiRe.test(joinedTexts), 'Result card contains zero Unicode emojis');
