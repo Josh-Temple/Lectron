@@ -1,4 +1,4 @@
-import { jsonResponse, normalizeCoreId, normalizeMode, sanitizePositiveInt } from './_shared.js';
+import { jsonResponse, normalizeCoreId, normalizeMode, sanitizePositiveInt, validateClientUuid } from './_shared.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -18,6 +18,9 @@ export async function onRequestGet(context) {
   if (rawCore && rawCore !== 'all' && !coreId) {
     return jsonResponse({ ok: false, error: 'invalid_core' }, 400);
   }
+
+  // Never leak raw client_uuid to clients; compute isSelf server-side from X-Client-Uuid header
+  const requesterUuid = validateClientUuid(request.headers?.get?.('x-client-uuid') || '');
 
   try {
     let stmt;
@@ -43,7 +46,6 @@ export async function onRequestGet(context) {
     const rows = Array.isArray(res?.results) ? res.results : [];
     const entries = rows.map((row, idx) => ({
       id: row.id,
-      clientUuid: row.client_uuid,
       mode: row.mode,
       nickname: row.nickname,
       score: Number(row.score) || 0,
@@ -52,6 +54,7 @@ export async function onRequestGet(context) {
       coreId: row.core_id,
       createdAt: Number(row.created_at) || 0,
       verified: Boolean(row.verified),
+      isSelf: Boolean(requesterUuid && row.client_uuid === requesterUuid),
       rank: idx + 1
     }));
 

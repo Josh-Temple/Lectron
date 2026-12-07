@@ -468,6 +468,12 @@ export function saveRunState(game, phase = 'stage') {
       tacticalRoute: mode === 'tactical' ? game.tacticalRoute : null,
       stage: state.stage,
       coreId: normalizeCoreId(state.coreId),
+      ascension: clampAscension(state.ascension),
+      runToken: typeof state.runToken === 'string' && state.runToken ? state.runToken : null,
+      breakthroughs: Array.isArray(state.breakthroughs) ? state.breakthroughs.slice(0, 4) : [],
+      activeProtocol: typeof state.activeProtocol === 'string' ? state.activeProtocol : null,
+      offeredProtocol: typeof state.offeredProtocol === 'string' ? state.offeredProtocol : null,
+      freeRerolls: Math.max(0, Math.floor(Number(state.freeRerolls) || 0)),
       taps: state.taps,
       maxTaps: state.maxTaps,
       coins: state.coins,
@@ -604,6 +610,12 @@ export function restoreRunState(game, deps) {
     game.hooks.onModeRestored(game.mode);
 
     state.coreId = normalizeCoreId(saved.coreId);
+    state.ascension = clampAscension(saved.ascension ?? 0);
+    state.runToken = typeof saved.runToken === 'string' && saved.runToken ? saved.runToken : null;
+    state.breakthroughs = Array.isArray(saved.breakthroughs) ? saved.breakthroughs.filter(x => typeof x === 'string').slice(0, 4) : [];
+    state.activeProtocol = typeof saved.activeProtocol === 'string' ? saved.activeProtocol : null;
+    state.offeredProtocol = typeof saved.offeredProtocol === 'string' ? saved.offeredProtocol : null;
+    state.freeRerolls = Math.max(0, Math.floor(Number(saved.freeRerolls) || 0));
     state.inv.tactical = sanitizeSavedInv(game, saved.inv?.tactical, 'tactical');
     state.inv.overdrive = sanitizeSavedInv(game, saved.inv?.overdrive, 'overdrive');
     state.stage = stg;

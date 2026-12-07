@@ -24,7 +24,7 @@ import { CORE_PASSIVES } from '../data/cores.js';
 import { recordRelicDiscovery } from './meta.js';
 
 export function upgradePrice(game, id) {
-  return calcUpgradeCost(id, game.state.inv.overdrive.upgrades[id] || 0);
+  return shopPrice(game, { kind: 'upgrade', item: { cost: calcUpgradeCost(id, game.state.inv.overdrive.upgrades[id] || 0) } });
 }
 
 export function shopPrice(game, offer) {

@@ -35,6 +35,6 @@ Cloudflare ダッシュボード（またはローカル `npx wrangler`）で D1
 
 ## 4. 疎通確認
 
-公開 URL（例：`https://lectron.pages.dev`）に対して以下を確認します：
-- `GET https://lectron.pages.dev/api/ranking?mode=overdrive&limit=10` が `{"ok":true,"mode":"overdrive","coreId":"all","entries":[]}` を返すこと。
+公開 URL（例：`https://lectron-99l.pages.dev`）に対して以下を確認します：
+- `GET https://lectron-99l.pages.dev/api/ranking?mode=overdrive&limit=10` が `{"ok":true,"mode":"overdrive","coreId":"all","entries":[]}` を返すこと。
 - ゲーム内の **RANKING** モーダルが `ONLINE` モードで動作し、公式ラン終了後のスコア送信で順位が返ること。

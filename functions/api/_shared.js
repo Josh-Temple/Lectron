@@ -17,6 +17,7 @@ const NICKNAME_ALLOWED_RE = /^[A-Za-z0-9\u3041-\u3096\u30A1-\u30FA\u30FC_\-. ]+$
 const UUID_ALLOWED_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const TOKEN_MAX_AGE_MS = 1000 * 60 * 60 * 24; // 24h
 const FALLBACK_SECRET = 'lectron-public-run-token-v1';
+const MAX_JSON_BYTES = 2048;
 
 export function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -24,9 +25,36 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
       ...extraHeaders
     }
   });
+}
+
+export async function readJsonBody(request, maxBytes = MAX_JSON_BYTES) {
+  const lenHeader = Number(request.headers?.get?.('content-length'));
+  if (Number.isFinite(lenHeader) && lenHeader > maxBytes) {
+    return { ok: false, status: 413, error: 'payload_too_large' };
+  }
+  let text = '';
+  try {
+    text = await request.text();
+  } catch (_) {
+    return { ok: false, status: 400, error: 'invalid_json' };
+  }
+  if (text.length > maxBytes) {
+    return { ok: false, status: 413, error: 'payload_too_large' };
+  }
+  try {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, status: 400, error: 'invalid_json' };
+    }
+    return { ok: true, data };
+  } catch (_) {
+    return { ok: false, status: 400, error: 'invalid_json' };
+  }
 }
 
 export function normalizeMode(raw) {
@@ -94,7 +122,7 @@ export async function verifyRunToken(token, expectedMode, env = {}, now = Date.n
   const issuedAt = Number(tsStr);
   if (!Number.isFinite(issuedAt) || issuedAt <= 0) return { valid: false, reason: 'bad_ts' };
   const age = now - issuedAt;
-  if (age < -60_000 || age > TOKEN_MAX_AGE_MS) return { valid: false, reason: 'expired' };
+  if (age < -10_000 || age > TOKEN_MAX_AGE_MS) return { valid: false, reason: 'expired' };
   const secret = (typeof env?.RUN_TOKEN_SECRET === 'string' && env.RUN_TOKEN_SECRET.trim())
     ? env.RUN_TOKEN_SECRET.trim()
     : FALLBACK_SECRET;

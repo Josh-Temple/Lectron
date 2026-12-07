@@ -1342,7 +1342,11 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   r2.w.startModeFromTitle('overdrive');
   assert.equal(r2.t.state.coins, 10, 'Broker Core starts with 10 coins');
   r2.t.openShop(3, 0, 0);
-  assert.equal(r2.t.state.rerollCost, 0, 'Broker Core first reroll is free (0 GOLD)');
+  assert.equal(r2.t.state.freeRerolls, 1, 'Broker Core grants 1 free first reroll without infinite 0G loop');
+  assert.ok(r2.el('btnReroll').textContent.includes('0'), 'Broker free reroll shows 0G initially');
+  r2.w.rerollShop();
+  assert.equal(r2.t.state.freeRerolls, 0, 'Broker free reroll consumed after 1 use');
+  assert.equal(r2.t.state.rerollCost, 2, 'Broker subsequent reroll costs 2G');
 
   // Verify Modular Chassis +2 slots & +20% relic markup
   r2.w.selectTitleCore('modular');
@@ -2377,7 +2381,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(usedShadowBlur, false, 'Result card renderer must NEVER touch shadowBlur');
   assert.ok(radialCount >= 4, 'Result card uses layered radial gradients for glows and nucleus');
   const joinedTexts = recordedTexts.join(' | ');
-  for (const token of ['LECTRON', 'OVERDRIVE', 'VICTORY', '2.96e28', 'A6-3 / S18', '42x', '[■■■■■■]', '000', '090', '180', '270', 'lectron.pages.dev', '#Lectron']) {
+  for (const token of ['LECTRON', 'OVERDRIVE', 'VICTORY', '2.96e28', 'A6-3 / S18', '42x', '[■■■■■■]', '000', '090', '180', '270', 'lectron-99l.pages.dev', '#Lectron']) {
     assert.ok(joinedTexts.includes(token), `Result card missing expected telemetry token: ${token}`);
   }
   assert.ok(!emojiRe.test(joinedTexts), 'Result card contains zero Unicode emojis');

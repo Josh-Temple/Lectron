@@ -91,6 +91,9 @@ export function startStage(game, newRun = false, opts = {}) {
     state.coreId = cid;
     state.ascension = ascLv;
     state.victoryAchieved = false;
+    state.runToken = null;
+    state.submittedRank = null;
+    state.submittedRankSource = null;
     state.isDailyRun = Boolean(opts?.dailyDate);
     state.dailyDate = typeof opts?.dailyDate === 'string' ? opts.dailyDate : null;
     const rawSeed = typeof opts?.seed === 'string' ? opts.seed.trim() : '';
@@ -882,7 +885,8 @@ export function hitCell(game, r, c, vx, vy, bounced = false, directTap = false, 
         }
       }
     }
-    if (!edgeAnchorBypass && (directTap || !blessingRank(game, 'ice'))) return true;
+    const cryoPierce = state.coreId === 'cryo';
+    if (!edgeAnchorBypass && !cryoPierce && (directTap || !blessingRank(game, 'ice'))) return true;
   }
 
 
@@ -1482,10 +1486,12 @@ export function activateCell(game, r, c) {
   if (boosted) game.hooks.relicProc('one_shot_pulse');
   const preIgnite = game.mode === 'tactical' && isFirstStageTap && hasRelic(game, 'pre_ignite');
   if (preIgnite) game.hooks.relicProc('pre_ignite');
-  const cascadeBoost = (state.coreId === 'ionizer' && state.cascadeCharge) ? CORE_PASSIVES.ionizer.cascadeTapBonus : 0;
-  state.cascadeCharge = false;
+  const isTargetFrozen = Boolean(grid[r]?.[c]?.frozen);
+  const cascadeBoost = (!isTargetFrozen && state.coreId === 'ionizer' && state.cascadeCharge) ? CORE_PASSIVES.ionizer.cascadeTapBonus : 0;
+  if (!isTargetFrozen) state.cascadeCharge = false;
+  const glassBoost = state.coreId === 'glass' ? 2 : 0;
   const twinTap = game.mode === 'overdrive' && hasRelic(game, 'twin_tap');
-  const boost = (boosted ? 3 : 0) + (preIgnite ? 1 : 0) + (twinTap ? 1 : 0) + cascadeBoost + state.inertiaBoost;
+  const boost = (boosted ? 3 : 0) + (preIgnite ? 1 : 0) + (twinTap ? 1 : 0) + glassBoost + cascadeBoost + state.inertiaBoost;
   state.inertiaBoost = 0;
   hitCell(game, r, c, 0, 0, false, true, 0, boost);
   if (twinTap) {

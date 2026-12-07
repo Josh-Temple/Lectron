@@ -20,9 +20,13 @@ function createMockD1() {
                 return rows.find(r => r.client_uuid === clientUuid && r.mode === mode && r.core_id === coreId) || null;
               }
               if (normalized.startsWith('SELECT COUNT(*) + 1 AS rank FROM official_records')) {
-                const [mode, score1, score2, createdAt] = params;
+                const [mode, score1, score2, stage1, score3, stage2, createdAt] = params;
                 const ahead = rows.filter(r =>
-                  r.mode === mode && (r.score > score1 || (r.score === score2 && r.created_at < createdAt))
+                  r.mode === mode && (
+                    r.score > score1 ||
+                    (r.score === score2 && r.stage > stage1) ||
+                    (r.score === score3 && r.stage === stage2 && r.created_at < createdAt)
+                  )
                 ).length;
                 return { rank: ahead + 1 };
               }
@@ -176,15 +180,36 @@ const sub2 = await sub2Res.json();
 assert.equal(sub2.rank, 1);
 assert.equal(sub2.isNewBest, true);
 
-// 6. GET /api/ranking overall & per-core filtering
-const allRes = await rankingHandler({ request: new Request('https://lectron.pages.dev/api/ranking?mode=overdrive&limit=50'), env });
+// 6. GET /api/ranking overall & per-core filtering + privacy (no clientUuid leak, server-side isSelf)
+const allRes = await rankingHandler({
+  request: new Request('https://lectron-99l.pages.dev/api/ranking?mode=overdrive&limit=50', {
+    headers: { 'X-Client-Uuid': 'uuid-player-alpha-001' }
+  }),
+  env
+});
 assert.equal(allRes.status, 200);
+assert.equal(allRes.headers.get('X-Content-Type-Options'), 'nosniff');
 const allData = await allRes.json();
 assert.equal(allData.entries.length, 2);
 assert.equal(allData.entries[0].nickname, 'Beta');
 assert.equal(allData.entries[0].rank, 1);
+assert.equal(allData.entries[0].clientUuid, undefined, 'GET /api/ranking must NEVER leak clientUuid');
+assert.equal(allData.entries[0].isSelf, false);
 assert.equal(allData.entries[1].nickname, 'AlphaNew');
 assert.equal(allData.entries[1].rank, 2);
+assert.equal(allData.entries[1].clientUuid, undefined, 'GET /api/ranking must NEVER leak clientUuid');
+assert.equal(allData.entries[1].isSelf, true, 'isSelf must be computed server-side from X-Client-Uuid');
+
+// 7. Reject oversized JSON payload (> 2KB) with 413
+const hugeRes = await startHandler({
+  request: new Request('https://lectron-99l.pages.dev/api/run/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'overdrive', pad: 'x'.repeat(3000) })
+  }),
+  env
+});
+assert.equal(hugeRes.status, 413, 'Oversized payload must return 413');
 
 const mirrorRes = await rankingHandler({ request: new Request('https://lectron.pages.dev/api/ranking?mode=overdrive&coreId=mirror&limit=50'), env });
 const mirrorData = await mirrorRes.json();

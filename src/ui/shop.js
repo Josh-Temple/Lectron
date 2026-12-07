@@ -133,8 +133,11 @@ export function createShop({
     }
     renderMutationStatus();
     const rrBtn = doc.getElementById('btnReroll');
-    rrBtn.textContent = t('shop.reroll', { cost: formatGold(state.rerollCost) });
-    rrBtn.disabled = state.coins < state.rerollCost;
+    const hasFreeReroll = (state.freeRerolls || 0) > 0;
+    const shownRerollCost = hasFreeReroll ? 0 : state.rerollCost;
+    rrBtn.textContent = t('shop.reroll', { cost: formatGold(shownRerollCost) });
+    const minCoins = game.mode === 'overdrive' && hasRelic(game, 'debt_engine') ? -30 : 0;
+    rrBtn.disabled = !hasFreeReroll && (state.coins - state.rerollCost < minCoins);
     const list = doc.getElementById('shopItems');
     list.innerHTML = '';
     game.shopOffers.forEach((o) => {
@@ -179,7 +182,7 @@ export function createShop({
     state.rerollCost = 2;
     const ascExtra = ascensionEffects(state.ascension).rerollExtra;
     if (ascExtra > 0) state.rerollCost += ascExtra;
-    if (state.coreId === 'broker') state.rerollCost = 0;
+    if (state.coreId === 'broker') state.freeRerolls = (state.freeRerolls || 0) + 1;
     state.shopBaseReward = baseReward;
     state.shopTapBonus = tapBonus;
     state.shopInterest = interest;
@@ -196,7 +199,7 @@ export function createShop({
 
   function rerollShop() {
     const { state } = game;
-    const free = game.mode === 'overdrive' && (state.freeRerolls || 0) > 0;
+    const free = (state.freeRerolls || 0) > 0;
     const minCoins = game.mode === 'overdrive' && hasRelic(game, 'debt_engine') ? -30 : 0;
     if (!doc.getElementById('shopOverlay').classList.contains('open') || (!free && state.coins - state.rerollCost < minCoins)) return;
     if (free) {

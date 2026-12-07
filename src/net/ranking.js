@@ -425,7 +425,7 @@ export async function fetchRanking(mode, limit = 50, opts = {}) {
     const data = await fetchJsonWithTimeout(
       fetchFn,
       `${apiBase}/api/ranking?${query}`,
-      { method: 'GET', headers: { Accept: 'application/json' } },
+      { method: 'GET', headers: { Accept: 'application/json', ...(clientUuid ? { 'X-Client-Uuid': clientUuid } : {}) } },
       opts.timeoutMs ?? 4000
     );
     if (Array.isArray(data?.entries)) {

@@ -1223,6 +1223,7 @@ export function createModals({
         statusEl.textContent = t(msgKey, { rank: res.rank });
         statusEl.className = 'res-rank-status is-ok';
       }
+      if (submitBtn && res.offline) submitBtn.disabled = false;
       return res;
     }
 
@@ -1286,7 +1287,7 @@ export function createModals({
       unrankedBanner +
       `<div class="res-stats">` +
         `<div class="res-row"><span>${t('result.rowMode')}</span><span class="res-val-wrap">${game.mode.toUpperCase()}${tag ? ` <span class="tag-chip custom-badge">${tag}</span>` : ''}</span></div>` +
-        `<div class="res-row"><span>${t('result.rowCore')}</span><span class="res-val-wrap">${CORE_MAP[normalizeCoreId(state.coreId)].icon} ${t(`core.${normalizeCoreId(state.coreId)}.name`)}</span></div>` +
+        `<div class="res-row"><span>${t('result.rowCore')}</span><span class="res-val-wrap">${renderIcon(CORE_MAP[normalizeCoreId(state.coreId)].icon, { size: 14 })} ${t(`core.${normalizeCoreId(state.coreId)}.name`)}</span></div>` +
         `<div class="res-row"><span>${t('result.rowStage')}</span><span class="res-val-wrap">${isNewStage ? badge : ''}<span>${stageDisp}</span></span></div>` +
         `<div class="res-row"><span>${t('result.rowScore')}</span><span class="res-val-wrap">${isNewScore ? badge : ''}<span>${formatScore(state.runScore)}</span></span></div>` +
         `<div class="res-row"><span>${t('result.rowChain')}</span><span class="res-val-wrap">${isNewChain ? badge : ''}<span>${state.maxChainRun}</span></span></div>` +
@@ -1562,6 +1563,7 @@ export function createModals({
       audio.mechClick('buy');
     }
     updateUI();
+    saveRunState(game, 'shop');
     const cb = pendingRelicDraftDone;
     pendingRelicDraftDone = null;
     if (cb) cb();
