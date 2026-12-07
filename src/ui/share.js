@@ -1,7 +1,7 @@
 import { curInv, formatScore, maxSlots } from '../core/state.js';
 import { normalizeCoreId } from '../data/cores.js';
 
-export const DEFAULT_SHARE_BASE_URL = 'https://josh-temple.github.io/Lectron/';
+export const DEFAULT_SHARE_BASE_URL = 'https://lectron.pages.dev/';
 const MAX_SEED_LEN = 32;
 const VALID_MODES = new Set(['tactical', 'overdrive']);
 

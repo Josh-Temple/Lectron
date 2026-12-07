@@ -569,6 +569,17 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `#titleOverlay` 背面に事前ベイク電子雲スプライトを再利用した軽量ライブ背景 `#titleBgCanvas` を配置（`shadowBlur`・毎フレームグラデーション不使用、非表示時・`visibilityState === 'hidden'` 時は完全停止、`reducedMotion()` 時は静止1フレームのみ）。
   - `src/audio/bgm.js` の連続シャッフル・4小節同期クロスフェードを維持したまま、`HYBRID_DYNAMICS` により `menu/shop`（LPF 9000Hz / 0.86x）↔ `combat`（18000Hz / 1.0x）↔ `high/boss`（20000Hz / Q強調・ハイシェルフ＋突入時スウィープパルス / 1.06x）を滑らかに変調する。
 
+## 5.22 Cloudflare Pages + Functions + D1 オンラインランキング移行（PR #47）
+
+- **Cloudflare Pages Functions API（`functions/api/`・外部依存ゼロ）**：
+  - `POST /api/run/start`（`functions/api/run/start.js`）：Web Crypto API（HMAC-SHA256、`RUN_TOKEN_SECRET` 任意設定）でモード・発行時刻・nonce を署名した `runToken` を発行する。
+  - `POST /api/run/submit`（`functions/api/run/submit.js`）：`official_records`（`docs/ranking_d1_schema.sql`、`UNIQUE(client_uuid, mode, core_id)`）に対してハイスコア更新時のみスコアを上書きする UPSERT を行い、現在順位 `rank`・`isNewBest`・`verified` を返す。
+  - `GET /api/ranking`（`functions/api/ranking.js`）：`mode`（`overdrive` / `tactical`）・`coreId`（`all` または8コアID）・`limit`（1〜100）に応じてスコア降順でオンラインランキングを返す。
+- **Cloudflare 構成・キャッシュ・URL統一（`wrangler.toml`, `public/_headers`, `docs/CLOUDFLARE_DEPLOY.md`, `index.html`, `src/ui/share.js`, `src/render/shareCard.js`）**：
+  - `wrangler.toml`（`pages_build_output_dir = "dist"`・`DB` D1バインディング）と `public/_headers`（`/assets/*`, `/audio/*` 長期キャッシュ・`/api/*` `no-store`・セキュリティヘッダ）を同梱する。
+  - デフォルト公開URLフォールバックを `https://lectron.pages.dev/` へ統一（ブラウザ実行時は `window.location.href` を自動使用）。
+- **API自動テスト（`tests/ranking_api.mjs`）**：モック D1 上でトークン署名検証・入力バリデーション・ハイスコア限定 UPSERT・全体/コア別順位算出を `npm test` に組み込む。
+
 ## 6. ツール・ボスの追加仕様
 
 - スワップ：原子のある2セルを選択して交換。空き・偏向板は選択不可。キャンセルでは消費しない。
