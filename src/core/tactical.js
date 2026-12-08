@@ -7,6 +7,7 @@ import {
   TACTICAL_CARD_IDS
 } from '../data/anomalies.js';
 import { curInv, maxSlots, saveRunState } from './state.js';
+import { recordRelicDiscovery } from './meta.js';
 
 export function tacticalBoss(game, area = game.tacticalRoute.area) {
   return TACTICAL_BOSSES[(area - 1) % TACTICAL_BOSSES.length];
@@ -180,6 +181,7 @@ export function resolveTacticalEvent(game, choice) {
       const relic = shuffle(available, game.rng)[0];
       const inv = curInv(game);
       inv.owned.push(relic.id);
+      recordRelicDiscovery(game, relic.id);
       const name = t(`relic.${relic.id}.name`);
       if (inv.equipped.length < maxSlots(game)) {
         inv.equipped.push(relic.id);

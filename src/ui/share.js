@@ -176,7 +176,7 @@ export function buildSharePayload(game, opts = {}) {
     shareUrl = `${cleanBase}?mode=${encodeURIComponent(mode)}&seed=${encodeURIComponent(seed)}`;
   }
 
-  const xIntentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
+  const xIntentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
 
   return {
     text,

@@ -25,6 +25,7 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       ...extraHeaders
@@ -43,7 +44,7 @@ export async function readJsonBody(request, maxBytes = MAX_JSON_BYTES) {
   } catch (_) {
     return { ok: false, status: 400, error: 'invalid_json' };
   }
-  if (text.length > maxBytes) {
+  if (new TextEncoder().encode(text).byteLength > maxBytes) {
     return { ok: false, status: 413, error: 'payload_too_large' };
   }
   try {
@@ -67,7 +68,7 @@ export function normalizeCoreId(raw) {
 
 export function validateNickname(raw) {
   if (typeof raw !== 'string') return { valid: false, value: '', reason: 'empty' };
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/\s+/g, ' ');
   if (!trimmed) return { valid: false, value: '', reason: 'empty' };
   if ([...trimmed].length > NICKNAME_MAX_LEN) return { valid: false, value: trimmed, reason: 'too_long' };
   if (!NICKNAME_ALLOWED_RE.test(trimmed)) return { valid: false, value: trimmed, reason: 'invalid_chars' };

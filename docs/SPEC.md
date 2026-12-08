@@ -445,7 +445,7 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
 
 - **X ポスト共有 ＆ 挑戦状URLビルダー（`src/ui/share.js`）**：
   - `buildSharePayload(game, opts)` により、Unicode絵文字を一切使用せず幾何学文字（`■`, `□`, `//`, `|`）のみで構成された4行のタイムライン向けポスト文を生成する（1行目：`LECTRON // DAILY YYYY-MM-DD` または `LECTRON // OVERDRIVE` / `LECTRON // TACTICAL`＋任意タグ、2行目：到達ステージ＋勝利/ランタグ＋6ブロック進行ゲージ `[■■■■□□]`＋`formatScore` スコア＋最大連鎖、3行目：コア名＋装備レリック数、4行目：`#Lectron` または `#Lectron #LectronDaily`）。
-  - `shareUrl` は `http:`/`https:` ホスト時は `win.location.origin + win.location.pathname`（それ以外は `https://josh-temple.github.io/Lectron/`）を基点とし、デイリーラン時は `?daily=YYYY-MM-DD`、シードラン時は `?mode=<mode>&seed=<sanitizedSeed>` を自動付与する。`xIntentUrl` は `https://twitter.com/intent/tweet?text=...&url=...` を `encodeURIComponent` で厳密エンコードする。
+  - `shareUrl` は `http:`/`https:` ホスト時は `win.location.origin + win.location.pathname`（それ以外は `https://lectron-99l.pages.dev/`）を基点とし、デイリーラン時は `?daily=YYYY-MM-DD`、シードラン時は `?mode=<mode>&seed=<sanitizedSeed>` を自動付与する。`xIntentUrl` は `https://twitter.com/intent/tweet?text=...&url=...` を `encodeURIComponent` で厳密エンコードする。
   - `parseChallengeParams(searchStr)` は `?mode=tactical|overdrive`、`?seed=<英数字/_/- 最大32文字>`、`?daily=YYYY-MM-DD`（暦日妥当性検証付き）を厳格サニタイズし、HTML/スクリプト断片や不正文字を排除する。
 - **Concept C 1200×675（16:9）戦績カードPNG生成（`src/render/shareCard.js`）**：
   - 外部ライブラリおよび `ctx.shadowBlur` を一切使用せず、`createRadialGradient`・二重スケールヘアラインシアン格子・L字シアンコーナーブラケット・レイヤー透過ストロークのみで **1200×675** 戦績カードを描画する（`renderResultCardCanvas`）。
@@ -579,6 +579,21 @@ OVERDRIVEのショップ下部に常設表示され、装備枠を使わずに�
   - `wrangler.toml`（`pages_build_output_dir = "dist"`・`DB` D1バインディング）と `public/_headers`（`/assets/*`, `/audio/*` 長期キャッシュ・`/api/*` `no-store`・セキュリティヘッダ）を同梱する。
   - デフォルト公開URLフォールバックを `https://lectron-99l.pages.dev/` へ統一（ブラウザ実行時は `window.location.href` を自動使用）。
 - **API自動テスト（`tests/ranking_api.mjs`）**：モック D1 上でトークン署名検証・入力バリデーション・ハイスコア限定 UPSERT・全体/コア別順位算出を `npm test` に組み込む。
+
+## 5.23 公開前スウォーム総点検修正
+
+- **公式ランキングAPI 厳格化（`functions/api/_shared.js`, `functions/api/run/submit.js`, `functions/api/ranking.js`, `docs/ranking_d1_schema.sql`）**：
+  - `POST /api/run/submit` は署名検証を通過しない `runToken` を `403 invalid_run_token` で拒否し、スコア上限（`1,000,000,000`）・ステージ上限（`500`）・最大連鎖上限（`50,000`）・Stage 1 高スコア不整合および超高スコアの極短時間送信を検証する。
+  - `GET /api/ranking` および順位算出クエリは `verified = 1` のレコードのみを対象とする。
+  - `jsonResponse()` に `Strict-Transport-Security` を付与し、`readJsonBody()` は UTF-8 バイト長で上限判定、ニックネームの連続空白は単一スペースへ正規化する。D1 インデックスは `stage DESC` を含む順序へ揃える。
+- **ラン状態リセット・セーブ復帰・レリック整合（`src/core/simulation.js`, `src/core/state.js`, `src/core/economy.js`, `src/core/tactical.js`, `src/ui/shop.js`, `src/ui/loadout.js`, `src/main.js`）**：
+  - 新規ラン開始時に `breakthroughs` / `activeProtocol` / `offeredProtocol` / `freeRerolls` / `rerollWaveBonus` / `rerollCharges` を確実に初期化する。
+  - `debt_engine` 所持時の負ゴールド（最小 `-30G`）をオートセーブ復元および `buyOverdriveUpgrade()` で許容し、`reroll_charge` のリロール時臨界チャージ加算・`rerollCharges` / `victoryAchieved` 永続化・`gameSpeed` 設定復元・`pulse_compress` 装備切替時の残弾再計算・TACTICAL ボス図鑑（`tac_<id>`）および研究所レリックの図鑑記録を補完する。
+  - `src/main.js` に欠落していた `savePreferences` インポートを追加し、デイリーラン・モード切替でも `startOfficialRun()` によるトークン取得と乱数/モーダル初期化を統一。進行中ランでのトップバー「リトライ」時は確認モーダルを挟み、現在のコア・アセンションを引き継ぐ。
+- **Xシェア導線・モバイルUX・BGMメモリ保護・ゲームパッド安全性（`index.html`, `src/styles/main.css`, `src/ui/modals.js`, `src/ui/share.js`, `src/render/shareCard.js`, `src/ui/gamepad.js`, `src/audio/bgm.js`）**：
+  - オフラインフォールバック保存後のオンライン再送信を許可し、「戦績をコピー」を `buildSharePayload()` の URL 付き文面へ統一、シェアカード PNG の `maxWidth` 指定と `revokeObjectURL` 遅延解放、Web Share API の URL 併記、`https://x.com/intent/tweet` 化を行う。
+  - `viewport-fit=cover` / `canonical` 追加、モバイル入力欄 `16px` 化（iOS自動ズーム防止）、`canvas#board` の長押し選択抑止、Safe Area 下部余白を追加。
+  - BGM デコード済み `AudioBuffer` キャッシュを最大3曲の LRU に制限してモバイル RAM 肥大化を防止。ゲームパッド B ボタンによる必須選択モーダル（`breakthroughOverlay` / `relicDraftOverlay` / `victoryOverlay`）の誤閉鎖を禁止する。
 
 ## 6. ツール・ボスの追加仕様
 

@@ -22,7 +22,7 @@ function createMockD1() {
               if (normalized.startsWith('SELECT COUNT(*) + 1 AS rank FROM official_records')) {
                 const [mode, score1, score2, stage1, score3, stage2, createdAt] = params;
                 const ahead = rows.filter(r =>
-                  r.mode === mode && (
+                  r.mode === mode && r.verified === 1 && (
                     r.score > score1 ||
                     (r.score === score2 && r.stage > stage1) ||
                     (r.score === score3 && r.stage === stage2 && r.created_at < createdAt)
@@ -60,18 +60,18 @@ function createMockD1() {
               throw new Error(`Unexpected run() SQL: ${normalized}`);
             },
             async all() {
-              if (normalized.includes('WHERE mode = ? AND core_id = ?')) {
+              if (normalized.includes('WHERE mode = ? AND core_id = ? AND verified = 1')) {
                 const [mode, coreId, limit] = params;
                 const results = rows
-                  .filter(r => r.mode === mode && r.core_id === coreId)
+                  .filter(r => r.mode === mode && r.core_id === coreId && r.verified === 1)
                   .sort((a, b) => (b.score - a.score) || (b.stage - a.stage) || (a.created_at - b.created_at))
                   .slice(0, limit);
                 return { results };
               }
-              if (normalized.includes('WHERE mode = ? ORDER BY')) {
+              if (normalized.includes('WHERE mode = ? AND verified = 1 ORDER BY')) {
                 const [mode, limit] = params;
                 const results = rows
-                  .filter(r => r.mode === mode)
+                  .filter(r => r.mode === mode && r.verified === 1)
                   .sort((a, b) => (b.score - a.score) || (b.stage - a.stage) || (a.created_at - b.created_at))
                   .slice(0, limit);
                 return { results };
@@ -142,10 +142,42 @@ assert.equal(sub1.rank, 1);
 assert.equal(sub1.isNewBest, true);
 assert.equal(sub1.verified, true);
 
-// 4. Lower score for same (clientUuid, mode, coreId) does NOT overwrite existing best
-const subLowerRes = await submitHandler({
+// 4a. Reject tampered/missing runToken with 403 and reject implausible score caps with 400
+const badTokenRes = await submitHandler({
   request: makeJsonReq('https://lectron.pages.dev/api/run/submit', {
     runToken: 'tampered.token.value.bad',
+    clientUuid: 'uuid-player-alpha-001',
+    mode: 'overdrive',
+    nickname: 'Hacker',
+    score: 999999,
+    stage: 10,
+    maxChain: 12,
+    coreId: 'standard'
+  }),
+  env
+});
+assert.equal(badTokenRes.status, 403, 'Tampered runToken must be rejected with 403');
+assert.equal(db.rows.length, 1, 'Rejected runToken must not insert rows');
+
+const hugeScoreRes = await submitHandler({
+  request: makeJsonReq('https://lectron.pages.dev/api/run/submit', {
+    runToken: startData.runToken,
+    clientUuid: 'uuid-player-alpha-001',
+    mode: 'overdrive',
+    nickname: 'Alpha',
+    score: Number.MAX_SAFE_INTEGER,
+    stage: 1,
+    maxChain: 0,
+    coreId: 'standard'
+  }),
+  env
+});
+assert.equal(hugeScoreRes.status, 400, 'Out-of-range score must be rejected with 400');
+
+// 4b. Lower score for same (clientUuid, mode, coreId) with valid token does NOT overwrite existing best
+const subLowerRes = await submitHandler({
+  request: makeJsonReq('https://lectron.pages.dev/api/run/submit', {
+    runToken: startData.runToken,
     clientUuid: 'uuid-player-alpha-001',
     mode: 'overdrive',
     nickname: 'AlphaNew',
@@ -156,9 +188,10 @@ const subLowerRes = await submitHandler({
   }),
   env
 });
+assert.equal(subLowerRes.status, 200);
 const subLower = await subLowerRes.json();
 assert.equal(subLower.isNewBest, false);
-assert.equal(subLower.verified, false);
+assert.equal(subLower.verified, true);
 assert.equal(db.rows[0].score, 50000, 'Lower score must not overwrite best score');
 assert.equal(db.rows[0].nickname, 'AlphaNew', 'Nickname refresh applies cleanly');
 

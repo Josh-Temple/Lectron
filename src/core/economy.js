@@ -181,7 +181,8 @@ export function buyOverdriveUpgrade(game, id) {
   const lv = upgs[id] || 0;
   if (lv >= OVERDRIVE_UPGRADE_MAX_LV) return false;
   const price = shopPrice(game, { item: { cost: calcUpgradeCost(id, lv) } });
-  if (game.state.coins < price) return false;
+  const minCoins = hasRelic(game, 'debt_engine') ? -30 : 0;
+  if (game.state.coins - price < minCoins) return false;
   spendShopGold(game, price);
   upgs[id] = lv + 1;
   game.state.odEconomy.upgrades[id] = lv + 1;

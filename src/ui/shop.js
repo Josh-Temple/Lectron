@@ -212,6 +212,10 @@ export function createShop({
       state.rerollWaveBonus = Math.min(3.0, Number(((state.rerollWaveBonus || 0) + 0.3).toFixed(2)));
       game.hooks.relicProc('reroll_reactor');
     }
+    if (game.mode === 'overdrive' && hasRelic(game, 'reroll_charge')) {
+      state.rerollCharges = Math.min(8, (state.rerollCharges || 0) + 2);
+      game.hooks.relicProc('reroll_charge');
+    }
     audio.mechClick('buy');
     generateShopOffers(game, { guaranteeEpicPlus: false });
     renderShop();

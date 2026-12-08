@@ -285,7 +285,7 @@ assert.equal(Object.keys(pkg.dependencies || {}).length, 0, 'Runtime dependencie
 assert.ok(!html.includes('user-scalable=no'));
 assert.ok(html.includes('aria-live="polite"'));
 assert.equal((html.match(/<script(?:\s|>)/g) || []).length, 1);
-assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["']https?:/i.test(html));
+assert.ok(!/<(?:script|img|link(?![^>]*\brel=["']canonical["']))\b[^>]*(?:src|href)=["']https?:/i.test(html));
 
 // 9b. Zero Unicode emoji guard across index.html and src/
 const emojiGuardRe = /\p{Extended_Pictographic}/u;
@@ -423,7 +423,7 @@ assert.ok(d1Sql.includes('(client_uuid, mode, core_id)'), 'D1 schema unique inde
 const buildOut = execFileSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 assert.ok(buildOut.includes('built in'), 'Vite build did not complete');
 const distHtml = fs.readFileSync(path.join(root, 'dist', 'index.html'), 'utf8');
-assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["']https?:/i.test(distHtml), 'External URL found in dist/index.html');
+assert.ok(!/<(?:script|img|link(?![^>]*\brel=["']canonical["']))\b[^>]*(?:src|href)=["']https?:/i.test(distHtml), 'External URL found in dist/index.html');
 const jsMatch = distHtml.match(/src="(\.\/assets\/[^"]+\.js)"/);
 const cssMatch = distHtml.match(/href="(\.\/assets\/[^"]+\.css)"/);
 assert.ok(jsMatch, 'Bundled relative JS asset missing in dist/index.html');

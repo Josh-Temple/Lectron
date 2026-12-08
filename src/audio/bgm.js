@@ -125,6 +125,23 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
   // Hybrid mastered audio playback state
   const preferredExt = detectAudioExt(win);
   const bufferCache = new Map();
+  const MAX_CACHED_BUFFERS = 3;
+
+  function touchBufferCache(url, buf) {
+    if (bufferCache.has(url)) bufferCache.delete(url);
+    bufferCache.set(url, buf);
+    while (bufferCache.size > MAX_CACHED_BUFFERS) {
+      let evicted = false;
+      for (const cachedUrl of bufferCache.keys()) {
+        if (cachedUrl !== activeTrackUrl && cachedUrl !== desiredTrackUrl && cachedUrl !== url) {
+          bufferCache.delete(cachedUrl);
+          evicted = true;
+          break;
+        }
+      }
+      if (!evicted) break;
+    }
+  }
   const inFlight = new Map();
   const failedUrls = new Set();
   const fadingSources = new Set();
@@ -629,7 +646,11 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
   }
 
   function loadTrackBuffer(url) {
-    if (bufferCache.has(url)) return Promise.resolve(bufferCache.get(url));
+    if (bufferCache.has(url)) {
+      const existing = bufferCache.get(url);
+      touchBufferCache(url, existing);
+      return Promise.resolve(existing);
+    }
     if (inFlight.has(url)) return inFlight.get(url);
     if (failedUrls.has(url)) return Promise.resolve(null);
 
@@ -647,7 +668,7 @@ export function createAdaptiveBgm({ audio, win = globalThis, doc = win.document,
       .then(buf => {
         inFlight.delete(url);
         if (buf) {
-          bufferCache.set(url, buf);
+          touchBufferCache(url, buf);
           return buf;
         }
         failedUrls.add(url);

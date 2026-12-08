@@ -28,7 +28,7 @@ export async function onRequestGet(context) {
       stmt = env.DB.prepare(
         `SELECT id, client_uuid, mode, nickname, score, stage, max_chain, core_id, created_at, verified
          FROM official_records
-         WHERE mode = ? AND core_id = ?
+         WHERE mode = ? AND core_id = ? AND verified = 1
          ORDER BY score DESC, stage DESC, created_at ASC
          LIMIT ?`
       ).bind(mode, coreId, limit);
@@ -36,7 +36,7 @@ export async function onRequestGet(context) {
       stmt = env.DB.prepare(
         `SELECT id, client_uuid, mode, nickname, score, stage, max_chain, core_id, created_at, verified
          FROM official_records
-         WHERE mode = ?
+         WHERE mode = ? AND verified = 1
          ORDER BY score DESC, stage DESC, created_at ASC
          LIMIT ?`
       ).bind(mode, limit);

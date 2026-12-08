@@ -104,11 +104,12 @@ export function createGamepad({
     // A (0): Confirm / Activate cell
     if (idx === 0) {
       if (ov || onRoute) {
+        const container = doc.getElementById(ov || 'routePanel');
         const active = doc.activeElement;
-        if (active && typeof active.click === 'function') {
+        if (active && typeof active.click === 'function' && (!container || container.contains?.(active))) {
           active.click();
         } else {
-          const items = focusablesIn(doc.getElementById(ov || 'routePanel'));
+          const items = focusablesIn(container);
           items[0]?.click?.();
         }
       } else {
@@ -120,11 +121,13 @@ export function createGamepad({
 
     // B (1): Cancel tool / Close modal
     if (idx === 1) {
-      if (ov && ov !== 'titleOverlay') {
+      if (ov && ov !== 'titleOverlay' && ov !== 'breakthroughOverlay' && ov !== 'relicDraftOverlay' && ov !== 'victoryOverlay') {
         if (ov === 'shopOverlay') {
           doc.getElementById('shopExit')?.click?.();
         } else if (ov === 'resultOverlay') {
           doc.getElementById('btnResultTitle')?.click?.();
+        } else if (ov === 'confirmOverlay') {
+          modals.confirmModalCancel?.();
         } else {
           modals.closeModal(ov);
         }
