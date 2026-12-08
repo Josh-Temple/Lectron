@@ -1,5 +1,7 @@
 # Lectron
 
+**Play Now:** [https://lectron-99l.pages.dev/](https://lectron-99l.pages.dev/)
+
 **Lectron** は、量子力学の「電子雲（Electron Cloud）」の励起・電離連鎖をテーマにした、ローグライク連鎖パズルゲームです。  
 外部CDN・外部フォント・外部ランタイム依存ゼロ（Vite + ES Modules 構成、ローカル同梱フォント＋カスタムSVGアイコン体系）で動作し、PC（16:9 横画面コックピットUI）・スマートフォン縦持ち（360×740〜）・デスクトップ版（Tauri v2 / Steamworks対応）のすべてに対応しています。
 
@@ -34,20 +36,19 @@
   - 公式ランとカスタムルール（Sandbox）／`?debug=1` DEVランを厳密分離し、公式自己ベストと図鑑・メタ進行を保護。
   - `src-tauri/` による **Tauri v2 デスクトップラッパー**（ローカル `save.json` ミラーリング・和集合マージ・ウィンドウモード／UIスケール設定・Steamworks 24実績／デイリーリーダーボード／Demoビルド分岐）を単一コードベースで同梱。
 
-## ローカル開発・ビルド・公開（GitHub Pages）
+## ローカル開発・ビルド・公開（Cloudflare Pages + D1）
 
-1. 動作要件：**Node.js 20+（GitHub Actions CI および推奨環境：Node.js 22）**
+1. 動作要件：**Node.js 20+（CI および推奨環境：Node.js 22）**
    ```bash
    npm install
    npm run dev       # Vite開発サーバ起動
-   npm test          # 静的・i18n・死蔵レリック・公式/カスタム隔離・モックDOM・ビルド検証を一括実行
+   npm test          # 静的・i18n・死蔵レリック・公式/カスタム隔離・モックDOM・API・ビルド検証を一括実行
    npm run build     # dist/ へプロダクションビルド（base: './'）
    npm run preview   # dist/ のローカルプレビュー
    ```
-2. GitHub Pages 公開（GitHub Actions 自動デプロイ）：
-   - `.github/workflows/deploy-pages.yml` により、`main` へのプッシュ時に Node.js 22 環境で `npm ci` → `npm test` → `npm run build` を実行し、`dist/` を公開します。
-   - リポジトリの **Settings → Pages → Source** を `GitHub Actions` に設定してください。
-   - 公開URL（`https://lectron-99l.pages.dev/`）からスマホ・PCでそのままプレイできます（`public/manifest.webmanifest` によるPWAメタデータ対応）。
+2. Cloudflare Pages + D1 公開（推奨本番環境）：
+   - 本番URL：[https://lectron-99l.pages.dev/](https://lectron-99l.pages.dev/)（`functions/api/` の Cloudflare Pages Functions と D1 データベースで公式オンラインランキングが稼働します。詳細は `docs/CLOUDFLARE_DEPLOY.md` を参照）。
+   - `public/_headers` によりセキュリティヘッダ（CSP / HSTS / Permissions-Policy 等）と長期キャッシュを適用し、`public/manifest.webmanifest` による PWA にも対応しています。
 
 ## リポジトリ構成
 

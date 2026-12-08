@@ -16,6 +16,7 @@ import {
   loadRecords,
   prob,
   restoreRunState,
+  savePreferences,
   saveRunState,
   shouldAutosaveStage
 } from './core/state.js';
@@ -464,12 +465,19 @@ export function bootApp(win = globalThis.window, opts = {}) {
     audio.mechClick('equip');
     game.hasActiveRun = true;
     startStage(game, true, { custom: false, coreId: cfg.coreId, ascension: 0, dailyDate: cfg.dateKey });
+    startOfficialRun(cfg.mode, { fetch: win.fetch }).then(res => {
+      if (res?.runToken && !game.state.runOver && game.mode === cfg.mode) {
+        game.state.runToken = res.runToken;
+      }
+    }).catch(() => {});
     resizeCanvas();
   }
 
   function finishVictoryRun() {
     modals.closeModal('victoryOverlay');
     modals.closeModal('shopOverlay');
+    modals.closeModal('breakthroughOverlay');
+    modals.closeModal('relicDraftOverlay');
     modals.onGameOver();
   }
 
@@ -597,37 +605,72 @@ export function bootApp(win = globalThis.window, opts = {}) {
     titleBg.sync();
   }
 
-  function restartRun() {
+  function restartRun(opts = {}) {
+    const isInteractive = typeof win.getComputedStyle === 'function';
+    const shouldPrompt = game.hasActiveRun && !game.state.runOver && !opts.skipConfirm &&
+      (opts.useConfirmModal === true || (opts.useConfirmModal !== false && isInteractive && (game.state.stage > 1 || game.state.tappedThisStage)));
+    if (shouldPrompt) {
+      modals.openConfirmModal({
+        title: t('confirm.overwriteTitle'),
+        message: t('title.confirmOverwrite'),
+        onConfirm: () => restartRun({ ...opts, skipConfirm: true })
+      });
+      return;
+    }
+    const prevCoreId = game.state.coreId;
+    const prevAscension = game.state.ascension || 0;
     clearRunSave(game);
     modals.closeModal('resultOverlay');
     modals.closeModal('shopOverlay');
     modals.closeModal('customOverlay');
+    modals.closeModal('victoryOverlay');
+    modals.closeModal('breakthroughOverlay');
+    modals.closeModal('relicDraftOverlay');
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
     game.rng = game.baseRng;
     game.hasActiveRun = true;
-    startStage(game, true, { custom: false });
+    startStage(game, true, { custom: false, coreId: prevCoreId, ascension: prevAscension });
     game.state.submittedRank = null;
     game.state.submittedRankSource = null;
     game.state.runToken = null;
-    startOfficialRun(game.mode, { fetch: win.fetch }).then(res => {
-      if (res?.runToken && !game.state.runOver) game.state.runToken = res.runToken;
+    const activeMode = game.mode;
+    startOfficialRun(activeMode, { fetch: win.fetch }).then(res => {
+      if (res?.runToken && !game.state.runOver && game.mode === activeMode) game.state.runToken = res.runToken;
     }).catch(() => {});
   }
 
-  function switchMode(m) {
+  function switchMode(m, opts = {}) {
     if (game.mode === m) return;
+    const isInteractive = typeof win.getComputedStyle === 'function';
+    const shouldPrompt = game.hasActiveRun && !game.state.runOver && !opts.skipConfirm &&
+      (opts.useConfirmModal === true || (opts.useConfirmModal !== false && isInteractive && (game.state.stage > 1 || game.state.tappedThisStage)));
+    if (shouldPrompt) {
+      modals.openConfirmModal({
+        title: t('confirm.overwriteTitle'),
+        message: t('title.confirmOverwrite'),
+        onConfirm: () => switchMode(m, { ...opts, skipConfirm: true })
+      });
+      return;
+    }
     clearRunSave(game);
     game.mode = m;
+    game.rng = game.baseRng;
     doc.body.setAttribute('data-mode', m);
     doc.getElementById('btnTac').className = 'mode-btn ' + (m === 'tactical' ? 'active-tac' : '');
     doc.getElementById('btnOvd').className = 'mode-btn ' + (m === 'overdrive' ? 'active-ovd' : '');
     modals.closeModal('resultOverlay');
     modals.closeModal('shopOverlay');
     modals.closeModal('customOverlay');
+    modals.closeModal('victoryOverlay');
+    modals.closeModal('breakthroughOverlay');
+    modals.closeModal('relicDraftOverlay');
     loadout.closeLoadoutSheet();
     audio.mechClick('equip');
     startStage(game, true, { custom: false });
+    startOfficialRun(m, { fetch: win.fetch }).then(res => {
+      if (res?.runToken && !game.state.runOver && game.mode === m) game.state.runToken = res.runToken;
+    }).catch(() => {});
     resizeCanvas();
   }
 
@@ -680,10 +723,6 @@ export function bootApp(win = globalThis.window, opts = {}) {
     openCodex: modals.openCodex,
     setCodexTab: modals.setCodexTab,
     selectTitleCore: modals.selectTitleCore,
-    stepAscension: modals.stepAscension,
-    startDailyRun,
-    finishVictoryRun,
-    continueEndlessRun,
     stepAscension: modals.stepAscension,
     startDailyRun,
     finishVictoryRun,

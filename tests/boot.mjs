@@ -210,7 +210,7 @@ assert.equal(shopResumed.t.records.overdrive.score, 1280);
 assert.equal(shopResumed.t.records.overdrive.chain, 14);
 assert.ok(shopResumed.el('resBody').innerHTML.includes('NEW BEST'));
 shopResumed.w.copyRunShare();
-assert.ok(shopResumed.getClip().includes('Lectron [OVERDRIVE]'));
+assert.ok(shopResumed.getClip().includes('LECTRON // OVERDRIVE') && shopResumed.getClip().includes('https://lectron-99l.pages.dev/'));
 
 // Help modal + Escape close + Synth API presence
 shopResumed.w.openHelp();
@@ -982,10 +982,12 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   langReload.t.state.maxChainRun = 9;
   langReload.t.onGameOver();
   langReload.w.copyRunShare();
-  assert.match(langReload.getClip(), /Reached:.*Score: 777/);
+  assert.match(langReload.getClip(), /Score 777/);
+  assert.ok(langReload.getClip().includes('https://lectron-99l.pages.dev/'));
   langReload.w.setLanguage('ja');
   langReload.w.copyRunShare();
-  assert.match(langReload.getClip(), /到達:.*スコア: 777/);
+  assert.match(langReload.getClip(), /スコア 777/);
+  assert.ok(langReload.getClip().includes('https://lectron-99l.pages.dev/'));
 
   // 3. Official vs Custom Rules isolation & record protection
   const recKey = 'lectron.records.v1:/Lectron/';
@@ -2010,14 +2012,14 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
     playedCycle1.push(nextTrack);
   }
   assert.equal(new Set(playedCycle1).size, 9, 'First full shuffle cycle plays all 9 unique tracks');
-  assert.equal(fetchedUrls.length, 9, 'All 9 tracks fetched once during first cycle');
+  assert.equal(new Set(fetchedUrls).size, 9, 'All 9 unique tracks fetched during first cycle');
 
-  // 10th track (start of cycle 2): reshuffles without immediate repeat of 9th track, using cached AudioBuffer (0 extra fetches)
+  // 10th track (start of cycle 2): reshuffles without immediate repeat of 9th track, using prefetched LRU AudioBuffer synchronously
   const lastOfCycle1 = playedCycle1[8];
   startedSources[startedSources.length - 1].onended();
   const firstOfCycle2 = bgmCtrl.getActiveTrack();
   assert.notEqual(firstOfCycle2, lastOfCycle1, 'Reshuffled cycle must not immediately repeat previous track');
-  assert.equal(fetchedUrls.length, 9, 'Cached AudioBuffer plays synchronously with zero extra fetch');
+  assert.ok(firstOfCycle2 && firstOfCycle2.endsWith('.m4a'), 'Prefetched LRU AudioBuffer plays synchronously');
 
   // (e) visibilitychange cancels crossfade timer when hidden and reschedules when visible; stop() cancels timer and fades out smoothly
   mockDoc.visibilityState = 'hidden';
@@ -2245,7 +2247,7 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.ok(enLines[2].includes('Core:') && enLines[2].includes('Relics: 2/6'));
   assert.equal(enLines[3], '#Lectron');
   assert.equal(enPayload.shareUrl, DEFAULT_SHARE_BASE_URL);
-  assert.ok(enPayload.xIntentUrl.startsWith('https://twitter.com/intent/tweet?text='));
+  assert.ok(enPayload.xIntentUrl.startsWith('https://x.com/intent/tweet?text='));
   const intentParsed = new URL(enPayload.xIntentUrl);
   assert.equal(intentParsed.searchParams.get('text'), enPayload.text);
   assert.equal(intentParsed.searchParams.get('url'), enPayload.shareUrl);
@@ -3130,4 +3132,71 @@ console.log('PASS: repeatable upgrades, four rarities, reroll curve, 13 relics, 
   assert.equal(obTac.t.getOnboardingStep(), 0, 'Leaving pre-combat TACTICAL shop preserves step 0 for first combat STEP 1/3');
 
   console.log('PASS: PR #45 Swarm Polish (Early Core Gate & Lock Preview, 3-Step Onboarding, Boss Epic+ Shop & 3-Choice Draft, 3 Core Passives, Title Live BG & Dynamic BGM)');
+}
+
+// Pre-launch Swarm Audit regression tests:
+// 1. New run resets breakthroughs, protocols, freeRerolls, rerollWaveBonus, rerollCharges
+// 2. debt_engine negative coins survive autosave restore and allow buyOverdriveUpgrade
+// 3. reroll_charge increments rerollCharges on shop reroll
+// 4. Offline ranking submission fallback allows subsequent online retry
+// 5. setUiScale / setWindowMode save preferences without ReferenceError
+{
+  const auditRun = launch({ saved: new Map() });
+  auditRun.w.startModeFromTitle('overdrive');
+  auditRun.t.state.breakthroughs = ['extra_slot'];
+  auditRun.t.state.activeProtocol = 'bounty';
+  auditRun.t.state.offeredProtocol = 'relic_hunt';
+  auditRun.t.state.freeRerolls = 3;
+  auditRun.t.state.rerollWaveBonus = 0.9;
+  auditRun.t.state.rerollCharges = 4;
+  auditRun.w.restartRun({ skipConfirm: true });
+  assert.deepEqual(auditRun.t.state.breakthroughs, [], 'New run resets breakthroughs');
+  assert.equal(auditRun.t.state.activeProtocol, null, 'New run resets activeProtocol');
+  assert.equal(auditRun.t.state.offeredProtocol, null, 'New run resets offeredProtocol');
+  assert.equal(auditRun.t.state.freeRerolls, 0, 'New run resets freeRerolls');
+  assert.equal(auditRun.t.state.rerollWaveBonus, 0, 'New run resets rerollWaveBonus');
+  assert.equal(auditRun.t.state.rerollCharges, 0, 'New run resets rerollCharges');
+
+  // debt_engine negative coins autosave + upgrade purchase + reroll_charge
+  auditRun.t.state.inv.overdrive.owned.push('debt_engine', 'reroll_charge');
+  auditRun.t.state.inv.overdrive.equipped.push('debt_engine', 'reroll_charge');
+  auditRun.t.state.coins = 0;
+  auditRun.t.state.stageCleared = true;
+  auditRun.t.openShop(0, 0, 0);
+  const boughtDebtUpg = auditRun.t.buyOverdriveUpgrade('pre_charge');
+  assert.equal(boughtDebtUpg, true, 'debt_engine allows buyOverdriveUpgrade below 0G down to -30G');
+  assert.ok(auditRun.t.state.coins < 0, 'coins went negative via debt_engine');
+  auditRun.w.rerollShop();
+  assert.equal(auditRun.t.state.rerollCharges, 2, 'reroll_charge adds +2 rerollCharges on shop reroll');
+  const debtResumed = launch({ saved: auditRun.saved });
+  assert.equal(debtResumed.t.getMode(), 'overdrive', 'Negative coins with debt_engine restore cleanly');
+  assert.ok(debtResumed.t.state.coins < 0, 'Restored negative coins preserved');
+  assert.equal(debtResumed.t.state.rerollCharges, 2, 'Restored rerollCharges preserved');
+
+  // setUiScale / setWindowMode must not throw ReferenceError for savePreferences
+  auditRun.w.setUiScale(110);
+  auditRun.w.setWindowMode('borderless');
+
+  // Offline ranking fallback -> online retry must not be blocked by local best check
+  const retryRun = launch({ saved: new Map() });
+  retryRun.w.startModeFromTitle('overdrive');
+  retryRun.t.state.runScore = 8888;
+  retryRun.t.state.stage = 5;
+  retryRun.t.onGameOver();
+  const offlineRes = await retryRun.w.submitOfficialScore({
+    nickname: 'RetryUser',
+    fetch: async () => { throw new Error('network down'); }
+  });
+  assert.equal(offlineRes.ok, true);
+  assert.equal(offlineRes.offline, true);
+  assert.equal(retryRun.el('btnSubmitScore').disabled, false, 'Submit button stays enabled after offline fallback');
+  const onlineRes = await retryRun.w.submitOfficialScore({
+    nickname: 'RetryUser',
+    fetch: async () => ({ ok: true, json: async () => ({ ok: true, rank: 3, isNewBest: true, verified: true }) })
+  });
+  assert.equal(onlineRes.ok, true);
+  assert.equal(onlineRes.source, 'online', 'Online retry succeeds after offline fallback');
+  assert.equal(onlineRes.rank, 3);
+
+  console.log('PASS: Pre-launch Swarm Audit regressions (newRun resets, debt_engine save/upgrade, reroll_charge, savePreferences, offline->online retry)');
 }

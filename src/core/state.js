@@ -359,6 +359,8 @@ export function loadPreferences(game) {
     }
     const rawScale = Number(saved.preferences?.uiScale);
     if ([90, 100, 110, 125].includes(rawScale)) game.preferences.uiScale = rawScale;
+    const rawSpd = Number(saved.preferences?.gameSpeed);
+    if ([1, 1.5, 2].includes(rawSpd)) game.preferences.gameSpeed = rawSpd;
     const savedLang = normalizeLang(saved.lang ?? saved.preferences?.lang);
     if (savedLang) {
       game.preferences.lang = savedLang;
@@ -474,6 +476,8 @@ export function saveRunState(game, phase = 'stage') {
       activeProtocol: typeof state.activeProtocol === 'string' ? state.activeProtocol : null,
       offeredProtocol: typeof state.offeredProtocol === 'string' ? state.offeredProtocol : null,
       freeRerolls: Math.max(0, Math.floor(Number(state.freeRerolls) || 0)),
+      rerollCharges: Math.max(0, Math.min(8, Math.floor(Number(state.rerollCharges) || 0))),
+      victoryAchieved: !!state.victoryAchieved,
       taps: state.taps,
       maxTaps: state.maxTaps,
       coins: state.coins,
@@ -587,7 +591,7 @@ export function restoreRunState(game, deps) {
     const taps = Number(saved.taps);
     if (!Number.isInteger(stg) || stg < 1 || (saved.mode === 'tactical' ? !Number.isSafeInteger(stg) : stg > 999)) { clearRunSave(game); return false; }
     if (!Number.isInteger(gSz) || gSz < 6 || gSz > 8) { clearRunSave(game); return false; }
-    if (!Number.isFinite(coins) || coins < 0 || !Number.isFinite(taps) || taps < 0) { clearRunSave(game); return false; }
+    if (!Number.isFinite(coins) || coins < -30 || !Number.isFinite(taps) || taps < 0) { clearRunSave(game); return false; }
 
     const savedRoute = saved.mode === 'tactical' ? deps.restoreTacticalRoute(game, saved.tacticalRoute, saved.phase) : null;
     game.mode = saved.mode;
@@ -616,6 +620,8 @@ export function restoreRunState(game, deps) {
     state.activeProtocol = typeof saved.activeProtocol === 'string' ? saved.activeProtocol : null;
     state.offeredProtocol = typeof saved.offeredProtocol === 'string' ? saved.offeredProtocol : null;
     state.freeRerolls = Math.max(0, Math.floor(Number(saved.freeRerolls) || 0));
+    state.rerollCharges = Math.max(0, Math.min(8, Math.floor(Number(saved.rerollCharges) || 0)));
+    state.victoryAchieved = saved.victoryAchieved === true;
     state.inv.tactical = sanitizeSavedInv(game, saved.inv?.tactical, 'tactical');
     state.inv.overdrive = sanitizeSavedInv(game, saved.inv?.overdrive, 'overdrive');
     state.stage = stg;

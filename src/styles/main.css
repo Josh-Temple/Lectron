@@ -553,6 +553,9 @@ canvas#board {
   display: block;
   background: #060910;
   border: 1px solid #0b0f18;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   touch-action: pinch-zoom;
   cursor: pointer;
 }
@@ -5583,4 +5586,20 @@ body.reduced-motion #titleShell.crt-busy .crt-scanlines {
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+}
+
+/* Mobile Safari / X in-app browser safeguards (prevent auto-zoom & respect safe area) */
+@media (max-width: 767px) {
+  .rank-nick-input,
+  .seed-input {
+    font-size: 16px;
+  }
+  #app {
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  .shop-actions,
+  .setup-launch-dock,
+  #loadoutSheet {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
 }

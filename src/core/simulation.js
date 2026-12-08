@@ -51,6 +51,7 @@ import {
   enterTacticalRoute,
   newTacticalArea,
   offerTacticalBlessings,
+  tacticalBoss,
   tacticalTraits
 } from './tactical.js';
 import { awardGold, rollRelicDraftChoices, syncOpeningEconomy } from './economy.js';
@@ -91,6 +92,12 @@ export function startStage(game, newRun = false, opts = {}) {
     state.coreId = cid;
     state.ascension = ascLv;
     state.victoryAchieved = false;
+    state.breakthroughs = [];
+    state.activeProtocol = null;
+    state.offeredProtocol = null;
+    state.freeRerolls = 0;
+    state.rerollWaveBonus = 0;
+    state.rerollCharges = 0;
     state.runToken = null;
     state.submittedRank = null;
     state.submittedRankSource = null;
@@ -254,8 +261,9 @@ export function startStage(game, newRun = false, opts = {}) {
   if (game.mode === 'overdrive' && state.bossMod) recordThreatSeen(game, 'boss', state.bossMod.id);
   if (game.mode === 'tactical') {
     for (const tr of tacticalTraits(game)) recordThreatSeen(game, 'anomaly', tr);
-    if (game.tacticalRoute?.active === 'boss' && game.tacticalRoute.boss?.id) {
-      recordThreatSeen(game, 'boss', game.tacticalRoute.boss.id);
+    const tacBoss = game.tacticalRoute?.active === 'boss' ? tacticalBoss(game) : null;
+    if (tacBoss?.id) {
+      recordThreatSeen(game, 'boss', `tac_${tacBoss.id}`);
     }
   }
   game.hooks.syncTacticalScreen();
@@ -1223,7 +1231,7 @@ export function onStageClear(game) {
       + brokerDividend;
     const reward = Math.max(1, rawReward);
     if (boss) {
-      const bossId = game.tacticalRoute?.boss?.id || '';
+      const bossId = tacticalBoss(game)?.id || '';
       recordBossDefeated(game, {
         isFreezeBoss: bossId === 'freeze_fortress' || tacticalTraits(game).includes('freeze'),
         isArea1Plus: (game.tacticalRoute?.area || 1) >= 1,

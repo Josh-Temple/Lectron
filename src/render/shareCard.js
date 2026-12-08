@@ -87,7 +87,7 @@ function drawTelemetryCard(ctx, x, y, w, h, label, value, valueColor, accentBar)
   const fontSize = displayVal.length > 14 ? 22 : 27;
   ctx.fillStyle = valueColor;
   ctx.font = `700 ${fontSize}px ${FONT_MONO}`;
-  ctx.fillText(displayVal, x + 18, y + 66);
+  ctx.fillText(displayVal, x + 18, y + 66, Math.max(40, w - 32));
   ctx.restore();
 }
 
@@ -571,10 +571,13 @@ export async function shareOrDownloadResultCard(game, payload, win = globalThis.
     try {
       const file = new FileCtor([blob], filename, { type: 'image/png' });
       if (nav.canShare({ files: [file] })) {
+        const shareText = effectivePayload.shareUrl && !effectivePayload.text.includes(effectivePayload.shareUrl)
+          ? `${effectivePayload.text}\n${effectivePayload.shareUrl}`
+          : effectivePayload.text;
         await nav.share({
           files: [file],
           title: 'Lectron',
-          text: effectivePayload.text,
+          text: shareText,
           url: effectivePayload.shareUrl
         });
         return { ok: true, method: 'share', filename };
@@ -598,7 +601,8 @@ export async function shareOrDownloadResultCard(game, payload, win = globalThis.
       a.download = filename;
       a.click?.();
       if (typeof urlApi.revokeObjectURL === 'function') {
-        urlApi.revokeObjectURL(objUrl);
+        if (typeof win?.setTimeout === 'function') win.setTimeout(() => urlApi.revokeObjectURL(objUrl), 1000);
+        else urlApi.revokeObjectURL(objUrl);
       }
       return { ok: true, method: 'download', filename };
     }

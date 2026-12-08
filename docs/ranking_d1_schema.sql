@@ -15,10 +15,10 @@ CREATE TABLE IF NOT EXISTS official_records (
 );
 
 CREATE INDEX IF NOT EXISTS idx_records_mode_score
-ON official_records (mode, score DESC, created_at ASC);
+ON official_records (mode, score DESC, stage DESC, created_at ASC);
 
 CREATE INDEX IF NOT EXISTS idx_records_mode_core_score
-ON official_records (mode, core_id, score DESC, created_at ASC);
+ON official_records (mode, core_id, score DESC, stage DESC, created_at ASC);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_client_best_record
 ON official_records (client_uuid, mode, core_id);

@@ -352,10 +352,18 @@ export function createModals({
     doc.getElementById('btnHelpClose').focus();
   }
 
+  const modalCloseTimers = new Map();
+  let rankingReqSeq = 0;
+
   function closeModal(id, opts = {}) {
     const el = doc.getElementById(id);
     if (!el) return;
+    if (modalCloseTimers.has(id)) {
+      win.clearTimeout?.(modalCloseTimers.get(id));
+      modalCloseTimers.delete(id);
+    }
     const finishClose = () => {
+      modalCloseTimers.delete(id);
       el.classList.remove('open');
       const modalEl = el.querySelector?.('.modal');
       modalEl?.classList?.remove('crt-off-classic', 'crt-on-classic');
@@ -376,7 +384,7 @@ export function createModals({
       void modalEl.offsetWidth;
       modalEl.classList?.add('crt-off-classic');
       audio.crtSwitch?.('off');
-      win.setTimeout(finishClose, CRT_OFF_MS);
+      modalCloseTimers.set(id, win.setTimeout(finishClose, CRT_OFF_MS));
       return;
     }
     finishClose();
@@ -1104,6 +1112,7 @@ export function createModals({
   }
 
   async function loadAndRenderRanking(mode = rankingTab, fetchOpts = {}) {
+    const seq = ++rankingReqSeq;
     rankingTab = mode === 'tactical' ? 'tactical' : 'overdrive';
     const listEl = doc.getElementById('rankingList');
     if (listEl) {
@@ -1123,6 +1132,7 @@ export function createModals({
       fetch: fetchOpts.fetch ?? win.fetch,
       apiBase: fetchOpts.apiBase
     });
+    if (seq !== rankingReqSeq) return res;
     lastRankingData = res;
     renderRankingList(res, rankingTab);
     return res;
@@ -1161,7 +1171,8 @@ export function createModals({
       }
       return { ok: false, error: 'unofficial', rank: null };
     }
-    if (!opts.force && !isNewCoreBestScore(game.storage, game.mode, game.state.coreId, game.state.runScore)) {
+    const allowOfflineRetry = game.state.submittedRankSource === 'local' && game.state.isNewCoreBest === true;
+    if (!opts.force && !allowOfflineRetry && !isNewCoreBestScore(game.storage, game.mode, game.state.coreId, game.state.runScore)) {
       if (statusEl) {
         statusEl.textContent = t('result.notNewBestRankNote');
         statusEl.className = 'res-rank-status';
@@ -1343,7 +1354,7 @@ export function createModals({
       rankBadgeEl.hidden = !hasRank;
       rankBadgeEl.textContent = hasRank ? t('result.rankBadge', { rank: state.submittedRank }) : '';
     }
-    if (submitBtn) submitBtn.disabled = !isHighScoreEligible || hasRank;
+    if (submitBtn) submitBtn.disabled = !isHighScoreEligible || (hasRank && state.submittedRankSource === 'online');
     const shareXBtn = doc.getElementById('btnResultShareX');
     if (shareXBtn) shareXBtn.hidden = true;
     if (statusEl && !hasRank) {
@@ -1376,7 +1387,9 @@ export function createModals({
   }
 
   function copyRunShare() {
-    const text = game.state.lastShareText;
+    const payload = buildSharePayload(game, { t, lang: i18n.getLang(), win });
+    game.state.lastSharePayload = payload;
+    const text = payload?.text ? `${payload.text}\n${payload.shareUrl}` : game.state.lastShareText;
     if (!text) return;
     audio.mechClick('equip');
     const fallbackCopy = () => {

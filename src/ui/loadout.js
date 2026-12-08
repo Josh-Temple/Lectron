@@ -78,7 +78,7 @@ export function createLoadout({
       div.querySelector('button').onclick = () => {
         if (!canEdit) return;
         inv.equipped = inv.equipped.filter(x => x !== id);
-        if (id === 'one_shot_pulse' || id === 'glass_accelerator') state.taps = overdriveStartingTaps(game);
+        if (id === 'one_shot_pulse' || id === 'glass_accelerator' || id === 'pulse_compress') state.taps = overdriveStartingTaps(game);
         if (id === 'risk_fund' || id === 'gold_compression') syncOpeningEconomy(game);
         audio.mechClick('equip');
         renderLoadout();
@@ -104,7 +104,7 @@ export function createLoadout({
       div.querySelector('button').onclick = () => {
         if (!canEdit || inv.equipped.length >= maxSlots(game)) return;
         inv.equipped.push(id);
-        if (id === 'one_shot_pulse' || id === 'glass_accelerator') state.taps = overdriveStartingTaps(game);
+        if (id === 'one_shot_pulse' || id === 'glass_accelerator' || id === 'pulse_compress') state.taps = overdriveStartingTaps(game);
         if (id === 'risk_fund' || id === 'gold_compression') syncOpeningEconomy(game);
         audio.mechClick('equip');
         renderLoadout();

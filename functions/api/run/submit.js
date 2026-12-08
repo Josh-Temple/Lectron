@@ -33,18 +33,28 @@ export async function onRequestPost(context) {
   const nickCheck = validateNickname(body?.nickname);
   if (!nickCheck.valid) return jsonResponse({ ok: false, error: `invalid_nickname_${nickCheck.reason}` }, 400);
 
-  const score = sanitizePositiveInt(body?.score, { min: 1, max: Number.MAX_SAFE_INTEGER });
+  const score = sanitizePositiveInt(body?.score, { min: 1, max: 1_000_000_000 });
   if (score === null) return jsonResponse({ ok: false, error: 'invalid_score' }, 400);
 
-  const stage = sanitizePositiveInt(body?.stage, { min: 1, max: 1000 });
+  const stage = sanitizePositiveInt(body?.stage, { min: 1, max: 500 });
   if (stage === null) return jsonResponse({ ok: false, error: 'invalid_stage' }, 400);
 
-  const maxChain = sanitizePositiveInt(body?.maxChain ?? 0, { min: 0, max: 100000 });
+  const maxChain = sanitizePositiveInt(body?.maxChain ?? 0, { min: 0, max: 50_000 });
   if (maxChain === null) return jsonResponse({ ok: false, error: 'invalid_max_chain' }, 400);
 
+  if (stage === 1 && score > 2_000_000) {
+    return jsonResponse({ ok: false, error: 'invalid_score' }, 400);
+  }
+
   const tokenCheck = await verifyRunToken(body?.runToken, mode, env);
-  const verified = tokenCheck.valid ? 1 : 0;
+  if (!tokenCheck.valid) {
+    return jsonResponse({ ok: false, error: 'invalid_run_token' }, 403);
+  }
+  const verified = 1;
   const now = Date.now();
+  if (score > 5_000_000 && (now - tokenCheck.issuedAt) < 5_000) {
+    return jsonResponse({ ok: false, error: 'implausible_run_duration' }, 400);
+  }
 
   try {
     const existing = await env.DB.prepare(
@@ -85,7 +95,7 @@ export async function onRequestPost(context) {
     const rankRow = await env.DB.prepare(
       `SELECT COUNT(*) + 1 AS rank
        FROM official_records
-       WHERE mode = ?
+       WHERE mode = ? AND verified = 1
          AND (score > ?
            OR (score = ? AND stage > ?)
            OR (score = ? AND stage = ? AND created_at < ?))`
