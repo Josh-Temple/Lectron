@@ -292,13 +292,16 @@ export function spawnParticles(game, x, y, color, count = 12) {
 }
 
 export function countRemainingDrops(game) {
-  let n = 0;
-  for (let r = 0; r < game.state.gridSize; r++) {
-    for (let c = 0; c < game.state.gridSize; c++) {
-      if (game.grid[r][c]) n++;
+  const size = game.state.gridSize;
+  let count = 0;
+  for (let r = 0; r < size; r++) {
+    const row = game.grid[r];
+    if (!row) continue;
+    for (let c = 0; c < size; c++) {
+      if (row[c]) count++;
     }
   }
-  return n;
+  return count;
 }
 
 export function overdriveOpeningLevel(game) {
