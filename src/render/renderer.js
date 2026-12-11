@@ -1,6 +1,6 @@
 import { getAreaTheme } from '../data/config.js';
 import { hasRelic } from '../core/state.js';
-import { traceTacticalRangePreview } from '../core/simulation.js';
+import { traceTacticalRangePreview } from '../core/beamPath.js';
 import { CLOUD_SAMPLES, getCloudHex, getCloudKey, stampCloud } from './sprites.js';
 
 export function drawRoundedRect(ctx, x, y, w, h, rad) {

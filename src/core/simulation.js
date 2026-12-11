@@ -1,6 +1,5 @@
 import { OVERDRIVE_RELICS } from '../data/relics.js';
 import {
-  MAX_BUMPER_BOUNCES,
   MAX_DROPLETS,
   MAX_OVERDRIVE_LEVEL,
   MAX_OVERDRIVE_REFILLS,
@@ -62,6 +61,10 @@ import {
   settleTacticalAnomalies,
   thawOpeningCells
 } from './board.js';
+import { beamRange, beamWallBounces, reflectAtBumper } from './beamPath.js';
+
+export { beamRange, beamRangeCells, traceTacticalRangePreview } from './beamPath.js';
+export { countRemainingDrops as countRemainingAtoms } from './state.js';
 
 export function startStage(game, newRun = false, opts = {}) {
   const { state } = game;
@@ -271,183 +274,6 @@ export function startStage(game, newRun = false, opts = {}) {
   game.hooks.clampKeyboardCell();
   game.hooks.updateUI();
   if (!newRun && (game.mode === 'tactical' || shouldAutosaveStage(game))) saveRunState(game, 'stage');
-}
-
-export function countRemainingAtoms(game) {
-  let count = 0;
-  const n = game.state.gridSize;
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      if (game.grid[r]?.[c]) count++;
-    }
-  }
-  return count;
-}
-
-export function beamRangeCells(game, { forPreview = false, firstStageBurst = false } = {}) {
-  if (game.mode === 'tactical') {
-    if (hasRelic(game, 'last_pulse') && countRemainingAtoms(game) <= 3) {
-      if (!forPreview) game.hooks.relicProc('last_pulse');
-      return Infinity;
-    }
-    const rawTac = Number(game.tuning?.tacRange);
-    let cells = (Number.isFinite(rawTac) && rawTac <= 0) ? Infinity : Math.max(2, Number.isFinite(rawTac) ? rawTac : 4);
-    if (tacticalTraits(game).includes('damping')) cells = Math.min(cells, 2);
-    if (Number.isFinite(cells) && hasRelic(game, 'focus_lens')) cells += 1;
-    if (Number.isFinite(cells) && hasRelic(game, 'short_burst')) cells = Math.max(1, cells - 1);
-    if (Number.isFinite(cells)
-        && (firstStageBurst || (forPreview && !game.state.stageFirstBurstDone))
-        && game.state.coreId === 'modular'
-        && countBenchRelics(game) >= CORE_PASSIVES.modular.tacticalBenchMinRelics) {
-      cells += CORE_PASSIVES.modular.tacticalFirstBeamRangeBonus;
-    }
-    return cells;
-  }
-  if (hasRelic(game, 'last_stand') && game.state.taps <= 1) return Infinity;
-  const upgLv = game.state.inv?.overdrive?.upgrades?.beam_range || 0;
-  let baseCells = calcUpgradeStats('beam_range', upgLv).cells;
-  if (Array.isArray(game.state.breakthroughs) && game.state.breakthroughs.includes('range_overclock')) {
-    baseCells += 3;
-  }
-  if (game.state.bossMod?.id === 'decay' || hasRelic(game, 'point_blank')) {
-    baseCells = Math.max(2, Math.floor(baseCells * 0.5));
-  }
-  if (!forPreview) {
-    const { short } = overdriveHazards(game.state.burstLv, game.state.wave);
-    if (short && game.rng() < short) return Math.max(2, Math.floor(baseCells * 0.5));
-  }
-  return baseCells;
-}
-
-export function beamRange(game, opts = {}) {
-  const cells = beamRangeCells(game, opts);
-  return Number.isFinite(cells) ? cells * (game.boardPx / game.state.gridSize) : Infinity;
-}
-
-export function traceTacticalRangePreview(game, r, c) {
-  if (!game || game.mode !== 'tactical') return [];
-  const { state, grid, bumpers } = game;
-  const size = state.gridSize;
-  const drop = grid[r]?.[c];
-  if (!drop) return [];
-
-  const isCrit = drop.lv >= drop.burstLv - 1;
-  let dirs;
-  if (isCrit && hasRelic(game, 'overcharge_det')) {
-    dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-  } else if (drop.type === 'cross') {
-    dirs = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
-  } else {
-    dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  }
-
-  const baseCells = beamRangeCells(game, { forPreview: true });
-  const maxStepCells = Number.isFinite(baseCells) ? baseCells : size * 3;
-  const pierce = !state.tappedThisStage && hasRelic(game, 'first_pierce');
-  const wallsRank = blessingRank(game, 'walls');
-  let baseBounces = (state.mirrorShieldActive || tacticalTraits(game).includes('mirror')) ? 2 : 0;
-  baseBounces += wallsRank;
-  const hasBumperRelay = hasRelic(game, 'bumper_relay');
-
-  const traces = [];
-  for (const [initDx, initDy] of dirs) {
-    const mag = Math.hypot(initDx, initDy) || 1;
-    let ux = initDx / mag, uy = initDy / mag;
-    let x = c + 0.5, y = r + 0.5;
-    let rem = maxStepCells;
-    let bouncesLeft = baseBounces;
-    let bumperBounces = 0;
-    let bumperRelayUsed = false;
-    const visitedBumpers = new Set();
-    let lastCell = `${r},${c}`;
-    const points = [[x, y]];
-    let endedByRange = false;
-    const step = 0.25;
-    let guard = 0;
-
-    while (rem > 1e-6 && guard < 240) {
-      guard++;
-      const move = Math.min(step, rem);
-      x += ux * move;
-      y += uy * move;
-      rem -= move;
-
-      let hitWall = false;
-      if (x < 0.08 || x > size - 0.08) {
-        if (bouncesLeft > 0) {
-          bouncesLeft--;
-          ux = -ux;
-          x = Math.max(0.08, Math.min(size - 0.08, x));
-          if (wallsRank > 0 && Number.isFinite(baseCells)) rem += 1;
-          lastCell = '';
-          hitWall = true;
-          points.push([x, y]);
-        } else {
-          x = Math.max(0.08, Math.min(size - 0.08, x));
-          points.push([x, y]);
-          break;
-        }
-      }
-      if (y < 0.08 || y > size - 0.08) {
-        if (bouncesLeft > 0) {
-          bouncesLeft--;
-          uy = -uy;
-          y = Math.max(0.08, Math.min(size - 0.08, y));
-          if (wallsRank > 0 && Number.isFinite(baseCells)) rem += 1;
-          lastCell = '';
-          hitWall = true;
-          points.push([x, y]);
-        } else {
-          y = Math.max(0.08, Math.min(size - 0.08, y));
-          points.push([x, y]);
-          break;
-        }
-      }
-      if (hitWall) continue;
-
-      const cc = Math.max(0, Math.min(size - 1, Math.floor(x)));
-      const cr = Math.max(0, Math.min(size - 1, Math.floor(y)));
-      const key = `${cr},${cc}`;
-      if (key === lastCell) {
-        if (rem <= 1e-6) { endedByRange = Number.isFinite(baseCells); points.push([x, y]); }
-        continue;
-      }
-
-      if (bumpers[cr]?.[cc]) {
-        lastCell = key;
-        const b = bumpers[cr][cc];
-        const oux = ux, ouy = uy;
-        const loopKey = `${cr},${cc},${Math.sign(oux)},${Math.sign(ouy)}`;
-        bumperBounces++;
-        x = cc + 0.5; y = cr + 0.5;
-        points.push([x, y]);
-        if (visitedBumpers.has(loopKey) || bumperBounces > MAX_BUMPER_BOUNCES) break;
-        visitedBumpers.add(loopKey);
-        if (b === '/') { ux = -ouy; uy = -oux; }
-        else { ux = ouy; uy = oux; }
-        if (hasBumperRelay && !bumperRelayUsed && Number.isFinite(baseCells)) {
-          rem = baseCells;
-          bumperRelayUsed = true;
-        }
-        continue;
-      }
-
-      if (grid[cr]?.[cc]) {
-        lastCell = key;
-        if (!pierce) {
-          points.push([cc + 0.5, cr + 0.5]);
-          break;
-        }
-      }
-
-      if (rem <= 1e-6) {
-        endedByRange = Number.isFinite(baseCells);
-        points.push([x, y]);
-      }
-    }
-    traces.push({ points, endedByRange });
-  }
-  return traces;
 }
 
 export function spawnDroplet(game, r, c, dx, dy, opts = {}) {
@@ -750,11 +576,7 @@ export function burstCell(game, r, c, directTap = false, reflections = 0) {
   const pierce = (game.mode === 'tactical' && isFirstBurst && hasRelic(game, 'first_pierce')) || drop.type === 'prism';
   if (game.mode === 'tactical' && isFirstBurst && hasRelic(game, 'first_pierce')) game.hooks.relicProc('first_pierce');
 
-  let bounces = 0;
-  if (game.mode === 'overdrive' && hasRelic(game, 'wall_reflect')) bounces += 1;
-  if (game.mode === 'overdrive' && Array.isArray(state.breakthroughs) && state.breakthroughs.includes('wall_mastery')) bounces += 1;
-  if (state.mirrorShieldActive || tacticalTraits(game).includes('mirror')) bounces = Math.max(bounces, 2);
-  bounces += blessingRank(game, 'walls');
+  const bounces = beamWallBounces(game);
 
   const directBonus = (game.mode === 'tactical' && directTap && hasRelic(game, 'short_burst')) ? 1 : 0;
   if (directBonus > 0) game.hooks.relicProc('short_burst');
@@ -1521,6 +1343,72 @@ export function activateCell(game, r, c) {
   game.hooks.updateUI();
 }
 
+function homeOnCriticalCell(game, beam) {
+  for (let r = 0; r < game.state.gridSize; r++) {
+    for (let c = 0; c < game.state.gridSize; c++) {
+      const drop = game.grid[r]?.[c];
+      if (drop && drop.lv >= drop.burstLv - 1) {
+        game.state.edgeHomingCount++;
+        game.hooks.relicProc('edge_homing');
+        hitCell(game, r, c, beam.vx, beam.vy, false, false, 0, 0, beam);
+        return;
+      }
+    }
+  }
+}
+
+function hitBeamWall(game, beam, position, velocity, cellSize) {
+  const { state, boardPx } = game;
+  if (beam.bouncesLeft > 0 || state.edgeReflectLeft > 0) {
+    if (beam.bouncesLeft > 0) {
+      beam.bouncesLeft--;
+      if (game.mode === 'overdrive' && hasRelic(game, 'wall_reflect')) game.hooks.relicProc('wall_reflect');
+    } else {
+      state.edgeReflectLeft--;
+      game.hooks.relicProc('edge_reflect_2');
+    }
+    beam[velocity] = -beam[velocity];
+    beam[position] = Math.max(5, Math.min(boardPx - 5, beam[position]));
+    beam.bounced = true;
+    if (game.mode === 'tactical' && blessingRank(game, 'walls') > 0 && Number.isFinite(beam.rangeLeft)) {
+      beam.rangeLeft += cellSize;
+    }
+    onBeamReflection(game);
+    if (hasRelic(game, 'reflection_singularity')) beam.reflections++;
+    beam.lastCell = '';
+    spawnParticles(game, beam.x, beam.y, '#ffb020', 5);
+    return 'reflected';
+  }
+
+  if (game.mode === 'overdrive' && hasRelic(game, 'quantum_tunnel') && !beam.tunneled && game.rng() < prob(game, 0.35)) {
+    beam.tunneled = true;
+    beam[position] = beam[position] < 4 ? boardPx - 6 : 6;
+    if (Number.isFinite(beam.rangeLeft)) beam.rangeLeft += cellSize * 2;
+    beam.lastCell = '';
+    game.hooks.relicProc('quantum_tunnel');
+    spawnParticles(game, beam.x, beam.y, '#00e5ff', 6);
+    return 'tunneled';
+  }
+  if (game.mode === 'overdrive' && hasRelic(game, 'edge_homing') && state.edgeHomingCount < 10 && game.rng() < prob(game, 0.25)) {
+    homeOnCriticalCell(game, beam);
+  }
+  return 'absorbed';
+}
+
+function resolveBeamWalls(game, beam, cellSize) {
+  const farEdge = game.boardPx - 4;
+  let result = 'inside';
+  // At a corner, only a reflection on X allows the same step to hit Y.
+  if (beam.x < 4 || beam.x > farEdge) {
+    result = hitBeamWall(game, beam, 'x', 'vx', cellSize);
+    if (result !== 'reflected') return result;
+  }
+  if (beam.y < 4 || beam.y > farEdge) {
+    return hitBeamWall(game, beam, 'y', 'vy', cellSize);
+  }
+  return result;
+}
+
 export function stepChain(game, dt, simDt) {
   const { state } = game;
   if (state.pendingRefill) {
@@ -1547,108 +1435,13 @@ export function stepChain(game, dt, simDt) {
     d.traveledPx = (d.traveledPx || 0) + speedStep * fraction;
     const expired = (Number.isFinite(d.rangeLeft) && d.rangeLeft <= 0) || d.age >= 10;
 
-    let hitEdge = false;
-    if (d.x < 4 || d.x > game.boardPx - 4) {
-      if (d.bouncesLeft > 0 || state.edgeReflectLeft > 0) {
-        if (d.bouncesLeft > 0) {
-          d.bouncesLeft--;
-          if (game.mode === 'overdrive' && hasRelic(game, 'wall_reflect')) game.hooks.relicProc('wall_reflect');
-        } else {
-          state.edgeReflectLeft--;
-          game.hooks.relicProc('edge_reflect_2');
-        }
-        d.vx = -d.vx;
-        d.x = Math.max(5, Math.min(game.boardPx - 5, d.x));
-        d.bounced = true;
-        if (game.mode === 'tactical' && blessingRank(game, 'walls') > 0 && Number.isFinite(d.rangeLeft)) {
-          d.rangeLeft += cellSz;
-        }
-        onBeamReflection(game);
-        if (hasRelic(game, 'reflection_singularity')) d.reflections++;
-        d.lastCell = '';
-        hitEdge = true;
-        spawnParticles(game, d.x, d.y, '#ffb020', 5);
-      } else {
-        if (game.mode === 'overdrive' && hasRelic(game, 'quantum_tunnel') && !d.tunneled && game.rng() < prob(game, 0.35)) {
-          d.tunneled = true;
-          d.x = d.x < 4 ? game.boardPx - 6 : 6;
-          if (Number.isFinite(d.rangeLeft)) d.rangeLeft += cellSz * 2;
-          d.lastCell = '';
-          game.hooks.relicProc('quantum_tunnel');
-          spawnParticles(game, d.x, d.y, '#00e5ff', 6);
-          continue;
-        }
-                if (game.mode === 'overdrive' && hasRelic(game, 'edge_homing') && state.edgeHomingCount < 10 && game.rng() < prob(game, 0.25)) {
-          for (let hr = 0; hr < state.gridSize; hr++) {
-            let hit = false;
-            for (let hc = 0; hc < state.gridSize; hc++) {
-              const hd = game.grid[hr]?.[hc];
-              if (hd && hd.lv >= hd.burstLv - 1) {
-                state.edgeHomingCount++;
-                game.hooks.relicProc('edge_homing');
-                hitCell(game, hr, hc, d.vx, d.vy, false, false, 0, 0, d);
-                hit = true;
-                break;
-              }
-            }
-            if (hit) break;
-          }
-        }
-        game.droplets.splice(i, 1);
-        continue;
-      }
+    const wall = resolveBeamWalls(game, d, cellSz);
+    if (wall === 'absorbed') {
+      game.droplets.splice(i, 1);
+      continue;
     }
-    if (d.y < 4 || d.y > game.boardPx - 4) {
-      if (d.bouncesLeft > 0 || state.edgeReflectLeft > 0) {
-        if (d.bouncesLeft > 0) {
-          d.bouncesLeft--;
-          if (game.mode === 'overdrive' && hasRelic(game, 'wall_reflect')) game.hooks.relicProc('wall_reflect');
-        } else {
-          state.edgeReflectLeft--;
-          game.hooks.relicProc('edge_reflect_2');
-        }
-        d.vy = -d.vy;
-        d.y = Math.max(5, Math.min(game.boardPx - 5, d.y));
-        d.bounced = true;
-        if (game.mode === 'tactical' && blessingRank(game, 'walls') > 0 && Number.isFinite(d.rangeLeft)) {
-          d.rangeLeft += cellSz;
-        }
-        onBeamReflection(game);
-        if (hasRelic(game, 'reflection_singularity')) d.reflections++;
-        d.lastCell = '';
-        hitEdge = true;
-        spawnParticles(game, d.x, d.y, '#ffb020', 5);
-      } else {
-        if (game.mode === 'overdrive' && hasRelic(game, 'quantum_tunnel') && !d.tunneled && game.rng() < prob(game, 0.35)) {
-          d.tunneled = true;
-          d.y = d.y < 4 ? game.boardPx - 6 : 6;
-          if (Number.isFinite(d.rangeLeft)) d.rangeLeft += cellSz * 2;
-          d.lastCell = '';
-          game.hooks.relicProc('quantum_tunnel');
-          spawnParticles(game, d.x, d.y, '#00e5ff', 6);
-          continue;
-        }
-                if (game.mode === 'overdrive' && hasRelic(game, 'edge_homing') && state.edgeHomingCount < 10 && game.rng() < prob(game, 0.25)) {
-          for (let hr = 0; hr < state.gridSize; hr++) {
-            let hit = false;
-            for (let hc = 0; hc < state.gridSize; hc++) {
-              const hd = game.grid[hr]?.[hc];
-              if (hd && hd.lv >= hd.burstLv - 1) {
-                state.edgeHomingCount++;
-                game.hooks.relicProc('edge_homing');
-                hitCell(game, hr, hc, d.vx, d.vy, false, false, 0, 0, d);
-                hit = true;
-                break;
-              }
-            }
-            if (hit) break;
-          }
-        }
-        game.droplets.splice(i, 1);
-        continue;
-      }
-    }
-    if (hitEdge) {
+    if (wall === 'tunneled') continue;
+    if (wall === 'reflected') {
       game.hooks.audio('reflect', false);
       if (!expired && game.mode === 'overdrive' && hasRelic(game, 'wall_prism') && game.droplets.length < MAX_DROPLETS) {
         game.hooks.relicProc('wall_prism');
@@ -1686,22 +1479,15 @@ export function stepChain(game, dt, simDt) {
       continue;
     }
 
-    if (game.bumpers[r]?.[c]) {
+    const bumper = game.bumpers[r]?.[c];
+    if (bumper) {
       d.lastCell = key;
-      const b = game.bumpers[r][c];
-      const ovx = d.vx, ovy = d.vy;
       const bx = (c + 0.5) * cellSz, by = (r + 0.5) * cellSz;
-      const loopKey = `${r},${c},${Math.sign(ovx)},${Math.sign(ovy)}`;
-      if (!d.visitedBumpers) d.visitedBumpers = new Set();
-      d.bumperBounces = (d.bumperBounces || 0) + 1;
-      if (d.visitedBumpers.has(loopKey) || d.bumperBounces > MAX_BUMPER_BOUNCES) {
+      if (!reflectAtBumper(d, r, c, bumper)) {
         spawnRing(game, bx, by, '#7c8ca8', cellSz * 0.45);
         game.droplets.splice(i, 1);
         continue;
       }
-      d.visitedBumpers.add(loopKey);
-      if (b === '/') { d.vx = -ovy; d.vy = -ovx; }
-      else { d.vx = ovy; d.vy = ovx; }
       game.hooks.audio('reflect', true);
       onBeamReflection(game);
       if (game.mode === 'overdrive' && d.isDiagonal && hasRelic(game, 'cross_matrix') && game.droplets.length < MAX_DROPLETS - 2 && game.rng() < prob(game, 0.35)) {

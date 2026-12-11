@@ -5,7 +5,7 @@ import { getAreaTheme } from '../data/config.js';
 import { MAX_TACTICAL_TAPS, TOOLS, formatBestStage, formatGold, waveColor } from '../data/config.js';
 import { relicIcon } from '../data/relics.js';
 import { calcUpgradeStats } from '../data/upgrades.js';
-import { beamRangeCells } from '../core/simulation.js';
+import { beamRangeCells } from '../core/beamPath.js';
 import {
   countRemainingDrops,
   curInv,
